@@ -131,19 +131,12 @@ enum Page: Hashable { case home, documents, settings, history }
             if settings.screenWatch.profile != oldValue.screenWatch.profile {
                 publishCompanionState()
             }
-            if oldValue.screenWatch.autoPauseWhenHidden && !settings.screenWatch.autoPauseWhenHidden
-                && screenWatchActive && screenWatchPausedForHide
-            {
-                screenWatchPausedForHide = false
-                visualGate.markResumed()
-                screenWatchPhase = .watching
-                if recording {
-                    Task { await self.restartScreenWatcher() }
+            if settings.screenWatch.autoPauseWhenHidden != oldValue.screenWatch.autoPauseWhenHidden {
+                let effect = screenWatchLifecycle.setAutoPauseWhenHidden(settings.screenWatch.autoPauseWhenHidden)
+                if screenWatchActive {
+                    screenWatchPhase = screenWatchLifecycle.phase
                 }
-            } else if !oldValue.screenWatch.autoPauseWhenHidden && settings.screenWatch.autoPauseWhenHidden
-                && screenWatchActive && (windows?.isOverlayHidden == true)
-            {
-                handleOverlayVisibilityChanged(hidden: true)
+                applyScreenWatchLifecycleEffect(effect)
             }
             if settings.ragModuleEnabled != oldValue.ragModuleEnabled {
                 if !settings.ragModuleEnabled {
@@ -169,7 +162,14 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var prefTab = PrefTab.audio
     @Published var archives = [Meeting]()
     @Published var meeting: Meeting?
-    @Published var recording = false { didSet { publishCompanionState() } }
+    @Published var recording = false {
+        didSet {
+            if recording && !oldValue {
+                _ = screenWatchLifecycle.startRecording()
+            }
+            publishCompanionState()
+        }
+    }
     @Published private(set) var savingCurrentMeeting = true
     @Published var preview = false
     @Published var changing = false
@@ -190,7 +190,22 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var streamingQuestion = "" { didSet { publishCompanionState() } }
     @Published var streamingAnswer = "" { didSet { publishCompanionState() } }
     @Published var streamingModel = "" { didSet { publishCompanionState() } }
-    @Published var screenWatchActive = false { didSet { publishCompanionState() } }
+    @Published var screenWatchActive = false {
+        didSet {
+            if screenWatchActive != screenWatchLifecycle.watchActive {
+                if screenWatchActive {
+                    let effect = screenWatchLifecycle.enableWatch(
+                        overlayHidden: windows?.isOverlayHidden == true,
+                        autoPause: settings.screenWatch.autoPauseWhenHidden
+                    )
+                    applyScreenWatchLifecycleEffect(effect)
+                } else {
+                    _ = screenWatchLifecycle.disableWatch()
+                }
+            }
+            publishCompanionState()
+        }
+    }
     @Published var screenWatchPhase: ScreenWatchPhase = .off { didSet { publishCompanionState() } }
     @Published var screenInsight: ScreenInsight? { didSet { publishCompanionState() } }
     @Published var slideTimeline = [SlideKeyframe]() { didSet { publishCompanionState() } }
@@ -203,7 +218,8 @@ enum Page: Hashable { case home, documents, settings, history }
     private var screenWatchTask: Task<Void, Never>?
     private var screenWatchTaskID: UUID?
     private var lastCapturedFrame: CapturedScreenFrame?
-    private var screenWatchPausedForHide = false
+    private var screenWatchLifecycle = ScreenWatchLifecycleState()
+    private var screenWatchPausedForHide: Bool { screenWatchLifecycle.pausedForHide }
     private var conceptGate = ConceptWatchGate()
     private var conceptBufferedText = ""
     private var conceptWatchTask: Task<Void, Never>?
@@ -592,30 +608,34 @@ enum Page: Hashable { case home, documents, settings, history }
                 in: lang))
             return
         }
-        screenWatchActive = true
         visualGate.reset()
-        if (windows?.isOverlayHidden == true) && settings.screenWatch.autoPauseWhenHidden {
-            screenWatchPausedForHide = true
+        let effect = screenWatchLifecycle.enableWatch(
+            overlayHidden: windows?.isOverlayHidden == true,
+            autoPause: settings.screenWatch.autoPauseWhenHidden
+        )
+        screenWatchActive = screenWatchLifecycle.watchActive
+        if screenWatchLifecycle.pausedForHide {
             visualGate.markPausedHidden()
             screenWatchPhase = .pausedHidden
             flash(tr("屏幕观察已启用（窗口隐藏，已暂停）", en: "Screen Watch enabled (paused while hidden)", fr: "Veille activée (en pause)", es: "Vigilancia activa (en pausa)", pt: "Observação ativa (pausada enquanto painel está oculto)", in: lang))
             return
         }
-        screenWatchPausedForHide = false
         screenWatchPhase = .watching
-        Task {
-            if settings.screenWatch.targetKind == .window && selectedWindowInfo == nil {
-                await refreshShareableWindows()
+        if effect == .startWatcher {
+            Task {
+                if settings.screenWatch.targetKind == .window && selectedWindowInfo == nil {
+                    await refreshShareableWindows()
+                }
+                guard self.screenWatchLifecycle.streaming else { return }
+                await self.restartScreenWatcher()
             }
-            guard self.screenWatchActive, !self.screenWatchPausedForHide else { return }
-            await self.restartScreenWatcher()
         }
         flash(tr("屏幕观察已开启 (⌃⌥W)", en: "Screen Watch started (⌃⌥W)", fr: "Veille écran activée (⌃⌥W)", es: "Vigilancia activada (⌃⌥W)", pt: "Observação de tela ativa (⌃⌥W)", in: lang))
     }
 
     func stopScreenWatch() {
+        _ = screenWatchLifecycle.disableWatch()
         screenWatchActive = false
-        screenWatchPausedForHide = false
         screenWatchTask?.cancel()
         screenWatchTask = nil
         screenWatchTaskID = nil
@@ -625,21 +645,24 @@ enum Page: Hashable { case home, documents, settings, history }
     }
 
     func handleOverlayVisibilityChanged(hidden: Bool) {
-        guard screenWatchActive else { return }
-        if hidden {
-            guard settings.screenWatch.autoPauseWhenHidden, !screenWatchPausedForHide else { return }
-            screenWatchPausedForHide = true
+        let effect = screenWatchLifecycle.setOverlayHidden(hidden)
+        applyScreenWatchLifecycleEffect(effect)
+    }
+
+    private func applyScreenWatchLifecycleEffect(_ effect: ScreenWatchLifecycleState.Effect) {
+        switch effect {
+        case .none:
+            return
+        case .stopWatcher:
             screenWatchTask?.cancel()
             screenWatchTask = nil
             screenWatchTaskID = nil
             visualGate.markPausedHidden()
-            screenWatchPhase = .pausedHidden
+            screenWatchPhase = screenWatchLifecycle.phase
             Task { await screenWatcher.stop() }
-        } else {
-            guard screenWatchPausedForHide else { return }
-            screenWatchPausedForHide = false
-            visualGate.markResumed()
-            screenWatchPhase = .watching
+        case .startWatcher:
+            visualGate.markResumed(now: ProcessInfo.processInfo.systemUptime, config: settings.screenWatch)
+            screenWatchPhase = screenWatchLifecycle.phase
             if recording {
                 Task { await restartScreenWatcher() }
             }
@@ -1687,6 +1710,7 @@ enum Page: Hashable { case home, documents, settings, history }
         autoStopRemaining = nil; webSearch = false; ragSearch = false
         conceptWatchActive = false; conceptWatchTask?.cancel(); conceptWatchTask = nil; conceptWatchTaskID = nil
         stopScreenWatch()
+        _ = screenWatchLifecycle.stopRecording()
         slideBuffer.reset(); slideTimeline = []; screenInsight = nil
         streamingQuestion = ""; streamingAnswer = ""; streamingModel = ""
         windows?.closePanelMenu()

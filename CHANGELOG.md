@@ -3,6 +3,27 @@
 All notable changes to this fork (`mneves75/Meeting-Me`) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-19
+
+### Added
+- **Unified `StdioJSONLTransport` (`Sources/MeetingMe/StdioJSONLTransport.swift`):** Shared persistent stdio JSONL transport with explicit `StdioTransportState` (`disconnected`, `handshaking`, `ready`, `turnRunning`, `cancelling`, `stopping`), generation-scoped exit/stop guards, `setpgid`/`kill(-pgid)` process-group cleanup, `stopIfGenerationMatches` cancel grace shutdown, and optional `onTrace` hook (incl. `NonJSONLine` events). Refactored `CodexAppServerClient` (`717 -> ~420` LOC) and `PiRPCClient` (`528 -> ~310` LOC) onto it while keeping all security invariants intact.
+- **Formal TLA+ Specs & `everystate` Verification (`specs/tla/`):** 5 finite, deadlock-free TLA+ models (`VisualChangeGate`, `StdioTransport`, `ScreenWatchLifecycle`, `RemoteCompanionSession`, `InactivityAutoStop`) exhaustively checked by `everystate 0.4.13` via `./init.sh --tla` and CI. Fixed a real animation-starvation liveness counterexample caught by `VisualChangeGate.tla` (`MaxDirtyStreak` / `VisualChangeGate.maxMotionWaitSeconds = 6.0`).
+- **Explicit `ScreenWatchLifecycleState` (`VisualChangeGate.swift` + `Session.swift`):** Pure state machine mirroring `ScreenWatchLifecycle.tla` returning explicit `.startWatcher`/`.stopWatcher`/`.none` effects.
+- **Wire-Bytes & Latency Hillclimb (`RemoteCompanionServer.swift`):** Zero-dependency `libz` `HTTPCompression` (`gzip`/`gunzip` with `defer` cleanup + `4 MiB` bound), representation-specific strong ETags (`htmlETag` vs `htmlGzipETag`) with RFC 9110 weak/list/wildcard matching (`304 Not Modified`, `p50 = 0.40 ms`), `Cache-Control: no-cache` on static `GET /` (keeping `no-store` strictly on `/api/*`), `X-Companion-Seq`, and incremental `CompanionDelta` SSE frames (`event: delta`, `streamingAppend`, `*Append` arrays) achieving **`-95.62%` cold / `-98.94%` warm** wire bytes and **`-99.31%`** on 20 streaming ticks (`docs/HILLCLIMB_V25_REPORT.md`).
+- **Zero-CLS Bilingual Companion UI (`RemoteCompanionUI.swift`):** Automatic `pt-BR` / `en-US` detection (`localStorage.mm_lang` -> `navigator.languages` -> `state.lang`) with instant `PT / EN` toggle, native top-layer `<dialog id="auth-dialog">` (opaque backdrop, `Escape` blocked, `clearSessionUI()` on logout/401), locked `100dvh` viewport shell with fixed-height feedback slot and fixed-height out-of-flow `.stream-drawer` (`CLS = 0.00000` at both `1280×800` and `390×844` on slow network), linearizable SSE resync queue (`fetchGen`/`resyncing`/`deltaQueue`), `light-dark()` theming, `content-visibility: auto` strictly below the fold, IME-safe Enter submit (`isComposing` + `keyCode === 229`), and roving-tabindex ARIA mobile tabs.
+- **Property Tests & Faster Suite (`Tests/MeetingMeTests/InvariantPropertyTests.swift`):** Seeded deterministic PRNG property tests covering historical bugs across Waves 1–3, live `everystate conform -trace` checks for `ScreenWatchLifecycle`, `InactivityAutoStop`, and `VisualChangeGate`, RFC 9110 ETag / `Accept-Encoding` / gunzip bound tests, Pi cancel-restart tests, and marker-synchronized CLI tests (`109` tests passing in `2.13s`, `1.82×` faster than `v2.4.0`).
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** `macos-15` workflow with SPM `.build` cache, concurrency cancellation, `everystate`, `./init.sh --lint`, and `swift test --parallel`.
+
+### Changed
+- `Native/aec3/Cargo.lock` updated (`cpufeatures 0.3.2`, `tracing 0.1.45`, `tracing-attributes 0.1.32`, `tracing-core 0.1.37`, removed `once_cell 1.21.4`) and `Vendor/AEC3/MeetingMeAEC3.xcframework` rebuilt.
+- Added full `pt-BR` translations across `Updater.swift`; bumped version to `2.5.0` (build `17`) in `Resources/Info.plist`, `Updater.swift`, `Preferences.swift`, and `CodexAppServerClient.swift`.
+- `CLIProcessTermination.terminateSync` poll interval tightened (`20ms -> 2ms`) for faster shutdown reactivity.
+- `CLIErrorSanitizer` `sk-` regex widened to `#"(sk-[^\s;,"']{12,})"#` after property testing exposed base64-character leaks.
+- `VisualChangeGate.markResumed(now:config:)` now preserves `.cooldown` and `.budgetCapped` when resuming from hidden pause.
+
+### Fixed (from Codex `gpt-6.3-astra` `interrogate`)
+- Fixed all 9 concrete defects: generation-scoped `StdioJSONLTransport` exit/stop cleanup (P1), `setpgid` process-group orphan termination (P1), Companion logout DOM wipe + opaque backdrop + Escape block (P1), `toggleScreenWatch()` clearing `recording` flag (P1), SSE resync-vs-delta overwrite race (P2), cancelled Pi subprocess lingering in `.ready` (P2), expired `#token=` QR URL writing error to closed dialog (P2), cross-encoding ETag `304` (P3), and `VisualChangeGate` conform trace reading live Swift state + `markResumed` cooldown parity (P3).
+
 ## [2.4.0] - 2026-12-19
 
 ### Added

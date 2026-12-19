@@ -17,10 +17,29 @@ check_toolchain() {
   fi
 }
 
+run_tla() {
+  if ! command -v everystate >/dev/null 2>&1; then
+    echo "everystate not installed; skipping TLA+ formal checks" >&2
+    return 0
+  fi
+  echo "everystate: $(everystate --version 2>&1 | head -n 1 || echo installed)"
+  for spec in specs/tla/*.tla; do
+    [[ -f "$spec" ]] || continue
+    echo "==> everystate $spec"
+    everystate -workers auto "$spec"
+  done
+}
+
 case "$cmd" in
   --test|"")
     check_toolchain
-    swift test
+    if [[ -d specs/tla ]] && command -v everystate >/dev/null 2>&1; then
+      run_tla
+    fi
+    swift test --parallel
+    ;;
+  --tla)
+    run_tla
     ;;
   --lint)
     check_toolchain
@@ -33,7 +52,10 @@ case "$cmd" in
     ;;
   --build)
     check_toolchain
-    swift test
+    if [[ -d specs/tla ]] && command -v everystate >/dev/null 2>&1; then
+      run_tla
+    fi
+    swift test --parallel
     scripts/build.sh
     ;;
   --clean)
@@ -47,7 +69,7 @@ case "$cmd" in
     echo "Cleaned Swift and Cargo build caches."
     ;;
   *)
-    echo "Usage: ./init.sh [--test|--lint|--build|--clean]" >&2
+    echo "Usage: ./init.sh [--test|--tla|--lint|--build|--clean]" >&2
     exit 2
     ;;
 esac

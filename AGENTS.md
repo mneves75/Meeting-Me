@@ -5,9 +5,10 @@ Native macOS Swift 6 / SwiftUI / AppKit presentation & meeting assistant (forked
 ## Build, Test, Lint, Clean
 
 Use `./init.sh`:
-- `./init.sh` (or `./init.sh --test`): check toolchain and run `swift test` (`MeetingMeTests` + `MeetingMeRAGTests`).
+- `./init.sh` (or `./init.sh --test`): check toolchain, run `./init.sh --tla` (if `everystate` is installed), and run `swift test --parallel` (`MeetingMeTests` + `MeetingMeRAGTests`).
+- `./init.sh --tla`: run `everystate -workers auto` across all `specs/tla/*.tla` models.
 - `./init.sh --lint`: run `swift format lint --configuration .swift-format --recursive Sources Tests` (if available) + `swift build`.
-- `./init.sh --build`: run `swift test` and `scripts/build.sh` (Release `.app` at `dist/Meeting Me.app`, optional WebRTC AEC3 build if `cargo` is installed, strict `codesign --verify`).
+- `./init.sh --build`: run TLA+ checks, `swift test --parallel`, and `scripts/build.sh` (Release `.app` at `dist/Meeting Me.app`, optional WebRTC AEC3 build if `cargo` is installed, strict `codesign --verify`).
 - `./init.sh --clean`: run `swift package clean` and clean `Vendor/AEC3/target` (if present) and `Native/aec3/target`.
 
 Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (not `Native/aec3/target`).
@@ -17,21 +18,24 @@ Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (no
 - `Sources/MeetingMe/App.swift`: `FloatingPanel` (`allowsKeyFocus`, `canBecomeMain = false`), `FirstMouseHostingView` (`acceptsFirstMouse = true`), `Windows` lifecycle, Dock policy (`syncActivationPolicy()`), `sharingType = .none` loop, global Carbon shortcut dispatch (incl. ID `6` `⌃⌥F` and ID `7` `⌃⌥W`), `ScreenWatchQuickMenu` popover & region picker, shared `teardownSync()`, `#if DEBUG` `MEETING_ME_COMPANION_SMOKE` harness.
 - `Sources/MeetingMe/Domain.swift`: `Source`, `Mode`, `Provider` (incl. `.codexAppServer` & `.piCLI`, `isLocalCLI`), `Action` (incl. `.explainConcept`, `.webResearch`, `.explainSlide`), `ImageDetail`, `ScreenCaptureMode`, `ScreenTargetKind`, `ScreenWatchProfile`, `ScreenWatchConfig`, `DockIcon` (clean cases only; legacy values decode safely to `Launch`), `Settings` (with backward-compatible `init(from decoder:)` via `decodeIfPresent`).
 - `Sources/MeetingMe/InferenceRuntime.swift`: `CLIExecutableResolver` (GUI `.app` `PATH` enrichment), `CodexHomeResolver` (`~/bin/codex-auto home`, `stderr` discarded to `FileHandle.nullDevice`), `PiModelPolicy` (first-slash split, `normalizedComposite`, `non-ZDR` classification), `CLIProcessTermination` (recursive descendant PID cleanup via `proc_listchildpids`), `JSONLineFraming`, `JSONObjectExtractor`, `CLIErrorSanitizer`, `CLIRuntimeManager`.
-- `Sources/MeetingMe/CodexAppServerClient.swift`: Persistent stdio JSON-RPC client for `codex app-server --listen stdio://` (`0700` sandbox cwd, `ephemeral: true`, `read-only` sandboxPolicy, `0600` temp image cleanup, unconditional approval `ServerRequest` denial, `item/agentMessage/delta` streaming, `turn/interrupt`, `willRetry`/`threadId` filtering, EOF/descendant cleanup).
-- `Sources/MeetingMe/PiRPCClient.swift`: Persistent stdio JSONL RPC client for `pi --mode rpc` (`--no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session`, `id`-matched response routing across interleaved events, normalized vision check, `non-ZDR` opt-in gate, `turn_end.message.stopReason == "error"` surfacing, `abort` + restart flag).
-- `Sources/MeetingMe/VisualChangeGate.swift`: Pure deterministic `VisualChangeGate` (`pendingChange` + `evaluateIdleHeartbeat` for single-cut static slide switches, dwell/cooldown/60s budget cap incl. failed baselines, 1-char-preserving `OCRMetrics.tokenize`, dense technical LOD escalation) + Apple Vision `VisionFeatureExtractor`.
+- `Sources/MeetingMe/StdioJSONLTransport.swift`: Shared persistent stdio JSONL transport (`StdioTransportState`, generation-scoped exit/stop, `setpgid` process-group termination, `stopIfGenerationMatches`, `onTrace` hook).
+- `Sources/MeetingMe/CodexAppServerClient.swift`: Persistent stdio JSON-RPC client for `codex app-server --listen stdio://` composed over `StdioJSONLTransport`.
+- `Sources/MeetingMe/PiRPCClient.swift`: Persistent stdio JSONL RPC client for `pi --mode rpc` composed over `StdioJSONLTransport` (cancels mark restart + stop unresponsive subprocesses after `150ms` grace).
+- `Sources/MeetingMe/VisualChangeGate.swift`: Pure deterministic `VisualChangeGate` (incl. `maxMotionWaitSeconds = 6.0` starvation guard, `markResumed(now:config:)` cooldown parity), `ScreenWatchLifecycleState`, and Apple Vision `VisionFeatureExtractor`.
 - `Sources/MeetingMe/ScreenWatcher.swift`: Dual-backend `ScreenCaptureKit` watcher (`SCStream` 1 FPS with `dirtyRects` + 500ms settle heartbeat + `SCStreamDelegate`, and optional `SCScreenshotManager` 2.5s snapshot loop), `FrameGateBox` backpressure, JPEG LOD encoder.
 - `Sources/MeetingMe/LiveCopilotEngine.swift`: `ScreenInsightCandidate`, `ScreenWatchPrompt` (`.presentation`, `.general`, `.codeReview`, untrusted JSON framing), rolling 10-keyframe RAM `SlideTimelineBuffer`.
 - `Sources/MeetingMe/Localization.swift`: `AppLanguage` (`system`, `zh`, `en`, `fr`, `es`, `ptBR`), `tr(_:en:fr:es:pt:in:)`, `L10n`.
 - `Sources/MeetingMe/Conversation.swift`: `Prompt` builder (system policies, summary template, JSON delta format, `init(system:user:prior:turn:)`).
 - `Sources/MeetingMe/ConceptWatcher.swift`: Pure testable `ConceptCard`, `ConceptWatchConfig`, `ConceptCandidate.normalized()`, `ConceptWatchGate` (reuses `JSONObjectExtractor`), `ConceptWatchPrompt`.
-- `Sources/MeetingMe/RemoteCompanionServer.swift`: Zero-dependency `Network.framework` HTTP/1.1 + SSE server (incl. `/api/screen/dismiss`, `toggleScreenWatch`, `cycleScreenProfile`, `cancelAsk`, `analyzeScreenNow`), `LocalNetworkAddress`, `QRCodeRenderer`.
-- `Sources/MeetingMe/RemoteCompanionUI.swift`: Self-contained mobile-first HTML/CSS/JS companion UI (auto light/dark, strict DOM/`textContent` rendering, live streaming card + cancel, Screen Insight card, Slide Timeline JSON-wrapped chips).
+- `Sources/MeetingMe/RemoteCompanionServer.swift`: Zero-dependency `Network.framework` HTTP/1.1 + SSE server with `libz` `HTTPCompression` (`gzip`/`gunzip` + `4 MiB` cap), representation-specific strong ETags (`304 Not Modified`), `Cache-Control: no-cache` on static `GET /` / `no-store` on `/api/*`, and incremental `CompanionDelta` SSE frames.
+- `Sources/MeetingMe/RemoteCompanionUI.swift`: Self-contained bilingual (`pt-BR`/`en-US` auto-detect + `PT/EN` toggle) zero-CLS (`CLS = 0.00000`) locked-viewport companion UI using native `<dialog>`, linearizable SSE resync queue, `light-dark()`, `content-visibility: auto` below the fold, IME-safe Enter submit, roving-tabindex mobile tabs, and strict `textContent` rendering.
+- `specs/tla/*.tla` + `.cfg`: 5 finite TLA+ models (`VisualChangeGate`, `StdioTransport`, `ScreenWatchLifecycle`, `RemoteCompanionSession`, `InactivityAutoStop`) checked by `everystate 0.4.13`.
+- `.github/workflows/ci.yml`: `macos-15` CI with SPM cache, `everystate`, lint, and parallel `swift test`.
 - `Sources/MeetingMe/Session.swift`: App state coordinator, recording/transcription pipeline, `ask(..., overrideQuestion:forceWebSearch:forceRAGSearch:)` with live streaming & `onReset` failover clearing, Screen Watch auto-pause/resume lifecycle, Concept Watch task lifecycle, Companion server lifecycle + `80ms` fixed-window SSE throttle.
 - `Sources/MeetingMe/Network.swift`: HTTP & CLI model dispatch (`Models.list`, `Models.run`, `Models.answer` with `onDelta`, `onReset`, `URLError.cancelled` + pre-return `Task.checkCancellation()`).
 - `Sources/MeetingMe/ProviderSettings.swift`, `Preferences.swift`, `Panels.swift`, `Overlay.swift`, `Shortcuts.swift`, `Updater.swift`.
-- `Tests/MeetingMeTests/PresentationStealthTests.swift`, `Tests/MeetingMeTests/LiveScreenAndCLITests.swift`: Unit, AppKit, Concept Watch, CLI RPC contract & security tests, 15-frame Apple Vision replay, regression suite for all Round-1/Round-2 `interrogate` findings, and opt-in live CLI probe (`MEETING_ME_LIVE_CLI_PROBES=1`).
-- `docs/PRESENTATION_MODE_SPEC.md`, `docs/LIVE_SCREEN_CLI_SPEC.md`: Specifications for `v2.3.0` and `v2.4.0`.
+- `Tests/MeetingMeTests/PresentationStealthTests.swift`, `Tests/MeetingMeTests/LiveScreenAndCLITests.swift`, `Tests/MeetingMeTests/InvariantPropertyTests.swift`: Unit, AppKit, CLI RPC contract/security, 15-frame Vision replay, 500-step property tests, and real-trace `everystate conform` checks.
+- `docs/PRESENTATION_MODE_SPEC.md`, `docs/LIVE_SCREEN_CLI_SPEC.md`, `docs/HILLCLIMB_V25_REPORT.md`: Specs & empirical v2.5.0 report.
 
 ## Security & Platform Invariants
 
