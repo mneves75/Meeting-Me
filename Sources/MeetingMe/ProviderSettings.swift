@@ -611,7 +611,7 @@ private struct ModelPickerSheet: View {
             models = try await Models.list(provider, s.settings)
             if provider == .codexAppServer {
                 let home = await Task.detached { CodexHomeResolver.resolve(settings: s.settings).path }.value
-                codexHomeLabel = CodexHomeResolver.displayLabel(home)
+                codexHomeLabel = CodexHomeResolver.displayLabel(home, in: s.lang)
             }
         } catch {
             self.error = error.localizedDescription
@@ -783,7 +783,9 @@ private struct ModelPickerSheet: View {
                                     Text(id).font(.system(.body, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                                     Spacer()
                                     if meta?.supportsVision == true {
-                                        BadgePill(text: "visão", icon: "eye", tint: .blue, filled: true)
+                                        BadgePill(
+                                            text: tr("视觉", en: "vision", fr: "vision", es: "visión", pt: "visão", in: l),
+                                            icon: "eye", tint: .blue, filled: true)
                                     }
                                     if nonZDR {
                                         BadgePill(text: "non-ZDR", icon: "exclamationmark.triangle.fill", tint: .orange, filled: true)

@@ -16,9 +16,9 @@ final class CodexAppServerClient: @unchecked Sendable {
 
     private var process: Process?
     private var stdinHandle: FileHandle?
-    private var stdoutReadTask: Thread?
     private var currentKey = ""
     private var initialized = false
+    private var needsRestartAfterCancel = false
     private var activeCodexHome: String?
     private var sandboxDir: URL?
     private var nextID: Int = 1
@@ -109,8 +109,7 @@ final class CodexAppServerClient: @unchecked Sendable {
                         id: id,
                         displayName: display.isEmpty ? id : display,
                         supportsVision: supportsVision,
-                        isNonZDR: false,
-                        providerTag: "codex"
+                        isNonZDR: false
                     )
                 )
             }
@@ -143,19 +142,6 @@ final class CodexAppServerClient: @unchecked Sendable {
             }
 
             let sandbox = try self.ensureSandboxDir()
-            var tempImageURL: URL?
-            defer {
-                if let tempImageURL {
-                    try? FileManager.default.removeItem(at: tempImageURL)
-                }
-            }
-
-            if let jpeg, !jpeg.isEmpty {
-                let url = sandbox.appendingPathComponent("frame-\(UUID().uuidString).jpg")
-                try self.writePrivateFile(jpeg, to: url)
-                tempImageURL = url
-            }
-
             let threadParams: JSON = [
                 "approvalPolicy": "never",
                 "baseInstructions": prompt.system,
@@ -165,10 +151,23 @@ final class CodexAppServerClient: @unchecked Sendable {
                 "sandbox": "read-only",
             ]
             let threadResult = try await self.sendRPC(method: "thread/start", params: threadParams)
+            try Task.checkCancellation()
             let threadObj = threadResult["thread"] as? JSON
             let threadId = ((threadObj?["id"] as? String) ?? (threadResult["threadId"] as? String) ?? "").clean
             guard !threadId.isEmpty else {
                 throw Failure("Codex App Server returned no thread ID.")
+            }
+
+            var tempImageURL: URL?
+            defer {
+                if let tempImageURL {
+                    try? FileManager.default.removeItem(at: tempImageURL)
+                }
+            }
+            if let jpeg, !jpeg.isEmpty {
+                let url = sandbox.appendingPathComponent("frame-\(UUID().uuidString).jpg")
+                try self.writePrivateFile(jpeg, to: url)
+                tempImageURL = url
             }
 
             var inputItems: [JSON] = [
@@ -284,6 +283,7 @@ final class CodexAppServerClient: @unchecked Sendable {
             stdinHandle = nil
             sandboxDir = nil
             initialized = false
+            needsRestartAfterCancel = false
             currentKey = ""
             pendingRPC.removeAll()
             activeTurn = nil
@@ -310,7 +310,9 @@ final class CodexAppServerClient: @unchecked Sendable {
         let resolved = try launchSpecProvider(settings)
         let key = "\(resolved.spec.executablePath)|\(resolved.spec.arguments.joined(separator: " "))|\(resolved.codexHome ?? "")"
         let reusable: Bool = lock.withLock {
-            guard let proc = process, proc.isRunning, initialized, currentKey == key else { return false }
+            guard let proc = process, proc.isRunning, initialized, !needsRestartAfterCancel, currentKey == key else {
+                return false
+            }
             return true
         }
         if reusable { return }
@@ -349,20 +351,25 @@ final class CodexAppServerClient: @unchecked Sendable {
 
         startReaders(outPipe: outPipe, errPipe: errPipe, owner: proc)
 
-        _ = try await sendRPC(
-            method: "initialize",
-            params: [
-                "clientInfo": [
-                    "name": "meeting-me",
-                    "version": "2.4.0",
+        do {
+            _ = try await sendRPC(
+                method: "initialize",
+                params: [
+                    "clientInfo": [
+                        "name": "meeting-me",
+                        "version": "2.4.0",
+                    ]
                 ]
-            ]
-        )
-        sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": [String: Any]()])
-        lock.withLock {
-            if self.process === proc {
-                self.initialized = true
+            )
+            sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": JSON()])
+            lock.withLock {
+                if self.process === proc {
+                    self.initialized = true
+                }
             }
+        } catch {
+            stopSync()
+            throw error
         }
     }
 
@@ -387,7 +394,6 @@ final class CodexAppServerClient: @unchecked Sendable {
         outThread.name = "local.meetingme.codex.stdout"
         outThread.qualityOfService = .userInitiated
         outThread.start()
-        lock.withLock { self.stdoutReadTask = outThread }
 
         // Drain stderr so child never blocks on a full pipe buffer; never log secrets.
         DispatchQueue.global(qos: .utility).async {
@@ -487,11 +493,21 @@ final class CodexAppServerClient: @unchecked Sendable {
                 finishActiveTurn(expectedToken: snapshot.token, result: .success(finalText))
             }
         case "error":
+            if params["willRetry"] as? Bool == true {
+                return
+            }
+            let notifThread = (params["threadId"] as? String) ?? ""
             let msg = CLIErrorSanitizer.sanitize(
                 (params["message"] as? String) ?? ((params["error"] as? JSON)?["message"] as? String),
                 fallback: "Codex App Server error."
             )
-            let token = lock.withLock { activeTurn?.token }
+            let token: UUID? = lock.withLock {
+                guard let turn = activeTurn else { return nil }
+                if !notifThread.isEmpty && notifThread != turn.threadId {
+                    return nil
+                }
+                return turn.token
+            }
             if let token {
                 finishActiveTurn(expectedToken: token, result: .failure(Failure(msg)))
             }
@@ -531,9 +547,11 @@ final class CodexAppServerClient: @unchecked Sendable {
     }
 
     private func handleProcessExit(_ exited: Process, status: Int32) {
-        let (rpcs, turn) = lock.withLock { () -> ([Int: CheckedContinuation<JSON, Error>], ActiveTurn?) in
-            guard self.process === exited else { return ([:], nil) }
+        let (owned, handle, rpcs, turn) = lock.withLock {
+            () -> (Bool, FileHandle?, [Int: CheckedContinuation<JSON, Error>], ActiveTurn?) in
+            guard self.process === exited else { return (false, nil, [:], nil) }
             self.process = nil
+            let h = self.stdinHandle
             self.stdinHandle = nil
             self.initialized = false
             self.currentKey = ""
@@ -541,7 +559,12 @@ final class CodexAppServerClient: @unchecked Sendable {
             self.pendingRPC.removeAll()
             let t = self.activeTurn
             self.activeTurn = nil
-            return (pending, t)
+            return (true, h, pending, t)
+        }
+        guard owned else { return }
+        try? handle?.close()
+        if exited.isRunning || !CLIProcessTermination.descendantPIDs(of: exited.processIdentifier).isEmpty {
+            CLIProcessTermination.terminateSync(exited, graceMs: 250)
         }
         let err = Failure("Codex App Server exited unexpectedly (code \(status)).")
         for (_, cont) in rpcs {
@@ -554,27 +577,41 @@ final class CodexAppServerClient: @unchecked Sendable {
     }
 
     private func sendRPC(method: String, params: JSON) async throws -> JSON {
+        try Task.checkCancellation()
         let id = lock.withLock { () -> Int in
             let current = nextID
             nextID += 1
             return current
         }
-        return try await withCheckedThrowingContinuation { cont in
-            let alive = lock.withLock { () -> Bool in
-                guard let proc = process, proc.isRunning else { return false }
-                pendingRPC[id] = cont
-                return true
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { cont in
+                let state = lock.withLock { () -> Int in
+                    if Task.isCancelled { return -1 }
+                    guard let proc = process, proc.isRunning else { return 0 }
+                    pendingRPC[id] = cont
+                    return 1
+                }
+                if state == -1 {
+                    cont.resume(throwing: CancellationError())
+                    return
+                }
+                guard state == 1 else {
+                    cont.resume(throwing: Failure("Codex App Server is not running."))
+                    return
+                }
+                sendRawJSON([
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "method": method,
+                    "params": params,
+                ])
             }
-            guard alive else {
-                cont.resume(throwing: Failure("Codex App Server is not running."))
-                return
+        } onCancel: {
+            let cont = lock.withLock { () -> CheckedContinuation<JSON, Error>? in
+                needsRestartAfterCancel = true
+                return pendingRPC.removeValue(forKey: id)
             }
-            sendRawJSON([
-                "jsonrpc": "2.0",
-                "id": id,
-                "method": method,
-                "params": params,
-            ])
+            cont?.resume(throwing: CancellationError())
         }
     }
 
@@ -634,11 +671,13 @@ final class CodexAppServerClient: @unchecked Sendable {
     }
 
     private func writePrivateFile(_ data: Data, to url: URL) throws {
-        FileManager.default.createFile(
+        guard FileManager.default.createFile(
             atPath: url.path,
             contents: data,
             attributes: [.posixPermissions: 0o600]
-        )
+        ) else {
+            throw Failure("Could not write private temporary image file.")
+        }
     }
 
     private func renderUserPrompt(_ prompt: Prompt) -> String {

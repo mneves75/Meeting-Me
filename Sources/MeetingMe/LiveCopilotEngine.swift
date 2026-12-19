@@ -34,7 +34,7 @@ struct ScreenInsightCandidate: Codable, Equatable, Sendable {
         searchQuery = try c.decodeIfPresent(String.self, forKey: .searchQuery) ?? ""
     }
 
-    func normalized() -> ScreenInsightCandidate? {
+    func normalized(fallbackHeadline: String = "Screen insight") -> ScreenInsightCandidate? {
         guard shouldHelp else { return nil }
         let cleanHeadline = String(headline.clean.prefix(120))
         let cleanBullets = bullets
@@ -44,34 +44,19 @@ struct ScreenInsightCandidate: Codable, Equatable, Sendable {
         guard !cleanHeadline.isEmpty || !cleanBullets.isEmpty else { return nil }
         return ScreenInsightCandidate(
             shouldHelp: true,
-            headline: cleanHeadline.isEmpty ? "Observação da tela" : cleanHeadline,
+            headline: cleanHeadline.isEmpty ? fallbackHeadline : cleanHeadline,
             bullets: Array(cleanBullets),
             suggestedQuestion: String(suggestedQuestion.clean.prefix(180)),
             searchQuery: String(searchQuery.clean.prefix(160))
         )
     }
 
-    static func parse(from raw: String) -> ScreenInsightCandidate? {
-        let jsonText = extractJSONObject(from: raw)
+    static func parse(from raw: String, fallbackHeadline: String = "Screen insight") -> ScreenInsightCandidate? {
+        let jsonText = JSONObjectExtractor.extract(from: raw)
         guard let data = jsonText.data(using: .utf8),
             let candidate = try? JSONDecoder().decode(ScreenInsightCandidate.self, from: data)
         else { return nil }
-        return candidate.normalized()
-    }
-
-    private static func extractJSONObject(from raw: String) -> String {
-        var text = raw.clean
-        if text.hasPrefix("```") {
-            let lines = text.components(separatedBy: "\n")
-            if lines.count >= 2 {
-                let inner = lines.dropFirst().prefix(while: { !$0.clean.hasPrefix("```") })
-                text = inner.joined(separator: "\n").clean
-            }
-        }
-        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start <= end else {
-            return text
-        }
-        return String(text[start...end])
+        return candidate.normalized(fallbackHeadline: fallbackHeadline)
     }
 }
 

@@ -342,12 +342,16 @@ enum Models {
         options: InferenceRequestOptions = .init(),
         call: ((ModelRoute, Settings, Prompt, Data?) async throws -> String)? = nil,
         onDelta: (@MainActor (String) -> Void)? = nil,
+        onReset: (@MainActor () -> Void)? = nil,
         progress: @escaping @MainActor (String) -> Void
     ) async throws -> (String, String) {
         let l = settings.resolvedLanguage
         var errors = [String]()
         for r in settings.routes where r.enabled && !r.model.clean.isEmpty {
             try Task.checkCancellation()
+            if !errors.isEmpty {
+                await onReset?()
+            }
             let name = r.provider.title(in: l) + " · " + r.model
             await progress(
                 (errors.isEmpty
@@ -374,7 +378,12 @@ enum Models {
                 return (text, name)
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let urlError as URLError where urlError.code == .cancelled {
+                throw CancellationError()
             } catch {
+                if Task.isCancelled {
+                    throw CancellationError()
+                }
                 errors.append(name + "  " + error.localizedDescription)
             }
         }

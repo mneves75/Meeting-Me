@@ -1,12 +1,14 @@
 import Darwin
 import Foundation
 
+@_silgen_name("proc_listchildpids")
+private func darwin_proc_listchildpids(_ ppid: Int32, _ buffer: UnsafeMutableRawPointer?, _ buffersize: Int32) -> Int32
+
 struct CLIModelInfo: Equatable, Sendable, Identifiable {
     let id: String
     let displayName: String
     let supportsVision: Bool
     let isNonZDR: Bool
-    let providerTag: String
 }
 
 struct InferenceRequestOptions: Sendable {
@@ -124,7 +126,12 @@ enum CodexHomeResolver {
         let source: String
     }
 
-    static func resolve(settings: Settings, timeoutSeconds: Double = 3.0) -> Resolution {
+    static func resolve(
+        settings: Settings,
+        timeoutSeconds: Double = 3.0,
+        autoBinaryOverride: String? = nil,
+        defaultHomeOverride: String? = nil
+    ) -> Resolution {
         let custom = CLIExecutableResolver.expandTilde(settings.codexCustomHome)
         if !custom.isEmpty {
             var isDir: ObjCBool = false
@@ -134,7 +141,8 @@ enum CodexHomeResolver {
             return Resolution(path: nil, source: "custom-missing")
         }
         if settings.codexUseAutoHome {
-            let autoPath = CLIExecutableResolver.expandTilde("~/bin/codex-auto")
+            let autoPath = autoBinaryOverride.map(CLIExecutableResolver.expandTilde)
+                ?? CLIExecutableResolver.expandTilde("~/bin/codex-auto")
             if CLIExecutableResolver.isExecutableFile(autoPath),
                 let resolved = runQuickCommand(executable: autoPath, arguments: ["home"], timeoutSeconds: timeoutSeconds)
             {
@@ -147,7 +155,8 @@ enum CodexHomeResolver {
                 }
             }
         }
-        let fallback = CLIExecutableResolver.expandTilde("~/.codex")
+        let fallback = defaultHomeOverride.map(CLIExecutableResolver.expandTilde)
+            ?? CLIExecutableResolver.expandTilde("~/.codex")
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: fallback, isDirectory: &isDir), isDir.boolValue {
             return Resolution(path: fallback, source: "default")
@@ -155,20 +164,22 @@ enum CodexHomeResolver {
         return Resolution(path: nil, source: "unset")
     }
 
-    static func displayLabel(_ path: String?) -> String {
-        guard let path, !path.isEmpty else { return "padrão" }
+    static func displayLabel(_ path: String?, in lang: AppLanguage = L10n.current) -> String {
+        guard let path, !path.isEmpty else {
+            return tr("默认", en: "default", fr: "défaut", es: "predeterminado", pt: "padrão", in: lang)
+        }
         return URL(fileURLWithPath: path).lastPathComponent
     }
 
     private static func runQuickCommand(executable: String, arguments: [String], timeoutSeconds: Double) -> String? {
         let proc = Process()
         let outPipe = Pipe()
-        let errPipe = Pipe()
         proc.executableURL = URL(fileURLWithPath: executable)
         proc.arguments = arguments
         proc.environment = CLIExecutableResolver.enrichedEnvironment()
         proc.standardOutput = outPipe
-        proc.standardError = errPipe
+        // Discard stderr so verbose diagnostics can never fill the pipe buffer and deadlock.
+        proc.standardError = FileHandle.nullDevice
         proc.standardInput = FileHandle.nullDevice
 
         final class OutBox: @unchecked Sendable {
@@ -205,14 +216,14 @@ enum CodexHomeResolver {
 
         let waitResult = done.wait(timeout: .now() + timeoutSeconds)
         if waitResult == .timedOut {
-            terminateProcessSync(proc, graceMs: 150)
+            CLIProcessTermination.terminateSync(proc, graceMs: 150)
             return nil
         }
         _ = readGroup.wait(timeout: .now() + 0.5)
         guard proc.terminationStatus == 0 else { return nil }
         let trimmed = box.string()
             .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { String($0).clean }
             .last(where: { !$0.isEmpty })
         return trimmed
     }
@@ -230,6 +241,11 @@ enum PiModelPolicy {
         return (provider, modelId)
     }
 
+    static func normalizedComposite(_ composite: String) -> String {
+        guard let split = splitModelID(composite) else { return composite.clean }
+        return "\(split.provider)/\(split.modelId)"
+    }
+
     static func isNonZDR(provider: String, modelId: String) -> Bool {
         let p = provider.lowercased()
         let m = modelId.lowercased()
@@ -237,26 +253,63 @@ enum PiModelPolicy {
             return true
         }
         if m.hasPrefix("deepseek/") || m.contains("deepseek-") {
-            if p == "ollama" || p == "local" || p == "lmstudio" { return false }
-            return p != "openrouter" || m.contains("deepseek")
+            return p != "ollama" && p != "local" && p != "lmstudio"
         }
         return false
     }
 }
 
 enum CLIProcessTermination {
+    static func childPIDs(of ppid: Int32) -> [Int32] {
+        guard ppid > 0 else { return [] }
+        let estimated = darwin_proc_listchildpids(ppid, nil, 0)
+        guard estimated > 0 else { return [] }
+        let capacity = Int(estimated) + 16
+        var buf = [Int32](repeating: 0, count: capacity)
+        let bytes = Int32(capacity * MemoryLayout<Int32>.stride)
+        let actualBytes = buf.withUnsafeMutableBytes { raw in
+            darwin_proc_listchildpids(ppid, raw.baseAddress, bytes)
+        }
+        guard actualBytes > 0 else { return [] }
+        let count = Int(actualBytes) / MemoryLayout<Int32>.stride
+        return buf.prefix(count).filter { $0 > 0 }
+    }
+
+    static func descendantPIDs(of rootPID: Int32) -> [Int32] {
+        var visited = Set<Int32>()
+        var ordered = [Int32]()
+        func walk(_ pid: Int32) {
+            for child in childPIDs(of: pid) where visited.insert(child).inserted {
+                walk(child)
+                ordered.append(child)
+            }
+        }
+        walk(rootPID)
+        return ordered
+    }
+
     static func terminateSync(_ process: Process, graceMs: Int = 400) {
-        guard process.isRunning else { return }
-        let pid = process.processIdentifier
-        if pid > 0 {
+        let rootPID = process.processIdentifier
+        let descendants = rootPID > 0 ? descendantPIDs(of: rootPID) : []
+        for pid in descendants {
             _ = kill(pid, SIGTERM)
         }
+        if process.isRunning, rootPID > 0 {
+            _ = kill(rootPID, SIGTERM)
+        }
         let deadline = Date().addingTimeInterval(Double(graceMs) / 1000.0)
-        while process.isRunning && Date() < deadline {
+        while Date() < deadline {
+            let rootAlive = process.isRunning
+            let anyChildAlive = descendants.contains { kill($0, 0) == 0 }
+            if !rootAlive && !anyChildAlive { break }
             usleep(20_000)
         }
-        if process.isRunning, pid > 0 {
+        let remaining = Set(descendants + (rootPID > 0 ? descendantPIDs(of: rootPID) : []))
+        for pid in remaining where kill(pid, 0) == 0 {
             _ = kill(pid, SIGKILL)
+        }
+        if process.isRunning, rootPID > 0 {
+            _ = kill(rootPID, SIGKILL)
             let killDeadline = Date().addingTimeInterval(0.3)
             while process.isRunning && Date() < killDeadline {
                 usleep(15_000)
@@ -292,7 +345,25 @@ struct JSONLineFraming: Sendable {
     }
 }
 
-/// Shared error text sanitizer so upstream stack traces or bearer values never pollute UI banners.
+/// Shared tolerant JSON object extractor used by ConceptWatchGate and ScreenInsightCandidate.
+enum JSONObjectExtractor {
+    static func extract(from raw: String) -> String {
+        var text = raw.clean
+        if text.hasPrefix("```") {
+            let lines = text.components(separatedBy: "\n")
+            if lines.count >= 2 {
+                let inner = lines.dropFirst().prefix(while: { !$0.clean.hasPrefix("```") })
+                text = inner.joined(separator: "\n").clean
+            }
+        }
+        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start <= end else {
+            return text
+        }
+        return String(text[start...end])
+    }
+}
+
+/// Shared error text sanitizer so upstream stack traces or credentials never pollute UI banners.
 enum CLIErrorSanitizer {
     static func sanitize(_ raw: String?, fallback: String) -> String {
         guard let raw else { return fallback }
@@ -302,7 +373,12 @@ enum CLIErrorSanitizer {
             text = String(text[..<stackIdx.lowerBound]).clean
         }
         text = text.replacingOccurrences(
-            of: #"(?i)(bearer\s+)[A-Za-z0-9._\-]+"#,
+            of: #"(?i)(bearer\s+)[^\s;,"']+"#,
+            with: "$1[redacted]",
+            options: .regularExpression
+        )
+        text = text.replacingOccurrences(
+            of: #"(?i)((?:x-api-key|x-goog-api-key|api[_-]?key)\s*[:=]\s*)[^\s;,"']+"#,
             with: "$1[redacted]",
             options: .regularExpression
         )
@@ -316,10 +392,6 @@ enum CLIErrorSanitizer {
         }
         return text
     }
-}
-
-func terminateProcessSync(_ process: Process, graceMs: Int = 400) {
-    CLIProcessTermination.terminateSync(process, graceMs: graceMs)
 }
 
 @MainActor final class CLIRuntimeManager {

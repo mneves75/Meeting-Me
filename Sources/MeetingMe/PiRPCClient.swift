@@ -17,7 +17,6 @@ final class PiRPCClient: @unchecked Sendable {
 
     private var process: Process?
     private var stdinHandle: FileHandle?
-    private var stdoutReadThread: Thread?
     private var currentKey = ""
     private var nextID: Int = 1
     private var pendingRPC = [String: CheckedContinuation<JSON, Error>]()
@@ -103,8 +102,7 @@ final class PiRPCClient: @unchecked Sendable {
                         id: composite,
                         displayName: name.isEmpty ? modelId : name,
                         supportsVision: supportsVision,
-                        isNonZDR: nonZDR,
-                        providerTag: provider
+                        isNonZDR: nonZDR
                     )
                 )
             }
@@ -145,11 +143,12 @@ final class PiRPCClient: @unchecked Sendable {
                 )
             }
 
+            let normalizedComposite = PiModelPolicy.normalizedComposite(compositeModel)
             if let jpeg, !jpeg.isEmpty,
-                let meta = self.lock.withLock({ self.cachedModels.first(where: { $0.id == compositeModel.clean }) }),
+                let meta = self.lock.withLock({ self.cachedModels.first(where: { $0.id == normalizedComposite }) }),
                 !meta.supportsVision
             {
-                throw Failure("Pi model \(compositeModel) does not support image input.")
+                throw Failure("Pi model \(normalizedComposite) does not support image input.")
             }
 
             try await self.ensureConnected(settings: settings)
@@ -322,7 +321,6 @@ final class PiRPCClient: @unchecked Sendable {
         thread.name = "local.meetingme.pi.stdout"
         thread.qualityOfService = .userInitiated
         thread.start()
-        lock.withLock { self.stdoutReadThread = thread }
 
         DispatchQueue.global(qos: .utility).async {
             while !errHandle.availableData.isEmpty {}
@@ -424,16 +422,23 @@ final class PiRPCClient: @unchecked Sendable {
     }
 
     private func handleProcessExit(_ exited: Process, status: Int32) {
-        let (rpcs, turn) = lock.withLock { () -> ([String: CheckedContinuation<JSON, Error>], ActiveTurn?) in
-            guard self.process === exited else { return ([:], nil) }
+        let (owned, handle, rpcs, turn) = lock.withLock {
+            () -> (Bool, FileHandle?, [String: CheckedContinuation<JSON, Error>], ActiveTurn?) in
+            guard self.process === exited else { return (false, nil, [:], nil) }
             self.process = nil
+            let h = self.stdinHandle
             self.stdinHandle = nil
             self.currentKey = ""
             let pending = self.pendingRPC
             self.pendingRPC.removeAll()
             let t = self.activeTurn
             self.activeTurn = nil
-            return (pending, t)
+            return (true, h, pending, t)
+        }
+        guard owned else { return }
+        try? handle?.close()
+        if exited.isRunning || !CLIProcessTermination.descendantPIDs(of: exited.processIdentifier).isEmpty {
+            CLIProcessTermination.terminateSync(exited, graceMs: 250)
         }
         let err = Failure("Pi CLI exited unexpectedly (code \(status)).")
         for (_, cont) in rpcs {
@@ -446,25 +451,39 @@ final class PiRPCClient: @unchecked Sendable {
     }
 
     private func sendRPC(type: String, payload: JSON) async throws -> JSON {
+        try Task.checkCancellation()
         let id = lock.withLock { () -> String in
             let current = nextID
             nextID += 1
             return "mm-\(current)"
         }
-        return try await withCheckedThrowingContinuation { cont in
-            let alive = lock.withLock { () -> Bool in
-                guard let proc = process, proc.isRunning else { return false }
-                pendingRPC[id] = cont
-                return true
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { cont in
+                let state = lock.withLock { () -> Int in
+                    if Task.isCancelled { return -1 }
+                    guard let proc = process, proc.isRunning else { return 0 }
+                    pendingRPC[id] = cont
+                    return 1
+                }
+                if state == -1 {
+                    cont.resume(throwing: CancellationError())
+                    return
+                }
+                guard state == 1 else {
+                    cont.resume(throwing: Failure("Pi CLI is not running."))
+                    return
+                }
+                var body = payload
+                body["id"] = id
+                body["type"] = type
+                sendRawJSON(body)
             }
-            guard alive else {
-                cont.resume(throwing: Failure("Pi CLI is not running."))
-                return
+        } onCancel: {
+            let cont = lock.withLock { () -> CheckedContinuation<JSON, Error>? in
+                needsRestartAfterAbort = true
+                return pendingRPC.removeValue(forKey: id)
             }
-            var body = payload
-            body["id"] = id
-            body["type"] = type
-            sendRawJSON(body)
+            cont?.resume(throwing: CancellationError())
         }
     }
 

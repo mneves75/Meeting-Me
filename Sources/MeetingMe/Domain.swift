@@ -198,8 +198,8 @@ enum Provider: String, CaseIterable, Codable {
             return tr(
                 "本机 pi --mode rpc (pi.dev) · 多商聚合，禁用工具/扩展/MCP，支持 non-ZDR 标记",
                 en: "Local pi --mode rpc (pi.dev) · Multi-provider, tools/extensions/MCP disabled, non-ZDR badges",
-                fr: "pi --mode rpc local (pi.dev) · Multi-fournisseurs, outils/MCP désactivés",
-                es: "pi --mode rpc local (pi.dev) · Multiproveedor, herramientas/MCP desactivados",
+                fr: "pi --mode rpc local (pi.dev) · Multi-fournisseurs, outils/MCP désactivés, badge non-ZDR",
+                es: "pi --mode rpc local (pi.dev) · Multiproveedor, herramientas/MCP desactivados, aviso non-ZDR",
                 pt: "pi --mode rpc local (pi.dev) · Multiprovedor, sem ferramentas/MCP, aviso non-ZDR",
                 in: lang)
         }
@@ -569,14 +569,6 @@ enum ScreenWatchProfile: String, CaseIterable, Codable, Sendable {
             return tr("通用屏幕助手", en: "General Screen Copilot", fr: "Assistant écran général", es: "Asistente general", pt: "Assistente Geral de Tela", in: lang)
         case .codeReview:
             return tr("代码 / 审查", en: "Code / Review", fr: "Code / Revue", es: "Código / Revisión", pt: "Revisão / Código", in: lang)
-        }
-    }
-
-    var shortTitle: String {
-        switch self {
-        case .presentation: return "Apresentação"
-        case .general: return "Geral"
-        case .codeReview: return "Código"
         }
     }
 

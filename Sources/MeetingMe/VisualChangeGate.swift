@@ -70,8 +70,6 @@ struct SlideKeyframe: Identifiable, Equatable, Sendable {
     let ocrSummary: String
     let insightHeadline: String
     let ocrHash: String
-    /// Downscaled thumbnail kept strictly in RAM (never auto-persisted, never broadcast via SSE).
-    let thumbnailJPEG: Data?
 
     init(
         id: UUID = UUID(),
@@ -79,8 +77,7 @@ struct SlideKeyframe: Identifiable, Equatable, Sendable {
         title: String,
         ocrSummary: String,
         insightHeadline: String = "",
-        ocrHash: String = "",
-        thumbnailJPEG: Data? = nil
+        ocrHash: String = ""
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -88,7 +85,6 @@ struct SlideKeyframe: Identifiable, Equatable, Sendable {
         self.ocrSummary = ocrSummary
         self.insightHeadline = insightHeadline
         self.ocrHash = ocrHash
-        self.thumbnailJPEG = thumbnailJPEG
     }
 }
 
@@ -141,11 +137,11 @@ enum OCRMetrics {
             if CharacterSet.alphanumerics.contains(scalar) || scalar == "_" {
                 current.unicodeScalars.append(scalar)
             } else if !current.isEmpty {
-                if current.count >= 2 { out.insert(current) }
+                out.insert(current)
                 current.removeAll(keepingCapacity: true)
             }
         }
-        if current.count >= 2 { out.insert(current) }
+        if !current.isEmpty { out.insert(current) }
         return out
     }
 
@@ -265,6 +261,8 @@ struct VisualChangeGate: Sendable {
     private(set) var phase: ScreenWatchPhase = .watching
     private(set) var lastAnalyzed: VisualFrameFeatures?
     private(set) var previousFrame: VisualFrameFeatures?
+    private(set) var pendingChange: VisualFrameFeatures?
+    private(set) var pendingChangeAt: TimeInterval?
     private(set) var settleStartedAt: TimeInterval?
     private(set) var lastAnalysisAt: TimeInterval?
     private(set) var analysisTimestamps = [TimeInterval]()
@@ -274,6 +272,8 @@ struct VisualChangeGate: Sendable {
         phase = .watching
         lastAnalyzed = nil
         previousFrame = nil
+        pendingChange = nil
+        pendingChangeAt = nil
         settleStartedAt = nil
         lastAnalysisAt = nil
         analysisTimestamps.removeAll()
@@ -282,11 +282,15 @@ struct VisualChangeGate: Sendable {
 
     mutating func markPausedHidden() {
         phase = .pausedHidden
+        pendingChange = nil
+        pendingChangeAt = nil
         settleStartedAt = nil
     }
 
     mutating func markResumed() {
         phase = .watching
+        pendingChange = nil
+        pendingChangeAt = nil
         settleStartedAt = nil
     }
 
@@ -299,11 +303,11 @@ struct VisualChangeGate: Sendable {
         now: TimeInterval,
         succeeded: Bool
     ) {
+        analysisTimestamps.append(now)
+        lastAnalysisAt = now
         if succeeded {
             lastAnalyzed = features
             previousFrame = features
-            lastAnalysisAt = now
-            analysisTimestamps.append(now)
             if !features.ocrHash.isEmpty {
                 recentOCRHashes.removeAll { $0 == features.ocrHash }
                 recentOCRHashes.append(features.ocrHash)
@@ -311,13 +315,11 @@ struct VisualChangeGate: Sendable {
                     recentOCRHashes.removeFirst(recentOCRHashes.count - Self.maxRecentHashes)
                 }
             }
-            phase = .cooldown
-        } else {
-            // Back off briefly via lastAnalysisAt to avoid tight retry loops on upstream errors.
-            lastAnalysisAt = now
-            phase = .cooldown
         }
+        pendingChange = nil
+        pendingChangeAt = nil
         settleStartedAt = nil
+        phase = .cooldown
     }
 
     mutating func pruneBudget(now: TimeInterval) {
@@ -327,6 +329,48 @@ struct VisualChangeGate: Sendable {
     func remainingBudget(now: TimeInterval, config: ScreenWatchConfig) -> Int {
         let used = analysisTimestamps.filter { now - $0 < 60.0 }.count
         return max(0, config.clampedBudgetPerMinute - used)
+    }
+
+    /// Advances settling/dwell/cooldown state when SCStream delivers no new dirty frames
+    /// (for example after a 1-frame slide cut followed by complete compositor stillness).
+    mutating func evaluateIdleHeartbeat(
+        now: TimeInterval,
+        isBusy: Bool,
+        config: ScreenWatchConfig
+    ) -> ScreenWatchDecision {
+        pruneBudget(now: now)
+        if isBusy {
+            phase = .analyzing
+            return .skip(reason: "busy")
+        }
+        guard let pending = pendingChange else {
+            if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
+                phase = .cooldown
+            } else if remainingBudget(now: now, config: config) == 0 {
+                phase = .budgetCapped
+            } else {
+                phase = .watching
+            }
+            return .skip(reason: "no_dirty_rects")
+        }
+        if settleStartedAt == nil {
+            settleStartedAt = pendingChangeAt ?? now
+        }
+        if let started = settleStartedAt, now - started < config.clampedDwell {
+            phase = .settling
+            return .skip(reason: "settling_dwell")
+        }
+        if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
+            phase = .cooldown
+            return .skip(reason: "cooldown")
+        }
+        if remainingBudget(now: now, config: config) == 0 {
+            phase = .budgetCapped
+            return .skip(reason: "budget_capped")
+        }
+        let lod: ImageDetail = pending.isDenseTechnical ? .high : .low
+        phase = .analyzing
+        return .analyze(lod: lod)
     }
 
     mutating func evaluate(
@@ -342,27 +386,25 @@ struct VisualChangeGate: Sendable {
             return .skip(reason: "busy")
         }
 
-        // Fast early-out when compositor reported zero dirty rects and we already analyzed a baseline frame.
+        // If compositor reported zero dirty rects after a baseline was analyzed:
+        // settle any pending 1-frame slide cut instead of discarding it forever.
         if !features.hasDirtyRects && lastAnalyzed != nil {
-            if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
-                phase = .cooldown
-            } else if remainingBudget(now: now, config: config) == 0 {
-                phase = .budgetCapped
-            } else {
-                phase = .watching
-            }
-            return .skip(reason: "no_dirty_rects")
+            return evaluateIdleHeartbeat(now: now, isBusy: isBusy, config: config)
         }
 
         let lod: ImageDetail = features.isDenseTechnical ? .high : .low
 
-        // Initial baseline frame: establish reference & analyze immediately if content is non-trivial.
+        // Initial baseline frame: enforce cooldown & budget even when previous attempts failed.
         guard let baseline = lastAnalyzed else {
             if previousFrame == nil {
                 previousFrame = features
             }
             guard !features.ocrText.isEmpty || features.hasDirtyRects else {
                 return .skip(reason: "empty_baseline")
+            }
+            if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
+                phase = .cooldown
+                return .skip(reason: "cooldown")
             }
             guard remainingBudget(now: now, config: config) > 0 else {
                 phase = .budgetCapped
@@ -384,6 +426,8 @@ struct VisualChangeGate: Sendable {
         previousFrame = features
 
         if !changedFromBaseline {
+            pendingChange = nil
+            pendingChangeAt = nil
             settleStartedAt = nil
             if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
                 phase = .cooldown
@@ -397,14 +441,23 @@ struct VisualChangeGate: Sendable {
 
         // Duplicate flick-back suppression against last N analyzed slides.
         if !features.ocrHash.isEmpty && recentOCRHashes.contains(features.ocrHash) {
+            pendingChange = nil
+            pendingChangeAt = nil
             settleStartedAt = nil
             phase = .watching
             return .skip(reason: "duplicate_slide")
         }
 
+        // Track latest changed frame so static stillness after a 1-frame cut still settles and analyzes.
+        pendingChange = features
+        if pendingChangeAt == nil {
+            pendingChangeAt = now
+        }
+
         // Motion/animation gate: wait until frame stabilizes for at least `dwellSeconds`.
         if !isStableNow {
             settleStartedAt = nil
+            pendingChangeAt = now
             phase = .changing
             return .skip(reason: "motion_unstable")
         }

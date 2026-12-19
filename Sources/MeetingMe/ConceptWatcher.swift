@@ -123,26 +123,11 @@ struct ConceptWatchGate: Sendable {
     }
 
     static func parseCandidate(from raw: String) -> ConceptCandidate? {
-        let jsonText = extractJSONObject(from: raw)
+        let jsonText = JSONObjectExtractor.extract(from: raw)
         guard let data = jsonText.data(using: .utf8),
             let candidate = try? JSONDecoder().decode(ConceptCandidate.self, from: data)
         else { return nil }
         return candidate.normalized()
-    }
-
-    private static func extractJSONObject(from raw: String) -> String {
-        var text = raw.clean
-        if text.hasPrefix("```") {
-            let lines = text.components(separatedBy: "\n")
-            if lines.count >= 2 {
-                let inner = lines.dropFirst().prefix(while: { !$0.clean.hasPrefix("```") })
-                text = inner.joined(separator: "\n").clean
-            }
-        }
-        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start <= end else {
-            return text
-        }
-        return String(text[start...end])
     }
 
     @discardableResult

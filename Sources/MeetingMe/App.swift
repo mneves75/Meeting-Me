@@ -581,6 +581,13 @@ final class FloatingPanel: NSPanel {
             NSApp.terminate(nil)
         }
     }
+    private func teardownSync() {
+        session.stopScreenWatch()
+        session.stopCompanionSync()
+        CLIRuntimeManager.shared.shutdownAllSync()
+        session.rag.shutdownSync()
+        MLXSpeech.unloadAllSync()
+    }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if session.changing || session.importing || session.managingAnyModel {
             session.warn(tr(
@@ -592,11 +599,7 @@ final class FloatingPanel: NSPanel {
             return .terminateCancel
         }
         guard session.active else {
-            session.stopScreenWatch()
-            session.stopCompanionSync()
-            CLIRuntimeManager.shared.shutdownAllSync()
-            session.rag.shutdownSync()
-            MLXSpeech.unloadAllSync()
+            teardownSync()
             return .terminateNow
         }
         Task {
@@ -610,11 +613,7 @@ final class FloatingPanel: NSPanel {
         return .terminateLater
     }
     func applicationWillTerminate(_ notification: Notification) {
-        session.stopScreenWatch()
-        session.stopCompanionSync()
-        CLIRuntimeManager.shared.shutdownAllSync()
-        session.rag.shutdownSync()
-        MLXSpeech.unloadAllSync()
+        teardownSync()
     }
     private func makeMenu() {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

@@ -13,7 +13,11 @@ struct ShareableWindowInfo: Identifiable, Equatable, Sendable {
     var displayLabel: String {
         let app = appName.clean
         let t = title.clean
-        if app.isEmpty { return t.isEmpty ? "Janela \(id)" : t }
+        if app.isEmpty {
+            return t.isEmpty
+                ? tr("窗口 \(id)", en: "Window \(id)", fr: "Fenêtre \(id)", es: "Ventana \(id)", pt: "Janela \(id)", in: L10n.current)
+                : t
+        }
         if t.isEmpty { return app }
         return "\(app) — \(t)"
     }
@@ -36,9 +40,9 @@ struct CapturedScreenFrame: @unchecked Sendable {
     private var stream: SCStream?
     private var streamOutput: StreamOutputRelay?
     private var snapshotTask: Task<Void, Never>?
+    private var heartbeatTask: Task<Void, Never>?
     private let captureQueue = DispatchQueue(label: "local.meetingme.screenwatch.capture", qos: .utility)
     private let frameGate = FrameGateBox()
-    private(set) var isRunning = false
     private var startToken = UUID()
 
     private final class FrameGateBox: @unchecked Sendable {
@@ -120,37 +124,13 @@ struct CapturedScreenFrame: @unchecked Sendable {
         )
     }
 
-    nonisolated static func encodeThumbnailJPEG(image: CGImage, maxEdge: Double = 240.0) -> Data? {
-        let longest = Double(max(image.width, image.height))
-        let ratio = longest > maxEdge ? (maxEdge / longest) : 1.0
-        let width = max(1, Int(Double(image.width) * ratio))
-        let height = max(1, Int(Double(image.height) * ratio))
-        guard
-            let ctx = CGContext(
-                data: nil,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: 0,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-            )
-        else { return nil }
-        ctx.interpolationQuality = .medium
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let thumb = ctx.makeImage() else { return nil }
-        return NSBitmapImageRep(cgImage: thumb).representation(
-            using: .jpeg,
-            properties: [.compressionFactor: 0.55]
-        )
-    }
-
     func start(
         settings: Settings,
         targetWindowID: CGWindowID?,
         region: RegionCapture?,
         fallbackDisplayID: UInt32,
         onFrame: @escaping FrameHandler,
+        onHeartbeat: (@MainActor (TimeInterval) -> Void)? = nil,
         onStatus: @escaping StatusHandler
     ) async throws {
         await stop()
@@ -178,23 +158,31 @@ struct CapturedScreenFrame: @unchecked Sendable {
         config.showsCursor = false
         config.pixelFormat = kCVPixelFormatType_32BGRA
 
-        isRunning = true
         onStatus(.watching, nil)
 
         switch settings.screenWatch.captureMode {
         case .scStream1FPS:
             config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
             config.queueDepth = 2
-            let newStream = SCStream(filter: filter, configuration: config, delegate: nil)
-            let relay = StreamOutputRelay { [weak self] sampleBuffer in
-                guard let self else { return }
-                self.handleSampleBuffer(
-                    sampleBuffer,
-                    token: token,
-                    cropRegion: cropRegion,
-                    onFrame: onFrame
-                )
-            }
+            let relay = StreamOutputRelay(
+                handler: { [weak self] sampleBuffer in
+                    guard let self else { return }
+                    self.handleSampleBuffer(
+                        sampleBuffer,
+                        token: token,
+                        cropRegion: cropRegion,
+                        onFrame: onFrame
+                    )
+                },
+                onStopWithError: { [weak self] error in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.startToken == token else { return }
+                        await self.stop()
+                        onStatus(.error, error.localizedDescription)
+                    }
+                }
+            )
+            let newStream = SCStream(filter: filter, configuration: config, delegate: relay)
             try newStream.addStreamOutput(relay, type: .screen, sampleHandlerQueue: captureQueue)
             try await newStream.startCapture()
             guard startToken == token else {
@@ -203,6 +191,15 @@ struct CapturedScreenFrame: @unchecked Sendable {
             }
             self.stream = newStream
             self.streamOutput = relay
+            if let onHeartbeat {
+                heartbeatTask = Task { [weak self] in
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        guard !Task.isCancelled, let self, self.startToken == token else { break }
+                        onHeartbeat(ProcessInfo.processInfo.systemUptime)
+                    }
+                }
+            }
 
         case .discreteSnapshot:
             snapshotTask = Task { [weak self] in
@@ -244,7 +241,8 @@ struct CapturedScreenFrame: @unchecked Sendable {
 
     func stop() async {
         startToken = UUID()
-        isRunning = false
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
         snapshotTask?.cancel()
         snapshotTask = nil
         if let activeStream = stream {
@@ -466,11 +464,16 @@ struct CapturedScreenFrame: @unchecked Sendable {
     }
 }
 
-private final class StreamOutputRelay: NSObject, SCStreamOutput, @unchecked Sendable {
+private final class StreamOutputRelay: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let handler: @Sendable (CMSampleBuffer) -> Void
+    let onStopWithError: @Sendable (Error) -> Void
 
-    init(handler: @escaping @Sendable (CMSampleBuffer) -> Void) {
+    init(
+        handler: @escaping @Sendable (CMSampleBuffer) -> Void,
+        onStopWithError: @escaping @Sendable (Error) -> Void
+    ) {
         self.handler = handler
+        self.onStopWithError = onStopWithError
     }
 
     func stream(
@@ -480,5 +483,9 @@ private final class StreamOutputRelay: NSObject, SCStreamOutput, @unchecked Send
     ) {
         guard type == .screen else { return }
         handler(sampleBuffer)
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        onStopWithError(error)
     }
 }

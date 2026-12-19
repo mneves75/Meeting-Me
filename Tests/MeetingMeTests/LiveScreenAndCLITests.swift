@@ -795,6 +795,397 @@ final class LiveScreenAndCLITests: XCTestCase {
         waitForExit(piPID)
         XCTAssertFalse(isProcessAlive(piPID))
     }
+
+    // MARK: - Interrogate Regression Tests (All 13 Proven Defects)
+
+    func testRegressionStdoutEOFKillsStillRunningChildAndDescendantOrphans() async throws {
+        let childPidFile = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("mm-child-\(UUID().uuidString).pid")
+        addTeardownBlock { try? FileManager.default.removeItem(at: childPidFile) }
+
+        let eofScript = try writeFakeScript(
+            """
+            #!/usr/bin/env python3
+            import json, os, subprocess, sys, time
+            child_file = \(String(reflecting: childPidFile.path))
+            mode = sys.argv[1]
+            line = sys.stdin.readline()
+            msg = json.loads(line)
+            if mode == "orphan":
+                p = subprocess.Popen(["/bin/sleep", "30"])
+                with open(child_file, "w") as f:
+                    f.write(str(p.pid))
+                # Never respond; wait to be terminated
+                time.sleep(30)
+            else:
+                # Close stdout fd directly while staying alive
+                os.close(1)
+                time.sleep(30)
+            """
+        )
+
+        // 1. Codex stdout EOF must terminate still-running child
+        let codexEOF = CodexAppServerClient { _ in
+            (CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [eofScript.path, "eof"], environment: ProcessInfo.processInfo.environment), nil)
+        }
+        do {
+            _ = try await codexEOF.listModels(settings: Settings())
+            XCTFail("Expected EOF failure")
+        } catch {}
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(codexEOF.activePID)
+
+        // 2. Codex descendant orphan must be killed on stop()
+        let codexOrphan = CodexAppServerClient { _ in
+            (CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [eofScript.path, "orphan"], environment: ProcessInfo.processInfo.environment), nil)
+        }
+        let orphanTask = Task { try await codexOrphan.listModels(settings: Settings()) }
+        var spawnedPID: Int32 = 0
+        for _ in 0..<40 {
+            if let txt = try? String(contentsOf: childPidFile, encoding: .utf8).clean, let p = Int32(txt) {
+                spawnedPID = p
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertGreaterThan(spawnedPID, 0, "Expected fake CLI to spawn /bin/sleep child")
+        await codexOrphan.stop()
+        orphanTask.cancel()
+        _ = try? await orphanTask.value
+        waitForExit(spawnedPID, timeout: 2.0)
+        XCTAssertFalse(isProcessAlive(spawnedPID), "Descendant /bin/sleep orphan must be terminated")
+
+        // 3. Pi stdout EOF & orphan
+        let piEOF = PiRPCClient { _ in
+            CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [eofScript.path, "eof"], environment: ProcessInfo.processInfo.environment)
+        }
+        do {
+            _ = try await piEOF.listModels(settings: Settings())
+            XCTFail("Expected Pi EOF failure")
+        } catch {}
+        XCTAssertNil(piEOF.activePID)
+
+        try? FileManager.default.removeItem(at: childPidFile)
+        let piOrphan = PiRPCClient { _ in
+            CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [eofScript.path, "orphan"], environment: ProcessInfo.processInfo.environment)
+        }
+        let piOrphanTask = Task { try await piOrphan.listModels(settings: Settings()) }
+        spawnedPID = 0
+        for _ in 0..<40 {
+            if let txt = try? String(contentsOf: childPidFile, encoding: .utf8).clean, let p = Int32(txt) {
+                spawnedPID = p
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertGreaterThan(spawnedPID, 0)
+        await piOrphan.stop()
+        piOrphanTask.cancel()
+        _ = try? await piOrphanTask.value
+        waitForExit(spawnedPID, timeout: 2.0)
+        XCTAssertFalse(isProcessAlive(spawnedPID), "Pi descendant orphan must be terminated")
+    }
+
+    func testRegressionCancelDuringPreTurnRPCAndNoTempJPEGLeak() async throws {
+        let script = try writeFakeScript(
+            """
+            #!/usr/bin/env python3
+            import json, sys, time
+            for line in sys.stdin:
+                msg = json.loads(line)
+                m = msg.get("method") or msg.get("type")
+                rid = msg.get("id")
+                if m == "initialize":
+                    sys.stdout.write(json.dumps({"id": rid, "result": {"codexHome": "/tmp/x"}}) + "\\n")
+                    sys.stdout.flush()
+                elif m in ("thread/start", "new_session"):
+                    time.sleep(10)
+            """
+        )
+
+        let tmpBefore = Set((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? [])
+
+        let codex = CodexAppServerClient { _ in
+            (CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path], environment: ProcessInfo.processInfo.environment), nil)
+        }
+        let codexTask = Task {
+            try await codex.runTurn(
+                model: "gpt-6.2-astra",
+                settings: Settings(),
+                prompt: Prompt(system: "sys", user: "hi"),
+                jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9])
+            )
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        codexTask.cancel()
+        let start = Date()
+        do {
+            _ = try await codexTask.value
+            XCTFail("Expected CancellationError")
+        } catch is CancellationError {}
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.0, "Cancel during thread/start must not hang")
+        await codex.stop()
+
+        let pi = PiRPCClient { _ in
+            CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path], environment: ProcessInfo.processInfo.environment)
+        }
+        let piTask = Task {
+            try await pi.runTurn(
+                compositeModel: "fake/model",
+                settings: Settings(),
+                prompt: Prompt(system: "sys", user: "hi"),
+                jpeg: nil
+            )
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        piTask.cancel()
+        let piStart = Date()
+        do {
+            _ = try await piTask.value
+            XCTFail("Expected CancellationError")
+        } catch is CancellationError {}
+        XCTAssertLessThan(Date().timeIntervalSince(piStart), 1.0, "Cancel during new_session must not hang")
+        await pi.stop()
+
+        let tmpAfter = Set((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? [])
+        let leakedSandboxes = tmpAfter.subtracting(tmpBefore).filter { $0.hasPrefix("meeting-me-codex-sandbox-") }
+        XCTAssertTrue(leakedSandboxes.isEmpty, "Sandbox temp dirs leaked: \(leakedSandboxes)")
+    }
+
+    func testRegressionCodexErrorIgnoresOtherThreadAndWillRetry() async throws {
+        let script = try writeFakeScript(
+            """
+            #!/usr/bin/env python3
+            import json, sys
+            def send(obj):
+                sys.stdout.write(json.dumps(obj) + "\\n")
+                sys.stdout.flush()
+            for line in sys.stdin:
+                msg = json.loads(line)
+                m = msg.get("method")
+                rid = msg.get("id")
+                if m == "initialize":
+                    send({"id": rid, "result": {"codexHome": "/tmp/x"}})
+                elif m == "thread/start":
+                    send({"id": rid, "result": {"thread": {"id": "thr-B"}}})
+                elif m == "turn/start":
+                    send({"id": rid, "result": {"turn": {"id": "turn-B"}}})
+                    send({"method": "error", "params": {"threadId": "thr-A", "message": "old thread error"}})
+                    send({"method": "error", "params": {"threadId": "thr-B", "willRetry": True, "message": "transient retry"}})
+                    send({"method": "item/agentMessage/delta", "params": {"threadId": "thr-B", "turnId": "turn-B", "delta": "OK"}})
+                    send({"method": "turn/completed", "params": {"threadId": "thr-B", "turn": {"id": "turn-B", "status": "completed"}}})
+            """
+        )
+        let client = CodexAppServerClient { _ in
+            (CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path], environment: ProcessInfo.processInfo.environment), nil)
+        }
+        let out = try await client.runTurn(model: "gpt-6.2-astra", settings: Settings(), prompt: Prompt(system: "sys", user: "hi"), jpeg: nil)
+        XCTAssertEqual(out, "OK")
+        await client.stop()
+    }
+
+    func testRegressionCodexAutoHugeStderrAndSanitizerAndWhitespaceVisionAndFailoverReset() async throws {
+        // CodexHomeResolver with 1 MiB stderr must NOT deadlock.
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("mm-auto-\(UUID().uuidString)", isDirectory: true)
+        let rotated = dir.appendingPathComponent("rotated", isDirectory: true)
+        let fallback = dir.appendingPathComponent("default", isDirectory: true)
+        try FileManager.default.createDirectory(at: rotated, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+
+        let autoScript = dir.appendingPathComponent("codex-auto")
+        let body = """
+            #!/usr/bin/env python3
+            import sys
+            sys.stderr.write("x" * (1024 * 1024))
+            sys.stderr.flush()
+            print(\(String(reflecting: rotated.path)))
+            """
+        try body.write(to: autoScript, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: autoScript.path)
+
+        let res = CodexHomeResolver.resolve(
+            settings: Settings(),
+            timeoutSeconds: 3.0,
+            autoBinaryOverride: autoScript.path,
+            defaultHomeOverride: fallback.path
+        )
+        XCTAssertEqual(res.source, "codex-auto")
+        XCTAssertEqual(res.path, rotated.path)
+
+        // Error sanitizer must redact full Bearer (+ / =) and x-api-key.
+        let sanitized = CLIErrorSanitizer.sanitize(
+            "Authorization: Bearer abc+def/ghi==; x-api-key: KEY01234567890; api_key=XYZ999",
+            fallback: "err"
+        )
+        XCTAssertFalse(sanitized.contains("FAKE"), sanitized)
+        XCTAssertFalse(sanitized.contains("ghi=="), sanitized)
+        XCTAssertFalse(sanitized.contains("KEY01234567890"), sanitized)
+        XCTAssertFalse(sanitized.contains("XYZ999"), sanitized)
+        XCTAssertEqual(sanitized, "Authorization: Bearer [redacted]; x-api-key: [redacted]; api_key=[redacted]")
+
+        // Pi whitespace model ID normalization must still reject text-only model with image.
+        let piScript = try writeFakeScript(
+            """
+            #!/usr/bin/env python3
+            import json, sys
+            for line in sys.stdin:
+                msg = json.loads(line)
+                t = msg.get("type")
+                rid = msg.get("id")
+                if t == "get_available_models":
+                    sys.stdout.write(json.dumps({"id": rid, "type": "response", "command": t, "success": True, "data": {"models": [
+                        {"provider": "fake", "id": "text", "name": "TextOnly", "input": ["text"]}
+                    ]}}) + "\\n")
+                    sys.stdout.flush()
+            """
+        )
+        let pi = PiRPCClient { _ in
+            CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [piScript.path], environment: ProcessInfo.processInfo.environment)
+        }
+        _ = try await pi.listModels(settings: Settings())
+        do {
+            _ = try await pi.runTurn(
+                compositeModel: "fake/ text",
+                settings: Settings(),
+                prompt: Prompt(system: "sys", user: "hi"),
+                jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9])
+            )
+            XCTFail("Expected whitespace model ID to be blocked for image input")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.lowercased().contains("image"))
+        }
+        await pi.stop()
+
+        // Models.answer failover resets partial stream delta & propagates URLError.cancelled.
+        var s = Settings()
+        s.routes = [
+            ModelRoute(provider: .openai, model: "m1", enabled: true),
+            ModelRoute(provider: .gemini, model: "m2", enabled: true),
+        ]
+        var streamed = ""
+        let (finalAns, _) = try await Models.answer(
+            s,
+            Prompt(system: "s", user: "u"),
+            nil,
+            call: { route, _, _, _ in
+                if route.model == "m1" {
+                    streamed += "BAD"
+                    throw Failure("boom")
+                }
+                return "OK"
+            },
+            onDelta: { streamed += $0 },
+            onReset: { streamed = "" },
+            progress: { _ in }
+        )
+        XCTAssertEqual(finalAns, "OK")
+        XCTAssertEqual(streamed, "OK", "Partial delta from failed route must be cleared on failover")
+
+        var single = Settings()
+        single.routes = [ModelRoute(provider: .openai, model: "only", enabled: true)]
+        do {
+            _ = try await Models.answer(
+                single,
+                Prompt(system: "s", user: "u"),
+                nil,
+                call: { _, _, _, _ in throw URLError(.cancelled) },
+                progress: { _ in }
+            )
+            XCTFail("Expected CancellationError for URLError.cancelled on last route")
+        } catch is CancellationError {}
+    }
+
+    func testRegressionVisualGateSingleCutFailingBaselineAndSingleCharTokens() throws {
+        let blueBG = CGColor(red: 0.08, green: 0.14, blue: 0.24, alpha: 1.0)
+        let tealBG = CGColor(red: 0.06, green: 0.20, blue: 0.20, alpha: 1.0)
+        let accent = CGColor(red: 0.18, green: 0.72, blue: 0.68, alpha: 1.0)
+
+        let imgA = try makeTestImage(background: blueBG, accent: accent, title: "Slide Alpha", bodyLines: ["Initial overview"])
+        let imgB = try makeTestImage(background: tealBG, accent: accent, title: "Slide Beta", bodyLines: ["Completely new diagram"])
+        let featA = VisionFeatureExtractor.extract(from: imgA, hasDirtyRects: true)
+        let featB = VisionFeatureExtractor.extract(from: imgB, hasDirtyRects: true)
+        let featBIdle = VisionFeatureExtractor.extract(from: imgB, hasDirtyRects: false)
+
+        // F1: Single-cut dirty frame B followed by idle zero-dirty heartbeats must settle & analyze B.
+        var config = ScreenWatchConfig()
+        config.cooldownSeconds = 20
+        config.dwellSeconds = 1.2
+        config.maxAnalysesPerMinute = 3
+
+        var gate = VisualChangeGate()
+        let baselineDecision = gate.evaluate(features: featA, now: 0.0, isBusy: false, config: config)
+        guard case .analyze = baselineDecision else {
+            return XCTFail("Expected baseline analyze, got \(baselineDecision)")
+        }
+        gate.completeAnalysis(features: featA, now: 0.0, succeeded: true)
+        XCTAssertEqual(gate.evaluate(features: featB, now: 21.0, isBusy: false, config: config), .skip(reason: "motion_unstable"))
+        XCTAssertEqual(gate.evaluate(features: featBIdle, now: 21.5, isBusy: false, config: config), .skip(reason: "settling_dwell"))
+        let settledDecision = gate.evaluateIdleHeartbeat(now: 22.5, isBusy: false, config: config)
+        guard case .analyze = settledDecision else {
+            return XCTFail("Expected single-cut slide B to settle and analyze via idle heartbeat, got \(settledDecision)")
+        }
+
+        // F2: Failing baseline must obey cooldown and 60s budget (<= 3 calls in 60s, NOT 24).
+        var failGate = VisualChangeGate()
+        var failCalls = 0
+        var t = 0.0
+        while t < 60.0 {
+            if case .analyze = failGate.evaluate(features: featA, now: t, isBusy: false, config: config) {
+                failCalls += 1
+                failGate.completeAnalysis(features: featA, now: t + 0.5, succeeded: false)
+            }
+            t += 2.5
+        }
+        XCTAssertLessThanOrEqual(failCalls, 3, "Failing baseline retried too aggressively: \(failCalls)")
+
+        // F3: 1-character tokens ("Step 1" vs "Step 2", "Tier A" vs "Tier B") must not collide as duplicate.
+        let t1 = OCRMetrics.tokenize("Migration Plan Step 1 Budget tier A approved")
+        let t2 = OCRMetrics.tokenize("Migration Plan Step 2 Budget tier B approved")
+        XCTAssertNotEqual(OCRMetrics.normalizedHash(t1), OCRMetrics.normalizedHash(t2))
+        XCTAssertGreaterThan(OCRMetrics.jaccardDelta(previous: t1, current: t2), 0.0)
+    }
+
+    @MainActor func testRegressionSessionAutoPauseDisableResumesAndCompanionIdleConflict() async throws {
+        let session = Session()
+        session.settings.routes = [ModelRoute(provider: .openai, model: "gpt-4o", enabled: true)]
+        session.recording = true
+        session.screenWatchActive = true
+        session.settings.screenWatch.autoPauseWhenHidden = true
+
+        session.handleOverlayVisibilityChanged(hidden: true)
+        XCTAssertEqual(session.screenWatchPhase, .pausedHidden)
+
+        // Turning off autoPauseWhenHidden while paused must resume immediately (not stick in .pausedHidden).
+        session.recording = false  // avoid invoking ScreenCaptureKit in headless test
+        session.settings.screenWatch.autoPauseWhenHidden = false
+        XCTAssertEqual(session.screenWatchPhase, .watching)
+
+        // Companion toggleScreenWatch while idle returns 409 Conflict.
+        let server = RemoteCompanionServer(
+            initialState: CompanionState(recording: false),
+            handlers: CompanionHandlers(
+                onAsk: { _ in .accepted },
+                onAction: { action in
+                    await MainActor.run {
+                        if action == .toggleScreenWatch && !session.recording {
+                            return .conflict("not_recording")
+                        }
+                        return .accepted
+                    }
+                },
+                onDismissConcept: { _ in }
+            )
+        )
+        let port = try await server.start(bindLAN: false, port: 0)
+        defer { server.stop() }
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/action")!)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(server.authToken)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["action": CompanionAction.toggleScreenWatch.rawValue])
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 409)
+    }
 }
 
 private final class LockedArray<T: Sendable>: @unchecked Sendable {
