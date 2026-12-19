@@ -122,6 +122,7 @@ struct Preferences: View {
                             in: l))
                     }
                     IconSettings(s: s)
+                    CompanionSettingsSection(s: s)
                     Section(tr("本地文档知识库（RAG）", en: "Knowledge Base (RAG)", fr: "Base documentaire (RAG)", es: "Base documental (RAG)", in: l)) {
                         Toggle(
                             tr("启用 RAG 知识库模块", en: "Enable RAG Knowledge Module", fr: "Activer le module RAG", es: "Activar módulo RAG", in: l),
@@ -141,8 +142,8 @@ struct Preferences: View {
                         }
                     }
                     UpdateSettingsSection(s: s)
-                    Section(tr("关于", en: "About", fr: "À propos", es: "Acerca de", in: l)) {
-                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.2"
+                    Section(tr("关于", en: "About", fr: "À propos", es: "Acerca de", pt: "Sobre", in: l)) {
+                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.0"
                         LabeledContent("Meeting Me", value: "v\(version)")
                         Text("Meeting Me")
                             .font(.caption)
@@ -945,6 +946,93 @@ struct PromptSettings: View {
         }
     }
 }
+struct CompanionSettingsSection: View {
+    @ObservedObject var s: Session
+    @State private var copied = false
+    var body: some View {
+        let l = s.lang
+        Section(tr("远程 Companion（手机 / iPad）", en: "Remote Companion (Phone / iPad)", fr: "Companion distant (Mobile)", es: "Companion remoto (Móvil)", pt: "Companion Remoto (Celular / iPad)", in: l)) {
+            Toggle(
+                tr("启用本地 Companion HTTP 服务", en: "Enable Local Companion Server", fr: "Activer le serveur Companion local", es: "Activar servidor Companion local", pt: "Ativar servidor Companion local", in: l),
+                isOn: $s.settings.remoteCompanionEnabled
+            )
+            Toggle(
+                tr("允许局域网设备连接（0.0.0.0）", en: "Allow LAN devices (0.0.0.0)", fr: "Autoriser le réseau local (0.0.0.0)", es: "Permitir dispositivos en LAN (0.0.0.0)", pt: "Permitir dispositivos na rede Wi-Fi (0.0.0.0)", in: l),
+                isOn: $s.settings.remoteCompanionBindLAN
+            )
+            .disabled(!s.settings.remoteCompanionEnabled)
+            Stepper(
+                tr("端口 \(Int(s.settings.remoteCompanionPort))", en: "Port \(Int(s.settings.remoteCompanionPort))", fr: "Port \(Int(s.settings.remoteCompanionPort))", es: "Puerto \(Int(s.settings.remoteCompanionPort))", pt: "Porta \(Int(s.settings.remoteCompanionPort))", in: l),
+                value: Binding(
+                    get: { Int(s.settings.remoteCompanionPort) },
+                    set: { s.settings.remoteCompanionPort = UInt16(min(max($0, 1024), 65535)) }
+                ),
+                in: 1024...65535
+            )
+            .disabled(!s.settings.remoteCompanionEnabled)
+            if !s.companionError.isEmpty {
+                Text(s.companionError).font(.caption).foregroundStyle(.red)
+            }
+            if s.companionRunning, let baseURL = s.companionBaseURL, let pairingURL = s.companionPairingURL {
+                let _ = s.companionTokenVersion
+                LabeledContent(
+                    tr("地址", en: "URL", fr: "URL", es: "URL", pt: "Endereço", in: l),
+                    value: baseURL
+                )
+                HStack(spacing: 12) {
+                    if let qr = QRCodeRenderer.image(for: pairingURL, size: 132) {
+                        Image(nsImage: qr)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 132, height: 132)
+                            .padding(6)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(tr(
+                            "仅绑定内存随机令牌，重启或点击「重新生成」后旧链接立即失效。令牌通过 #fragment 传递并在浏览器中立刻清除。",
+                            en: "Uses an ephemeral in-memory random token invalidated on restart or rotation. Passed via URL #fragment and cleared immediately in the browser.",
+                            fr: "Utilise un jeton éphémère en mémoire invalidé au redémarrage. Transmis via #fragment et aussitôt effacé.",
+                            es: "Usa un token efímero en memoria invalidado al reiniciar. Se envía vía #fragment y se borra al instante.",
+                            pt: "Usa token aleatório em memória (nunca salvo em disco). Enviado via #fragment e removido imediatamente pelo navegador ao autenticar.",
+                            in: l))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            Button(copied
+                                ? tr("已复制", en: "Copied", fr: "Copié", es: "Copiado", pt: "Copiado", in: l)
+                                : tr("复制配对链接", en: "Copy Pairing URL", fr: "Copier le lien", es: "Copiar enlace", pt: "Copiar link de pareamento", in: l)
+                            ) {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(pairingURL, forType: .string)
+                                copied = true
+                                Task {
+                                    try? await Task.sleep(for: .seconds(1.5))
+                                    copied = false
+                                }
+                            }
+                            Button(tr("重新生成令牌", en: "Rotate Token", fr: "Régénérer le jeton", es: "Regenerar token", pt: "Regerar token", in: l)) {
+                                s.regenerateCompanionToken()
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(tr(
+                    "默认关闭且仅绑定本机 127.0.0.1。共享全屏时可按 ⌃⌥M 隐藏 Mac 小窗，用手机扫码观看转录与提问。",
+                    en: "Off by default and loopback-only (127.0.0.1). During full-display sharing, hide the Mac overlay (⌃⌥M) and use your phone to read transcripts and ask AI.",
+                    fr: "Désactivé par défaut (127.0.0.1 uniquement). Masque le panneau Mac (⌃⌥M) et utilise ton téléphone pour suivre et poser des questions.",
+                    es: "Desactivado por defecto (solo 127.0.0.1). Oculta el panel en Mac (⌃⌥M) y usa el móvil para leer y preguntar.",
+                    pt: "Desativado por padrão e restrito a 127.0.0.1. Ao compartilhar tela inteira, oculte o painel no Mac (⌃⌥M) e use o celular para acompanhar e perguntar sem tocar no foco.",
+                    in: l))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 struct IconSettings: View {
     @ObservedObject var s: Session
     var body: some View {

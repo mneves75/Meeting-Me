@@ -64,6 +64,13 @@ enum Page: Hashable { case home, documents, settings, history }
                 || settings.hideDockIcon != oldValue.hideDockIcon
             {
                 windows?.privacy()
+                publishCompanionState()
+            }
+            if settings.remoteCompanionEnabled != oldValue.remoteCompanionEnabled
+                || settings.remoteCompanionBindLAN != oldValue.remoteCompanionBindLAN
+                || settings.remoteCompanionPort != oldValue.remoteCompanionPort
+            {
+                syncCompanionServer()
             }
             if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
             if settings.asr != oldValue.asr { prepareMLX() }
@@ -138,7 +145,7 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var prefTab = PrefTab.audio
     @Published var archives = [Meeting]()
     @Published var meeting: Meeting?
-    @Published var recording = false
+    @Published var recording = false { didSet { publishCompanionState() } }
     @Published private(set) var savingCurrentMeeting = true
     @Published var preview = false
     @Published var changing = false
@@ -146,19 +153,25 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var levels = [Source: Double]()
     @Published var elapsed = 0.0
     @Published var silent = [Source]()
-    @Published var lines = [Line]() { didSet { sourceCache = nil } }
-    @Published var translations = [Line]() { didSet { targetCache = nil } }
-    @Published var pending = [Source: Line]() { didSet { sourceCache = nil } }
-    @Published var translating = [Source: Line]() { didSet { targetCache = nil } }
+    @Published var lines = [Line]() { didSet { sourceCache = nil; publishCompanionState() } }
+    @Published var translations = [Line]() { didSet { targetCache = nil; publishCompanionState() } }
+    @Published var pending = [Source: Line]() { didSet { sourceCache = nil; publishCompanionState() } }
+    @Published var translating = [Source: Line]() { didSet { targetCache = nil; publishCompanionState() } }
     @Published var collapsed = false { didSet { windows?.sizePanels() } }
     @Published var passThrough = false
-    @Published var webSearch = false
-    @Published var ragSearch = false
-    @Published var conceptWatchActive = false
-    @Published var conceptCards = [ConceptCard]()
+    @Published var webSearch = false { didSet { publishCompanionState() } }
+    @Published var ragSearch = false { didSet { publishCompanionState() } }
+    @Published var conceptWatchActive = false { didSet { publishCompanionState() } }
+    @Published var conceptCards = [ConceptCard]() { didSet { publishCompanionState() } }
     private var conceptGate = ConceptWatchGate()
     private var conceptBufferedText = ""
     private var conceptWatchTask: Task<Void, Never>?
+    let companion = RemoteCompanionServer()
+    @Published private(set) var companionRunning = false
+    @Published private(set) var companionPort: UInt16?
+    @Published private(set) var companionError = ""
+    @Published private(set) var companionTokenVersion = 0
+    private var companionBroadcastTask: Task<Void, Never>?
     let rag = RAGCoordinator()
     let updater = AppUpdater()
     @Published var detail = false
@@ -517,11 +530,11 @@ enum Page: Hashable { case home, documents, settings, history }
         guard settings.mode == .both && !settings.showMic else { return timeline }
         return timeline.filter { !Mode.allBothMicSpeakers.contains($0.speaker) }
     }
-    @Published var replies = [Reply]()
+    @Published var replies = [Reply]() { didSet { publishCompanionState() } }
     @Published var question = "" {
         didSet { if recording && question != oldValue && !question.isEmpty { noteActivity() } }
     }
-    @Published var progress = ""
+    @Published var progress = "" { didSet { publishCompanionState() } }
     @Published var notices = [String]()
     weak var windows: Windows?
     private var origin = 0.0, heard = [Source: Double](), received = [Source: Double]()
@@ -550,7 +563,145 @@ enum Page: Hashable { case home, documents, settings, history }
         if settings.asr.localModel != nil { prepareMLX() }
         if usesHyMTTranslator && HyMTLocal.ready { prepareHyMT() }
         if let d = try? Store.load(Meeting.self, Store.draft) { draft = d }
+        configureCompanionHandlers()
         refresh()
+        if settings.remoteCompanionEnabled {
+            syncCompanionServer()
+        }
+    }
+    var companionBaseURL: String? {
+        guard companionRunning, let port = companionPort else { return nil }
+        let host = settings.remoteCompanionBindLAN ? (LocalNetworkAddress.bestIPv4() ?? "127.0.0.1") : "127.0.0.1"
+        return "http://\(host):\(port)"
+    }
+    var companionPairingURL: String? {
+        guard let base = companionBaseURL else { return nil }
+        let token = companion.authToken
+        guard !token.isEmpty else { return nil }
+        return "\(base)/#token=\(token)"
+    }
+    private func configureCompanionHandlers() {
+        companion.setHandlers(
+            CompanionHandlers(
+                onAsk: { [weak self] payload in
+                    await MainActor.run {
+                        guard let self, self.recording, !self.busy else { return }
+                        if let web = payload.webSearch, web, self.settings.webSearchPreferredRoute != nil {
+                            self.ask(.chat, overrideQuestion: payload.question, forceWebSearch: true)
+                        } else {
+                            self.ask(.chat, overrideQuestion: payload.question, forceWebSearch: payload.webSearch == true)
+                        }
+                    }
+                },
+                onAction: { [weak self] action in
+                    await MainActor.run {
+                        guard let self else { return }
+                        switch action {
+                        case .explainConcept:
+                            if self.recording && !self.busy { self.ask(.explainConcept) }
+                        case .webResearch:
+                            if self.recording && !self.busy { self.ask(.webResearch) }
+                        case .explainSlide:
+                            if self.recording && !self.busy { self.ask(.explainSlide) }
+                        case .recap:
+                            if self.recording && !self.busy { self.ask(.recap) }
+                        case .summary:
+                            if self.recording && !self.busy { self.ask(.summary) }
+                        case .toggleHidden:
+                            self.windows?.toggleHidden()
+                        case .toggleWeb:
+                            self.toggleWebSearch()
+                        case .toggleRAG:
+                            self.toggleRAGSearch()
+                        case .toggleConceptWatch:
+                            self.toggleConceptWatch()
+                        case .toggleZeroFocus:
+                            self.windows?.toggleZeroFocus()
+                        }
+                    }
+                },
+                onDismissConcept: { [weak self] id in
+                    await MainActor.run {
+                        self?.dismissConcept(id)
+                    }
+                }
+            )
+        )
+    }
+    func syncCompanionServer() {
+        guard settings.remoteCompanionEnabled else {
+            stopCompanionSync()
+            return
+        }
+        let bindLAN = settings.remoteCompanionBindLAN
+        let port = settings.remoteCompanionPort
+        companionError = ""
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let bound = try await self.companion.start(bindLAN: bindLAN, port: port)
+                self.companionRunning = true
+                self.companionPort = bound
+                self.companionTokenVersion &+= 1
+                self.companion.broadcastState(self.companionSnapshot())
+            } catch is CancellationError {
+                return
+            } catch {
+                self.companionRunning = false
+                self.companionPort = nil
+                self.companionError = error.localizedDescription
+            }
+        }
+    }
+    func regenerateCompanionToken() {
+        guard settings.remoteCompanionEnabled else { return }
+        syncCompanionServer()
+    }
+    func stopCompanionSync() {
+        companionBroadcastTask?.cancel()
+        companionBroadcastTask = nil
+        companion.stop()
+        companionRunning = false
+        companionPort = nil
+    }
+    func companionSnapshot() -> CompanionState {
+        let tx = timeline.suffix(80).map {
+            CompanionLineDTO(id: $0.id.uuidString, time: $0.time, speaker: SpeakerLabel.display($0.speaker), text: $0.text, partial: $0.partial)
+        }
+        let trLines = ordered(translations + Array(translating.values)).suffix(40).map {
+            CompanionLineDTO(id: $0.id.uuidString, time: $0.time, speaker: SpeakerLabel.display($0.speaker), text: $0.text, partial: $0.partial)
+        }
+        let concepts = conceptCards.map {
+            CompanionConceptDTO(id: $0.id.uuidString, term: $0.term, summary: $0.summary, whyItMatters: $0.whyItMatters, searchQuery: $0.searchQuery, model: $0.model)
+        }
+        let replyItems = replies.suffix(30).map {
+            CompanionReplyDTO(id: $0.id.uuidString, question: $0.question, answer: $0.answer, model: $0.model)
+        }
+        return CompanionState(
+            recording: recording,
+            stealth: settings.stealth,
+            zeroFocus: settings.zeroFocus,
+            overlayHidden: windows?.isOverlayHidden ?? false,
+            webSearch: webSearch,
+            ragSearch: ragSearch,
+            conceptWatch: conceptWatchActive,
+            busy: busy,
+            progress: progress,
+            lang: lang.localeIdentifier,
+            transcript: Array(tx),
+            translations: Array(trLines),
+            concepts: concepts,
+            replies: Array(replyItems)
+        )
+    }
+    func publishCompanionState() {
+        guard companionRunning else { return }
+        companionBroadcastTask?.cancel()
+        companionBroadcastTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(80))
+            guard !Task.isCancelled, let self, self.companionRunning else { return }
+            self.companion.broadcastState(self.companionSnapshot())
+        }
     }
     func toggleTranslation() {
         var next = settings

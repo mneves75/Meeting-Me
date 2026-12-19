@@ -595,6 +595,9 @@ struct Settings: Codable {
     var ragIncludePastMeetings = false
     var ragDefaultOnInMeeting = false
     var conceptWatch = ConceptWatchConfig()
+    var remoteCompanionEnabled = false
+    var remoteCompanionBindLAN = false
+    var remoteCompanionPort: UInt16 = 17890
     var autoCheckUpdates = true
     var localTranslationSoftLimit = 280
     var clampedLocalTranslationSoftLimit: Int { min(max(localTranslationSoftLimit, 120), 600) }

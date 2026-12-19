@@ -52,6 +52,7 @@ final class FloatingPanel: NSPanel {
     private var passItem: NSMenuItem?
     var panelDisplay: UInt32 { current.screen?.displayID ?? CGMainDisplayID() }
     private var hidden = false
+    var isOverlayHidden: Bool { hidden }
     private var subtitles: FloatingPanel!
     private var temporary: Task<Void, Never>?
     private var displayEpoch = UUID()
@@ -66,6 +67,11 @@ final class FloatingPanel: NSPanel {
                 Task {
                     await AudioCheck.run(session); NSApp.terminate(nil)
                 }
+                return
+            }
+            if let smokePath = ProcessInfo.processInfo.environment["MEETING_ME_COMPANION_SMOKE"] {
+                NSApp.setActivationPolicy(.accessory)
+                startCompanionSmoke(infoPath: smokePath)
                 return
             }
         #endif
@@ -312,6 +318,7 @@ final class FloatingPanel: NSPanel {
         other.orderOut(nil)
         main.orderOut(nil)
         syncActivationPolicy()
+        session.publishCompanionState()
     }
     func switchOverlay() {
         closePanelMenu()
@@ -338,18 +345,21 @@ final class FloatingPanel: NSPanel {
             }
             syncActivationPolicy()
         }
+        session.publishCompanionState()
     }
     @objc func hideBriefly() {
         guard session.recording, !hidden, selection.isEmpty, current.isVisible || temporary != nil else { return }
         closePanelMenu(); invalidateReveal()
         let token = displayEpoch, seconds = session.settings.hideSeconds
         current.orderOut(nil)
+        session.publishCompanionState()
         temporary = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self, self.displayEpoch == token, self.session.recording, !self.hidden
             else { return }
             self.temporary = nil
             self.protect(); self.current.orderFrontRegardless(); self.protect()
+            self.session.publishCompanionState()
         }
     }
     @objc func restorePrivacy() {
@@ -558,11 +568,13 @@ final class FloatingPanel: NSPanel {
             return .terminateCancel
         }
         guard session.active else {
+            session.stopCompanionSync()
             session.rag.shutdownSync()
             MLXSpeech.unloadAllSync()
             return .terminateNow
         }
         Task {
+            session.stopCompanionSync()
             await session.rag.shutdown()
             MLXSpeech.unloadAllSync()
             await session.stop(); sender.reply(toApplicationShouldTerminate: true)
@@ -570,6 +582,7 @@ final class FloatingPanel: NSPanel {
         return .terminateLater
     }
     func applicationWillTerminate(_ notification: Notification) {
+        session.stopCompanionSync()
         session.rag.shutdownSync()
         MLXSpeech.unloadAllSync()
     }
@@ -744,6 +757,96 @@ final class FloatingPanel: NSPanel {
         }
     }
     #if DEBUG
+        private func startCompanionSmoke(infoPath: String) {
+            final class SmokeHolder: @unchecked Sendable {
+                var state: CompanionState
+                init(_ state: CompanionState) { self.state = state }
+            }
+            let xssCard = ConceptCard(
+                term: "ScreenCaptureKit",
+                summary: "Framework nativo do macOS para captura de tela e áudio. <img src=x onerror=window.__xss=1>",
+                searchQuery: "ScreenCaptureKit sharingType none macOS"
+            )
+            let initial = CompanionState(
+                recording: true,
+                stealth: true,
+                zeroFocus: true,
+                overlayHidden: false,
+                webSearch: false,
+                ragSearch: false,
+                conceptWatch: true,
+                busy: false,
+                progress: "",
+                lang: "pt-BR",
+                transcript: [
+                    CompanionLineDTO(id: "t1", time: 12, speaker: "Apresentador", text: "Hoje vamos falar de ScreenCaptureKit e zero-focus.", partial: false),
+                    CompanionLineDTO(id: "t2", time: 18, speaker: "Apresentador", text: "Probe XSS: <img src=x onerror=window.__xss=1>", partial: false),
+                ],
+                translations: [],
+                concepts: [
+                    CompanionConceptDTO(id: xssCard.id.uuidString, term: xssCard.term, summary: xssCard.summary, whyItMatters: "", searchQuery: xssCard.searchQuery, model: "smoke")
+                ],
+                replies: []
+            )
+            let server = session.companion
+            let holder = SmokeHolder(initial)
+            server.setHandlers(
+                CompanionHandlers(
+                    onAsk: { payload in
+                        holder.state.replies.append(
+                            CompanionReplyDTO(
+                                id: UUID().uuidString,
+                                question: payload.question,
+                                answer: "Resposta smoke para: **\(payload.question)**\n\n```text\nok\n```",
+                                model: "smoke-echo"
+                            )
+                        )
+                        server.broadcastState(holder.state)
+                    },
+                    onAction: { action in
+                        switch action {
+                        case .toggleHidden: holder.state.overlayHidden.toggle()
+                        case .toggleZeroFocus: holder.state.zeroFocus.toggle()
+                        case .toggleWeb: holder.state.webSearch.toggle()
+                        case .toggleRAG: holder.state.ragSearch.toggle()
+                        case .toggleConceptWatch: holder.state.conceptWatch.toggle()
+                        default:
+                            holder.state.replies.append(
+                                CompanionReplyDTO(
+                                    id: UUID().uuidString,
+                                    question: action.rawValue,
+                                    answer: "Ação executada: \(action.rawValue)",
+                                    model: "smoke-action"
+                                )
+                            )
+                        }
+                        server.broadcastState(holder.state)
+                    },
+                    onDismissConcept: { id in
+                        holder.state.concepts.removeAll { $0.id == id.uuidString }
+                        server.broadcastState(holder.state)
+                    }
+                )
+            )
+            Task {
+                do {
+                    let port = try await server.start(bindLAN: false, port: 0)
+                    server.broadcastState(holder.state)
+                    let info: [String: Any] = ["port": Int(port), "token": server.authToken]
+                    let data = try JSONSerialization.data(withJSONObject: info)
+                    let url = URL(fileURLWithPath: infoPath)
+                    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    FileManager.default.createFile(
+                        atPath: url.path,
+                        contents: data,
+                        attributes: [.posixPermissions: 0o600]
+                    )
+                } catch {
+                    fputs("companion smoke failed: \(error)\n", stderr)
+                    NSApp.terminate(nil)
+                }
+            }
+        }
         private func renderPreview(_ dir: String) async {
             func save(_ view: NSView, _ name: String) {
                 view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
