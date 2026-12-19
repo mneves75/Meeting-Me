@@ -594,6 +594,7 @@ struct Settings: Codable {
     var ragSelectedProjectID: UUID? = nil
     var ragIncludePastMeetings = false
     var ragDefaultOnInMeeting = false
+    var conceptWatch = ConceptWatchConfig()
     var autoCheckUpdates = true
     var localTranslationSoftLimit = 280
     var clampedLocalTranslationSoftLimit: Int { min(max(localTranslationSoftLimit, 120), 600) }

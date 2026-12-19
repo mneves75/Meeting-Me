@@ -1011,6 +1011,24 @@ struct AppearanceSettings: View {
             }
         }
         IconSettings(s: s)
+        Section(tr("自动概念哨兵（Proactive Concept Watch）", en: "Proactive Concept Watch", fr: "Veille de concepts", es: "Vigilancia proactiva de conceptos", pt: "Monitor proativo de conceitos", in: l)) {
+            Toggle(
+                tr("开始时默认开启概念哨兵", en: "Enable Concept Watch by default when starting", fr: "Activer la veille de concepts au démarrage", es: "Activar vigilancia de conceptos al iniciar", pt: "Ativar monitor de conceitos ao iniciar apresentação", in: l),
+                isOn: $s.settings.conceptWatch.enabled
+            )
+            Stepper(
+                tr("冷却时间 \(s.settings.conceptWatch.cooldownSeconds) 秒", en: "Cooldown \(s.settings.conceptWatch.cooldownSeconds)s", fr: "Délai \(s.settings.conceptWatch.cooldownSeconds) s", es: "Enfriamiento \(s.settings.conceptWatch.cooldownSeconds) s", pt: "Intervalo mínimo \(s.settings.conceptWatch.cooldownSeconds)s", in: l),
+                value: $s.settings.conceptWatch.cooldownSeconds, in: 10...120, step: 5
+            )
+            Stepper(
+                tr("触发最少新字符 \(s.settings.conceptWatch.minNewChars)", en: "Minimum new chars \(s.settings.conceptWatch.minNewChars)", fr: "Caractères min \(s.settings.conceptWatch.minNewChars)", es: "Caracteres mínimos \(s.settings.conceptWatch.minNewChars)", pt: "Mínimo de novos caracteres \(s.settings.conceptWatch.minNewChars)", in: l),
+                value: $s.settings.conceptWatch.minNewChars, in: 40...300, step: 20
+            )
+            Stepper(
+                tr("最多保留卡片 \(s.settings.conceptWatch.maxCards)", en: "Max cards \(s.settings.conceptWatch.maxCards)", fr: "Cartes max \(s.settings.conceptWatch.maxCards)", es: "Máximo de tarjetas \(s.settings.conceptWatch.maxCards)", pt: "Máximo de cards \(s.settings.conceptWatch.maxCards)", in: l),
+                value: $s.settings.conceptWatch.maxCards, in: 1...10
+            )
+        }
     }
 }
 extension NSScreen {

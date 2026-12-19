@@ -20,6 +20,12 @@ struct Prompt {
     let user: String
     var prior = [Message]()
     var turn: Turn?
+    init(system: String, user: String, prior: [Message] = [], turn: Turn? = nil) {
+        self.system = system
+        self.user = user
+        self.prior = prior
+        self.turn = turn
+    }
     static var policy: String { policy(in: L10n.current) }
     static func policy(in lang: AppLanguage, targetLanguage: String? = nil) -> String {
         let target = (targetLanguage?.clean).flatMap { $0.isEmpty ? nil : $0 } ?? lang.nativeName

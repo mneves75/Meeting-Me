@@ -154,6 +154,11 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var passThrough = false
     @Published var webSearch = false
     @Published var ragSearch = false
+    @Published var conceptWatchActive = false
+    @Published var conceptCards = [ConceptCard]()
+    private var conceptGate = ConceptWatchGate()
+    private var conceptBufferedText = ""
+    private var conceptWatchTask: Task<Void, Never>?
     let rag = RAGCoordinator()
     let updater = AppUpdater()
     @Published var detail = false
@@ -388,6 +393,83 @@ enum Page: Hashable { case home, documents, settings, history }
             return
         }
         ragSearch = true
+    }
+    func toggleConceptWatch() {
+        guard recording else { return }
+        noteActivity()
+        if conceptWatchActive {
+            conceptWatchActive = false
+            conceptWatchTask?.cancel()
+            conceptWatchTask = nil
+            return
+        }
+        guard !settings.enabledRoutes.isEmpty else {
+            warn(tr(
+                "请在「设置 → 回答模型」中启用模型后再开启自动概念提示。",
+                en: "Enable an AI model in Settings → Models before turning on Auto Concepts.",
+                fr: "Active un modèle dans Réglages → Modèles avant d'activer Auto Concepts.",
+                es: "Activa un modelo en Ajustes → Modelos antes de activar Auto Conceptos.",
+                pt: "Ative um modelo em Ajustes → Modelos antes de ligar o monitoramento automático de conceitos.",
+                in: lang))
+            return
+        }
+        conceptWatchActive = true
+        flash(tr("已开启自动概念哨兵", en: "Auto Concept Watch enabled", fr: "Veille de concepts activée", es: "Vigilancia de conceptos activada", pt: "Monitor de conceitos ativo", in: lang))
+    }
+    func dismissConcept(_ id: UUID) {
+        conceptGate.dismiss(id: id)
+        conceptCards = conceptGate.cards
+    }
+    func researchConcept(_ card: ConceptCard) {
+        guard recording, !busy else { return }
+        let query = card.searchQuery.clean.isEmpty ? card.term : card.searchQuery.clean
+        ask(.webResearch, overrideQuestion: query, forceWebSearch: true)
+    }
+    private func evaluateConceptsIfNeeded(appendedText: String) {
+        guard recording, conceptWatchActive else { return }
+        conceptBufferedText += (conceptBufferedText.isEmpty ? "" : " ") + appendedText
+        let now = ProcessInfo.processInfo.systemUptime
+        var config = settings.conceptWatch
+        config.enabled = true
+        guard conceptGate.shouldEvaluate(
+            newText: conceptBufferedText,
+            now: now,
+            isBusy: conceptWatchTask != nil,
+            config: config
+        ) else { return }
+        guard !settings.enabledRoutes.isEmpty else { return }
+        conceptGate.markEvaluated(at: now)
+        conceptBufferedText = ""
+        let s = settings.prioritized(webSearch: false)
+        let recent = Array(lines.filter { !Mode.allBothMicSpeakers.contains($0.speaker) }.suffix(12))
+        let existing = Array(conceptGate.surfacedKeys.union(conceptGate.dismissedKeys))
+        let token = generation
+        let expectedMeetingID = meeting?.id
+        conceptWatchTask = Task { [weak self] in
+            defer {
+                Task { @MainActor in
+                    self?.conceptWatchTask = nil
+                }
+            }
+            do {
+                let prompt = try ConceptWatchPrompt.build(settings: s, recentLines: recent, existingTerms: existing)
+                let (raw, model) = try await Models.answer(s, prompt, nil, webSearch: false) { _ in }
+                try Task.checkCancellation()
+                guard let candidate = ConceptWatchGate.parseCandidate(from: raw) else { return }
+                await MainActor.run {
+                    guard let self, self.generation == token, self.meeting?.id == expectedMeetingID, self.conceptWatchActive else { return }
+                    var activeConfig = self.settings.conceptWatch
+                    activeConfig.enabled = true
+                    if self.conceptGate.accept(candidate, model: model, now: ProcessInfo.processInfo.systemUptime, config: activeConfig) != nil {
+                        self.conceptCards = self.conceptGate.cards
+                    }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                // Silent background pass; never interrupt an active presentation with watcher warnings.
+            }
+        }
     }
     private var dismissedSilence = false
     private var zeroSince: Double?
@@ -626,6 +708,9 @@ enum Page: Hashable { case home, documents, settings, history }
         if !test {
             lastCheckpoint = -1; previousDraft = []
             autoStop.start(at: origin); autoStopRemaining = nil; webSearch = false
+            conceptWatchTask?.cancel(); conceptWatchTask = nil
+            conceptGate.reset(); conceptCards = []; conceptBufferedText = ""
+            conceptWatchActive = s.conceptWatch.enabled && !s.enabledRoutes.isEmpty
             let shouldSave = s.shouldSaveCurrentMeeting
             savingCurrentMeeting = shouldSave
             if shouldSave {
@@ -931,6 +1016,9 @@ enum Page: Hashable { case home, documents, settings, history }
         if final {
             lines.append(line)
             if savingCurrentMeeting { persist { try Store.append(line, "transcript", m) } }
+            if src == .system && recording && conceptWatchActive {
+                evaluateConceptsIfNeeded(appendedText: line.text)
+            }
         }
         guard let captions = captions[src] else { return }
         var translated = line
@@ -963,6 +1051,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private func shutdown(autoStopped: Bool = false) async {
         let wasRecording = recording, wasSaved = savingCurrentMeeting, end = Date()
         autoStopRemaining = nil; webSearch = false; ragSearch = false
+        conceptWatchActive = false; conceptWatchTask?.cancel(); conceptWatchTask = nil
         windows?.closePanelMenu()
         resetSilencePrompt()
         windows?.setPassThrough(false); windows?.cancelSelection()
