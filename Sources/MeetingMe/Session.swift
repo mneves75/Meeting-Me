@@ -140,6 +140,10 @@ enum Page: Hashable { case home, documents, settings, history }
                 if recording {
                     Task { await self.restartScreenWatcher() }
                 }
+            } else if !oldValue.screenWatch.autoPauseWhenHidden && settings.screenWatch.autoPauseWhenHidden
+                && screenWatchActive && (windows?.isOverlayHidden == true)
+            {
+                handleOverlayVisibilityChanged(hidden: true)
             }
             if settings.ragModuleEnabled != oldValue.ragModuleEnabled {
                 if !settings.ragModuleEnabled {

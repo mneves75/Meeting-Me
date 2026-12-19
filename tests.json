@@ -16,109 +16,127 @@
       "id": "cli-domain-streaming-ui",
       "name": "Domain Provider cases, Settings backward compat, InferenceRuntime, streaming UI",
       "category": "feature",
-      "status": "pending",
+      "status": "pass",
       "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "evidence": "Passed in LiveScreenAndCLITests (16 executed, 1 env-gated skipped, 0 failures)",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "codex-app-server-client",
       "name": "CodexAppServerClient JSON-RPC, streaming, codex-auto, approval denial, zero orphans",
       "category": "feature",
-      "status": "pending",
+      "status": "pass",
       "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "evidence": "Fragmented streaming, 0600 image cleanup, approval denial=2, willRetry/threadId error filtering, EOF kill, proc_listchildpids descendant kill, cancel during thread/start, crash respawn all passed",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "pi-rpc-client",
       "name": "PiRPCClient JSONL RPC, interleaved events, multi-slash IDs, non-ZDR gate, error surfacing, zero orphans",
       "category": "feature",
-      "status": "pending",
+      "status": "pass",
       "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "evidence": "Interleaved thinking_level_changed, multi-slash OpenRouter IDs, default-allow & strict-block non-ZDR, normalized whitespace vision guard, sanitized turn_end errors, abort/new_session cancel, EOF & descendant kill all passed",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "provider-settings-cli-ui",
       "name": "ProviderSettings UI for Codex App Server & Pi CLI with badges and runtime options",
       "category": "feature",
-      "status": "pending",
+      "status": "pass",
       "command": "./init.sh --lint",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "evidence": "LINT_OK, CLIRuntimeSettingsCard + localized vision/non-ZDR badges + excluded from Keychain Secrets",
+      "updatedAt": "2026-12-19T12:59:15-03:00"
     },
     {
       "id": "screen-perception-engine",
       "name": "VisualChangeGate, ScreenWatcher (SCStream 1 FPS + Discrete Snapshot), LiveCopilotEngine",
       "category": "feature",
-      "status": "pending",
+      "status": "pass",
       "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "evidence": "Single-cut settle via pendingChange + 500ms heartbeat, failed-baseline cooldown/budget, 1-char token fidelity, SCStreamDelegate, autoPauseWhenHidden bidirectional handling, JSON-wrapped slide follow-ups all passed",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "visual-replay-deterministic",
       "name": "15-frame CGContext + real Apple Vision replay test",
       "category": "test",
-      "status": "pending",
-      "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "status": "pass",
+      "command": "swift test --filter testDeterministic15FrameVisualReplay",
+      "evidence": "100% static/clock-tick skipped, 3 real analyses (A, B, dense code @ .high LOD), 60s budget cap enforced",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "live-cli-probes",
       "name": "Live probes against real codex app-server (codex-auto) and pi --mode rpc",
       "category": "e2e",
-      "status": "pending",
-      "command": "live CLI verification + pgrep orphan check",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "status": "pass",
+      "command": "MEETING_ME_LIVE_CLI_PROBES=1 swift test --filter testLiveCLIProbesWhenEnabled",
+      "evidence": "Passed in 10.475s (Codex multimodal localImage + Pi opencode-go/deepseek-v4.1-flash streaming, 0 MeetingMe CLI orphans)",
+      "updatedAt": "2026-12-19T12:58:27-03:00"
     },
     {
       "id": "interrogate-adversarial-review",
-      "name": "Adversarial interrogate review (injection, orphan PIDs, races, XSS)",
+      "name": "Adversarial interrogate review (Codex + Claude Fable) + Round 2 Delta Re-Check",
       "category": "review",
-      "status": "pending",
-      "command": "interrogate skill parallel adversarial reviewers",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "status": "pass",
+      "command": "interrogate (codex_berlin gpt-6.3-astra + claudeAgent_berlin claude-fable-5-2) + Round 2 delta re-check",
+      "evidence": "Round 1 caught 13 proven defects (8 CLI + 5 Screen/Cancel), fixed in e49423b; Round 2 caught 3 concerns (proc_listchildpids PID count bug, pre-return checkCancellation, autoPauseWhenHidden enable-while-hidden), fixed with regression assertions",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "improve-and-code-review",
-      "name": "improve audit + two-axis code-review (Standards + Spec)",
+      "name": "Two-axis code-review (Standards + Spec) and improve fixes",
       "category": "review",
-      "status": "pending",
-      "command": "parallel code-review + delta re-check",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "status": "pass",
+      "command": "parallel Standards + Spec review subagents",
+      "evidence": "Resolved JSON(), JSONObjectExtractor dedup, tr(...) pt-BR symmetry, teardownSync() extraction, dead code removal, SCStreamDelegate, and Companion 409 idle guard",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "companion-browser-e2e-v24",
       "name": "Real browser E2E of Companion UI v2.4.0 (streaming, Screen Insight, Slide Timeline, XSS)",
       "category": "e2e",
-      "status": "pending",
+      "status": "pass",
       "command": "agent-browser against MEETING_ME_COMPANION_SMOKE",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "evidence": "All 6 checks passed: #token= stripped, xss=null imgCount=0, stream cancel, insight dismiss & analyze now, profile cycle, Tela Auto toggle, JSON slide chip reply, 0 console errors, 0 overflow at 1280x800 and 390x844",
+      "updatedAt": "2026-12-19T12:59:10-03:00"
+    },
+    {
+      "id": "full-swift-test-v24",
+      "name": "Full swift test suite (MeetingMeTests + MeetingMeRAGTests)",
+      "category": "test",
+      "status": "pass",
+      "command": "swift test",
+      "evidence": "MeetingMeTests: 88 executed, 9 skipped, 0 failures; MeetingMeRAGTests: 12 executed, 0 failures; 0 sleep orphans",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "release-build-codesign-v24",
       "name": "Release .app build (v2.4.0 build 16), strict codesign, launch/SIGTERM smoke",
       "category": "build",
-      "status": "pending",
-      "command": "./init.sh --build && codesign --verify --strict 'dist/Meeting Me.app'",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "status": "pass",
+      "command": "./init.sh --build && codesign --verify --strict --verbose=2 'dist/Meeting Me.app'",
+      "evidence": "Signed with Developer ID Application: Marcus Neves (Q96FUTC5G8), valid on disk, 13M, Info.plist 2.4.0 (16), CLEAN_SIGTERM_EXIT, crash reports 0 -> 0, 0 orphans (will be rebuilt on main after merge)",
+      "updatedAt": "2026-12-19T13:00:15-03:00"
+    },
+    {
+      "id": "interactive-gui-screencapturekit",
+      "name": "Interactive GUI check of macOS 27.4 menu-bar purple indicator & TCC prompts",
+      "category": "manual",
+      "status": "skipped_requires_interactive_gui",
+      "command": "interactive user check during Zoom/Meet/proprietary website session",
+      "evidence": "Requires unlocked interactive macOS GUI session with Screen Recording TCC grant and real conferencing/presentation site",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
       "id": "release-merge-tag-clean-v24",
-      "name": "Docs update, merge to main, tag v2.4.0, push, delete branch, clean caches",
+      "name": "Docs update, merge to main, rebuild on main, tag v2.4.0, push, delete branch, clean caches",
       "category": "release",
-      "status": "pending",
-      "command": "git merge --no-ff, git tag v2.4.0, git push, ./init.sh --clean",
-      "evidence": "",
-      "updatedAt": "2026-12-19T12:30:00-03:00"
+      "status": "in_progress",
+      "command": "git merge --no-ff, ./init.sh --build, git tag v2.4.0, git push --follow-tags, ./init.sh --clean",
+      "evidence": "Pending final commit, merge, main build, tag, and cleanup",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     }
   ]
 }

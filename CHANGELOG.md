@@ -3,6 +3,37 @@
 All notable changes to this fork (`mneves75/Meeting-Me`) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-19
+
+### Added
+- **Codex App Server runtime (`CodexAppServerClient.swift`):** Persistent stdio JSON-RPC integration for `codex app-server --listen stdio://` using ChatGPT subscription auth via `~/bin/codex-auto home` (with manual `CODEX_HOME` and binary overrides in Settings), live `model/list` discovery with vision badges, `item/agentMessage/delta` real-time token streaming, `turn/interrupt` cancellation, FIFO delta-before-return ordering, and crash respawn.
+- **Pi CLI runtime (`PiRPCClient.swift`):** Persistent stdio JSONL RPC integration for `pi --mode rpc` (pi.dev) running strictly sandboxed (`--no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session`), ID-matched routing across interleaved async events, first-slash splitting for multi-slash OpenRouter IDs (`PiModelPolicy.splitModelID`), `non-ZDR` badges with all models allowed by default (`piStrictPrivacyBlockNonZDR = false`) plus opt-in confidential block toggle, vision mismatch failover, sanitized `turn_end.message.stopReason == "error"` surfacing, and `abort` cancellation with clean restart flag.
+- **Shared CLI Runtime & Hardening (`InferenceRuntime.swift`):** GUI `.app` `PATH` enrichment (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`), deadlock-free `CodexHomeResolver` (`stderr` to `FileHandle.nullDevice`), recursive descendant PID cleanup via Darwin `proc_listchildpids`, `JSONLineFraming` for arbitrary pipe fragmentation, shared `JSONObjectExtractor`, and `CLIErrorSanitizer`.
+- **Live Screen Copilot (`VisualChangeGate.swift` + `ScreenWatcher.swift` + `LiveCopilotEngine.swift`):**
+  - Selectable capture targets: **Window** (`SCContentFilter(desktopIndependentWindow:)`, default), **Region (ROI)**, and **Display** (excluding Meeting Me PID).
+  - Dual capture backends: **`SCStream` 1 FPS** inspecting `SCStreamFrameInfo.dirtyRects` + 500ms idle settle heartbeat + `SCStreamDelegate` error handling (default), plus optional **Discrete Snapshot 2.5s** (`SCScreenshotManager.captureImage`).
+  - Apple Vision `VisualChangeGate` (`VNGenerateImageFeaturePrintRequest` + `VNRecognizeTextRequest(.fast)`): motion dwell stabilization (`1.2s`), cooldown (`20s`), rolling 60s quota governor (`3/min`), flick-back deduplication preserving 1-character tokens (`Step 1` vs `Step 2`), and adaptive JPEG LOD (`.low` 1024px / `.high` 1600px on dense code/tables/low confidence).
+  - Three switchable profiles (`Apresentação / Estudo`, `Assistente Geral de Tela`, `Revisão / Código`), rolling 10-keyframe in-memory **Slide Timeline**, global shortcut ID `7` (`⌃⌥W`), and **auto-pause on overlay hide (`⌃⌥M`)**.
+- **Streaming UI & Companion v2.4:** Live streaming answer card with `Cancel`, pinned `Screen Insight` card (`Aprofundar` / `Dispensar`), and clickable `Slide Timeline` chips in both the floating Overlay (`Panels.swift`) and mobile-first Remote Companion (`RemoteCompanionServer.swift` + `RemoteCompanionUI.swift`, new actions `toggleScreenWatch`, `cycleScreenProfile`, `cancelAsk`, `analyzeScreenNow`, and `POST /api/screen/dismiss`).
+- **Verification & Specs:** `docs/LIVE_SCREEN_CLI_SPEC.md` and `Tests/MeetingMeTests/LiveScreenAndCLITests.swift` (fake stdio JSON-RPC contract tests, 15-frame real Apple Vision replay, regression suite covering all Round-1 & Round-2 `interrogate` findings, and opt-in `MEETING_ME_LIVE_CLI_PROBES=1` live probes).
+
+### Changed
+- `Provider` adds `.codexAppServer` and `.piCLI` (`isLocalCLI`, `allowsOptionalKey`, excluded from Keychain `Secrets` list); `ProviderSettings.swift` adds `CLIRuntimeSettingsCard` and CLI options/badges inside `ModelPickerSheet`.
+- `Models.list`, `Models.run`, and `Models.answer` in `Network.swift` support CLI runtimes, `InferenceRequestOptions`, streaming `onDelta`, failover `onReset`, `URLError.cancelled` mapping, and pre-return `Task.checkCancellation()`.
+- `Settings` adds 10 backward-compatible fields decoded with `decodeIfPresent`; `Resources/Info.plist`, `Updater.swift`, and `Preferences.swift` bumped to `2.4.0` (build `16`).
+- Extracted `JSONObjectExtractor` (shared by `ConceptWatcher` and `LiveCopilotEngine`) and `Windows.teardownSync()` in `App.swift`; removed dead `ScreenWatchProfile.shortTitle`, `SlideKeyframe.thumbnailJPEG`, `ScreenWatcher.encodeThumbnailJPEG`, and `terminateProcessSync` wrapper.
+
+### Security
+- `codex app-server`: isolated `0700` empty temp `cwd`, `ephemeral: true`, `sandbox: "read-only"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, `approvalPolicy: "never"`, `0600` temp images written post-`thread/start` and deleted in `defer`, unconditional denial of incoming approval `ServerRequest`s, `willRetry`/`threadId` filtering on `"error"`, and full descendant PID cleanup on stdout EOF / cancel / quit.
+- `pi --mode rpc`: tools/extensions/MCP/skills/context/sessions disabled, anti-injection `--system-prompt`, normalized model ID lookup before vision checks, and strict `non-ZDR` privacy gate when enabled.
+- `CLIErrorSanitizer` redacts full `Bearer` tokens (including `+`/`/`/`=`) and `x-api-key`/`x-goog-api-key`/`api_key` values.
+- `ScreenWatchPrompt`, `Session.askAboutSlide`, and Companion slide chips wrap OCR/slide data as untrusted JSON reference data.
+
+### Fixed (from `interrogate` Adversarial Reviews & Code Review)
+- **Round 1 (13 proven defects):** stdout EOF leaving live CLI children, descendant orphan processes, cancel hang during `thread/start`/`new_session` retaining temp JPEGs, Codex `"error"` aborting on wrong `threadId` or `willRetry == true`, `codex-auto` 1 MiB `stderr` pipe deadlock, `CLIErrorSanitizer` Bearer/`x-api-key` leakage, Pi whitespace model ID bypassing vision guard, streaming failover concatenation (`BADOK`), single-cut `SCStream` slide switches stalling on empty `dirtyRects` (fixed with `pendingChange` + 500ms settle heartbeat), failing baseline bypassing cooldown/budget, 1-char token drop causing false `duplicate_slide`, disabling `autoPauseWhenHidden` leaving watch stuck in `pausedHidden`, and `URLError.cancelled` on last route throwing generic `Failure`.
+- **Round 2 Delta Re-Check (3 concerns fixed):** Darwin `proc_listchildpids` returns PID count (not byte count — dividing by `stride` previously returned `0` for `1` child), added `try Task.checkCancellation()` before returning in `Models.answer`, and handled enabling `autoPauseWhenHidden` while overlay is already hidden.
+- Fixed `toggleScreenWatch` Companion action returning `409 Conflict` when `!recording`, and `testRegressionStdoutEOF...` `waitpid` `ECHILD` check for grandchildren.
+
 ## [2.3.0] - 2026-12-19
 
 ### Added

@@ -375,6 +375,7 @@ enum Models {
                         onDelta: onDelta
                     )
                 }
+                try Task.checkCancellation()
                 return (text, name)
             } catch is CancellationError {
                 throw CancellationError()

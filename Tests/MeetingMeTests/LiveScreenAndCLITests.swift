@@ -26,10 +26,11 @@ final class LiveScreenAndCLITests: XCTestCase {
     private func isProcessAlive(_ pid: Int32) -> Bool {
         guard pid > 0 else { return false }
         if kill(pid, 0) == 0 {
-            // Ensure it is not a zombie waiting to be reaped.
             var status: Int32 = 0
             let waited = waitpid(pid, &status, WNOHANG)
-            return waited == 0
+            if waited == pid { return false }
+            if waited == 0 { return true }
+            return errno == ECHILD
         }
         return errno != ESRCH
     }
@@ -848,6 +849,11 @@ final class LiveScreenAndCLITests: XCTestCase {
             try await Task.sleep(for: .milliseconds(50))
         }
         XCTAssertGreaterThan(spawnedPID, 0, "Expected fake CLI to spawn /bin/sleep child")
+        let codexParentPID = try XCTUnwrap(codexOrphan.activePID)
+        XCTAssertTrue(
+            CLIProcessTermination.descendantPIDs(of: codexParentPID).contains(spawnedPID),
+            "proc_listchildpids must detect live /bin/sleep descendant \(spawnedPID)"
+        )
         await codexOrphan.stop()
         orphanTask.cancel()
         _ = try? await orphanTask.value
@@ -878,6 +884,11 @@ final class LiveScreenAndCLITests: XCTestCase {
             try await Task.sleep(for: .milliseconds(50))
         }
         XCTAssertGreaterThan(spawnedPID, 0)
+        let piParentPID = try XCTUnwrap(piOrphan.activePID)
+        XCTAssertTrue(
+            CLIProcessTermination.descendantPIDs(of: piParentPID).contains(spawnedPID),
+            "proc_listchildpids must detect live Pi descendant \(spawnedPID)"
+        )
         await piOrphan.stop()
         piOrphanTask.cancel()
         _ = try? await piOrphanTask.value
@@ -1092,6 +1103,25 @@ final class LiveScreenAndCLITests: XCTestCase {
                 progress: { _ in }
             )
             XCTFail("Expected CancellationError for URLError.cancelled on last route")
+        } catch is CancellationError {}
+
+        // Returning normally after cancellation must still throw CancellationError.
+        var lateTask: Task<(String, String), Error>!
+        lateTask = Task {
+            try await Models.answer(
+                single,
+                Prompt(system: "s", user: "u"),
+                nil,
+                call: { _, _, _, _ in
+                    lateTask.cancel()
+                    return "STALE_SUCCESS"
+                },
+                progress: { _ in }
+            )
+        }
+        do {
+            _ = try await lateTask.value
+            XCTFail("Expected CancellationError when task cancels before Models.answer returns")
         } catch is CancellationError {}
     }
 

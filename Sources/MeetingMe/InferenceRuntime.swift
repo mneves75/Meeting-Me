@@ -267,11 +267,11 @@ enum CLIProcessTermination {
         let capacity = Int(estimated) + 16
         var buf = [Int32](repeating: 0, count: capacity)
         let bytes = Int32(capacity * MemoryLayout<Int32>.stride)
-        let actualBytes = buf.withUnsafeMutableBytes { raw in
+        let actualCount = buf.withUnsafeMutableBytes { raw in
             darwin_proc_listchildpids(ppid, raw.baseAddress, bytes)
         }
-        guard actualBytes > 0 else { return [] }
-        let count = Int(actualBytes) / MemoryLayout<Int32>.stride
+        guard actualCount > 0 else { return [] }
+        let count = min(Int(actualCount), capacity)
         return buf.prefix(count).filter { $0 > 0 }
     }
 
