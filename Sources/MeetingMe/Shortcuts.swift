@@ -292,9 +292,9 @@ struct ShortcutEditor: View {
                     ).foregroundStyle(.secondary)
                 }
             }
-            Section(tr("全局", en: "Global", fr: "Global", es: "Global", in: l)) { row(1, in: l) }
+            Section(tr("全局", en: "Global", fr: "Global", es: "Global", pt: "Global", in: l)) { row(1, in: l) }
             Section(tr("会议期间", en: "During Meeting", fr: "Pendant la réunion", es: "Durante la reunión", pt: "Durante a apresentação", in: l)) { ForEach([2, 5, 6, 4, 3], id: \.self) { row($0, in: l) } }
-            Section(tr("提问与截图", en: "Ask & Screenshots", fr: "Questions et captures", es: "Preguntas y capturas", in: l)) { ForEach(Shortcut.ids.filter { $0 >= 10 }, id: \.self) { row($0, in: l) } }
+            Section(tr("提问与截图", en: "Ask & Screenshots", fr: "Questions et captures", es: "Preguntas y capturas", pt: "Perguntas e capturas", in: l)) { ForEach(Shortcut.ids.filter { $0 >= 10 }, id: \.self) { row($0, in: l) } }
         }.formStyle(.grouped)
             .onAppear { keys.reset(s, checkAll: true) }
             .onDisappear { keys.cancel(s) }

@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Foundation
+import Network
 import SwiftUI
 import XCTest
 
@@ -159,6 +160,16 @@ final class PresentationStealthTests: XCTestCase {
         let c3 = gate.accept(ConceptCandidate(shouldSurface: true, term: "Term3", summary: "S3"), model: "m", now: 270, config: config)
         XCTAssertNotNil(c1); XCTAssertNotNil(c2); XCTAssertNotNil(c3)
         XCTAssertEqual(gate.cards.map(\.term), ["Term3", "Term2"])
+
+        // Direct accept() applies same length caps as parseCandidate()
+        let longTerm = String(repeating: "A", count: 120)
+        let longSummary = String(repeating: "B", count: 350)
+        let capped = gate.accept(
+            ConceptCandidate(shouldSurface: true, term: longTerm, summary: longSummary),
+            model: "m", now: 310, config: config
+        )
+        XCTAssertEqual(capped?.term.count, 80)
+        XCTAssertEqual(capped?.summary.count, 280)
     }
 
     // MARK: - R4: RemoteCompanionServer Integration Tests
@@ -191,10 +202,12 @@ final class PresentationStealthTests: XCTestCase {
                 onAsk: { payload in
                     recorder.lastAsk = payload
                     askReceived.fulfill()
+                    return .accepted
                 },
                 onAction: { action in
                     recorder.lastAction = action
                     actionReceived.fulfill()
+                    return .accepted
                 },
                 onDismissConcept: { _ in }
             )
@@ -359,5 +372,132 @@ final class PresentationStealthTests: XCTestCase {
 
         server.stop()
         XCTAssertFalse(server.isRunning)
+    }
+
+    func testCompanionServerRawHTTPDefensesLogoutDismissAndConflict() async throws {
+        let dismissed = expectation(description: "dismissed")
+        let targetID = UUID()
+        let server = RemoteCompanionServer(
+            initialState: CompanionState(),
+            handlers: CompanionHandlers(
+                onAsk: { _ in .conflict("busy") },
+                onAction: { _ in .conflict("not_recording") },
+                onDismissConcept: { id in
+                    XCTAssertEqual(id, targetID)
+                    dismissed.fulfill()
+                }
+            )
+        )
+        let port = try await server.start(bindLAN: false, port: 0)
+        defer { server.stop() }
+        let token = server.authToken
+        let base = URL(string: "http://127.0.0.1:\(port)")!
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.httpCookieAcceptPolicy = .never
+        cfg.httpShouldSetCookies = false
+        let client = URLSession(configuration: cfg)
+
+        // 409 Conflict when busy / not recording
+        var busyAsk = URLRequest(url: base.appendingPathComponent("/api/ask"))
+        busyAsk.httpMethod = "POST"
+        busyAsk.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        busyAsk.httpBody = Data(#"{"question":"Oi"}"#.utf8)
+        let (_, busyResp) = try await client.data(for: busyAsk)
+        XCTAssertEqual((busyResp as? HTTPURLResponse)?.statusCode, 409)
+
+        // 404 & 405
+        let (_, notFoundResp) = try await client.data(from: base.appendingPathComponent("/nope"))
+        XCTAssertEqual((notFoundResp as? HTTPURLResponse)?.statusCode, 404)
+        var badMethod = URLRequest(url: base.appendingPathComponent("/api/state"))
+        badMethod.httpMethod = "POST"
+        badMethod.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (_, methodResp) = try await client.data(for: badMethod)
+        XCTAssertEqual((methodResp as? HTTPURLResponse)?.statusCode, 405)
+
+        // POST /api/concepts/dismiss valid & invalid
+        var badDismiss = URLRequest(url: base.appendingPathComponent("/api/concepts/dismiss"))
+        badDismiss.httpMethod = "POST"
+        badDismiss.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        badDismiss.httpBody = Data(#"{"id":"not-a-uuid"}"#.utf8)
+        let (_, badDismissResp) = try await client.data(for: badDismiss)
+        XCTAssertEqual((badDismissResp as? HTTPURLResponse)?.statusCode, 400)
+
+        var okDismiss = URLRequest(url: base.appendingPathComponent("/api/concepts/dismiss"))
+        okDismiss.httpMethod = "POST"
+        okDismiss.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        okDismiss.httpBody = Data("{\"id\":\"\(targetID.uuidString)\"}".utf8)
+        let (_, okDismissResp) = try await client.data(for: okDismiss)
+        XCTAssertEqual((okDismissResp as? HTTPURLResponse)?.statusCode, 200)
+        await fulfillment(of: [dismissed], timeout: 2)
+
+        // POST /api/logout clears cookie
+        var logout = URLRequest(url: base.appendingPathComponent("/api/logout"))
+        logout.httpMethod = "POST"
+        let (_, logoutRespAny) = try await client.data(for: logout)
+        let logoutResp = try XCTUnwrap(logoutRespAny as? HTTPURLResponse)
+        XCTAssertEqual(logoutResp.statusCode, 200)
+        XCTAssertTrue((logoutResp.value(forHTTPHeaderField: "Set-Cookie") ?? "").contains("Max-Age=0"))
+
+        // Raw HTTP smuggling & header hardening checks
+        func sendRaw(_ raw: String) async throws -> String {
+            let conn = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+            let q = DispatchQueue(label: "test.raw.http")
+            return try await withCheckedThrowingContinuation { cont in
+                var buf = Data()
+                var done = false
+                func finish(_ result: Result<String, Error>) {
+                    guard !done else { return }
+                    done = true
+                    conn.cancel()
+                    cont.resume(with: result)
+                }
+                conn.stateUpdateHandler = { state in
+                    if case .ready = state {
+                        conn.send(content: Data(raw.utf8), completion: .contentProcessed { err in
+                            if let err { finish(.failure(err)); return }
+                            func readMore() {
+                                conn.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, isComplete, rerr in
+                                    if let data { buf.append(data) }
+                                    if isComplete || rerr != nil || buf.count > 0 {
+                                        finish(.success(String(decoding: buf, as: UTF8.self)))
+                                    } else {
+                                        readMore()
+                                    }
+                                }
+                            }
+                            readMore()
+                        })
+                    } else if case .failed(let err) = state {
+                        finish(.failure(err))
+                    }
+                }
+                conn.start(queue: q)
+            }
+        }
+
+        // Duplicate Transfer-Encoding header bypass attempt -> 400
+        let dupTE = try await sendRaw("GET /health HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: \r\n\r\n")
+        XCTAssertTrue(dupTE.hasPrefix("HTTP/1.1 400"), dupTE)
+
+        // Obsolete whitespace before ":" -> 400
+        let badHeader = try await sendRaw("GET /health HTTP/1.1\r\nHost : 127.0.0.1:\(port)\r\n\r\n")
+        XCTAssertTrue(badHeader.hasPrefix("HTTP/1.1 400"), badHeader)
+
+        // Chunked Transfer-Encoding -> 501
+        let chunked = try await sendRaw("POST /api/auth HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nTransfer-Encoding: chunked\r\n\r\n")
+        XCTAssertTrue(chunked.hasPrefix("HTTP/1.1 501"), chunked)
+
+        // Oversized header -> 431
+        let bigHdr = "X-Big: " + String(repeating: "A", count: RemoteCompanionServer.maxHeaderBytes + 64)
+        let tooBig = try await sendRaw("GET /health HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\(bigHdr)\r\n\r\n")
+        XCTAssertTrue(tooBig.hasPrefix("HTTP/1.1 431"), tooBig)
+
+        // Invalid Host header -> 403
+        let badHost = try await sendRaw("GET /health HTTP/1.1\r\nHost: evil.example:\(port)\r\n\r\n")
+        XCTAssertTrue(badHost.hasPrefix("HTTP/1.1 403"), badHost)
+
+        // Wrong Origin scheme (https against http listener) -> 403
+        let badScheme = try await sendRaw("POST /api/auth HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nOrigin: https://127.0.0.1:\(port)\r\nContent-Length: 2\r\n\r\n{}")
+        XCTAssertTrue(badScheme.hasPrefix("HTTP/1.1 403"), badScheme)
     }
 }

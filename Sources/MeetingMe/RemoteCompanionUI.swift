@@ -646,7 +646,15 @@ enum RemoteCompanionUI {
         } else {
           busyNote.classList.add("hidden");
         }
-        askSend.disabled = Boolean(state.busy);
+    let askActionButtons = Array(document.querySelectorAll(".actions-grid button[data-action]"));
+        askSend.disabled = !state.recording || Boolean(state.busy);
+        askInput.disabled = !state.recording || Boolean(state.busy);
+        askActionButtons.forEach(function (btn) {
+          btn.disabled = !state.recording || Boolean(state.busy);
+        });
+        btnWeb.disabled = !state.recording;
+        btnRag.disabled = !state.recording;
+        btnAuto.disabled = !state.recording;
 
         const concepts = Array.isArray(state.concepts) ? state.concepts : [];
         conceptsList.textContent = "";
@@ -679,12 +687,19 @@ enum RemoteCompanionUI {
             const webBtn = document.createElement("button");
             webBtn.type = "button";
             webBtn.textContent = "Pesquisar na web";
+            webBtn.disabled = !state.recording || Boolean(state.busy);
             webBtn.addEventListener("click", function () {
               sendAsk(card.searchQuery || card.term || "", true);
             });
             acts.appendChild(webBtn);
             el.appendChild(head);
             el.appendChild(summary);
+            if (card.whyItMatters) {
+              const why = document.createElement("p");
+              why.className = "concept-summary";
+              why.textContent = card.whyItMatters;
+              el.appendChild(why);
+            }
             el.appendChild(acts);
             conceptsList.appendChild(el);
           }
@@ -804,8 +819,17 @@ enum RemoteCompanionUI {
             setConn(true, "Ao vivo");
           } catch (_) {}
         });
-        es.onerror = function () {
+        es.onerror = async function () {
           setConn(false, "Reconectando");
+          if (es.readyState === EventSource.CLOSED) {
+            try {
+              const probe = await fetch("/api/state", { credentials: "same-origin" });
+              if (probe.status === 401) {
+                showAuth();
+                showAuthError("Sessão expirada. Informe o token novamente.");
+              }
+            } catch (_) {}
+          }
         };
       }
 

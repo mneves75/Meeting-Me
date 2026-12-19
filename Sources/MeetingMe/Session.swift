@@ -166,12 +166,15 @@ enum Page: Hashable { case home, documents, settings, history }
     private var conceptGate = ConceptWatchGate()
     private var conceptBufferedText = ""
     private var conceptWatchTask: Task<Void, Never>?
+    private var conceptWatchTaskID: UUID?
     let companion = RemoteCompanionServer()
     @Published private(set) var companionRunning = false
     @Published private(set) var companionPort: UInt16?
     @Published private(set) var companionError = ""
     @Published private(set) var companionTokenVersion = 0
     private var companionBroadcastTask: Task<Void, Never>?
+    private var companionStartTask: Task<Void, Never>?
+    private var companionStartGeneration = UUID()
     let rag = RAGCoordinator()
     let updater = AppUpdater()
     @Published var detail = false
@@ -414,6 +417,7 @@ enum Page: Hashable { case home, documents, settings, history }
             conceptWatchActive = false
             conceptWatchTask?.cancel()
             conceptWatchTask = nil
+            conceptWatchTaskID = nil
             return
         }
         guard !settings.enabledRoutes.isEmpty else {
@@ -457,11 +461,14 @@ enum Page: Hashable { case home, documents, settings, history }
         let recent = Array(lines.filter { !Mode.allBothMicSpeakers.contains($0.speaker) }.suffix(12))
         let existing = Array(conceptGate.surfacedKeys.union(conceptGate.dismissedKeys))
         let token = generation
+        let taskID = UUID()
+        conceptWatchTaskID = taskID
         let expectedMeetingID = meeting?.id
-        conceptWatchTask = Task { [weak self] in
+        conceptWatchTask = Task { @MainActor [weak self] in
             defer {
-                Task { @MainActor in
-                    self?.conceptWatchTask = nil
+                if let self, self.conceptWatchTaskID == taskID {
+                    self.conceptWatchTask = nil
+                    self.conceptWatchTaskID = nil
                 }
             }
             do {
@@ -469,13 +476,11 @@ enum Page: Hashable { case home, documents, settings, history }
                 let (raw, model) = try await Models.answer(s, prompt, nil, webSearch: false) { _ in }
                 try Task.checkCancellation()
                 guard let candidate = ConceptWatchGate.parseCandidate(from: raw) else { return }
-                await MainActor.run {
-                    guard let self, self.generation == token, self.meeting?.id == expectedMeetingID, self.conceptWatchActive else { return }
-                    var activeConfig = self.settings.conceptWatch
-                    activeConfig.enabled = true
-                    if self.conceptGate.accept(candidate, model: model, now: ProcessInfo.processInfo.systemUptime, config: activeConfig) != nil {
-                        self.conceptCards = self.conceptGate.cards
-                    }
+                guard let self, self.generation == token, self.meeting?.id == expectedMeetingID, self.conceptWatchActive else { return }
+                var activeConfig = self.settings.conceptWatch
+                activeConfig.enabled = true
+                if self.conceptGate.accept(candidate, model: model, now: ProcessInfo.processInfo.systemUptime, config: activeConfig) != nil {
+                    self.conceptCards = self.conceptGate.cards
                 }
             } catch is CancellationError {
                 return
@@ -585,39 +590,57 @@ enum Page: Hashable { case home, documents, settings, history }
             CompanionHandlers(
                 onAsk: { [weak self] payload in
                     await MainActor.run {
-                        guard let self, self.recording, !self.busy else { return }
-                        if let web = payload.webSearch, web, self.settings.webSearchPreferredRoute != nil {
-                            self.ask(.chat, overrideQuestion: payload.question, forceWebSearch: true)
-                        } else {
-                            self.ask(.chat, overrideQuestion: payload.question, forceWebSearch: payload.webSearch == true)
-                        }
+                        guard let self else { return .conflict("unavailable") }
+                        guard self.recording else { return .conflict("not_recording") }
+                        guard !self.busy else { return .conflict("busy") }
+                        self.ask(
+                            .chat,
+                            overrideQuestion: payload.question,
+                            forceWebSearch: payload.webSearch == true,
+                            forceRAGSearch: payload.ragSearch == true
+                        )
+                        return .accepted
                     }
                 },
                 onAction: { [weak self] action in
                     await MainActor.run {
-                        guard let self else { return }
+                        guard let self else { return .conflict("unavailable") }
                         switch action {
                         case .explainConcept:
-                            if self.recording && !self.busy { self.ask(.explainConcept) }
+                            guard self.recording else { return .conflict("not_recording") }
+                            guard !self.busy else { return .conflict("busy") }
+                            self.ask(.explainConcept)
                         case .webResearch:
-                            if self.recording && !self.busy { self.ask(.webResearch) }
+                            guard self.recording else { return .conflict("not_recording") }
+                            guard !self.busy else { return .conflict("busy") }
+                            self.ask(.webResearch)
                         case .explainSlide:
-                            if self.recording && !self.busy { self.ask(.explainSlide) }
+                            guard self.recording else { return .conflict("not_recording") }
+                            guard !self.busy else { return .conflict("busy") }
+                            self.ask(.explainSlide)
                         case .recap:
-                            if self.recording && !self.busy { self.ask(.recap) }
+                            guard self.recording else { return .conflict("not_recording") }
+                            guard !self.busy else { return .conflict("busy") }
+                            self.ask(.recap)
                         case .summary:
-                            if self.recording && !self.busy { self.ask(.summary) }
+                            guard self.recording else { return .conflict("not_recording") }
+                            guard !self.busy else { return .conflict("busy") }
+                            self.ask(.summary)
                         case .toggleHidden:
                             self.windows?.toggleHidden()
                         case .toggleWeb:
+                            guard self.recording else { return .conflict("not_recording") }
                             self.toggleWebSearch()
                         case .toggleRAG:
+                            guard self.recording else { return .conflict("not_recording") }
                             self.toggleRAGSearch()
                         case .toggleConceptWatch:
+                            guard self.recording else { return .conflict("not_recording") }
                             self.toggleConceptWatch()
                         case .toggleZeroFocus:
                             self.windows?.toggleZeroFocus()
                         }
+                        return .accepted
                     }
                 },
                 onDismissConcept: { [weak self] id in
@@ -633,13 +656,19 @@ enum Page: Hashable { case home, documents, settings, history }
             stopCompanionSync()
             return
         }
+        companionStartTask?.cancel()
+        let generation = UUID()
+        companionStartGeneration = generation
         let bindLAN = settings.remoteCompanionBindLAN
         let port = settings.remoteCompanionPort
         companionError = ""
-        Task { [weak self] in
+        companionStartTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let bound = try await self.companion.start(bindLAN: bindLAN, port: port)
+                guard !Task.isCancelled, self.companionStartGeneration == generation, self.settings.remoteCompanionEnabled else {
+                    return
+                }
                 self.companionRunning = true
                 self.companionPort = bound
                 self.companionTokenVersion &+= 1
@@ -647,6 +676,9 @@ enum Page: Hashable { case home, documents, settings, history }
             } catch is CancellationError {
                 return
             } catch {
+                guard !Task.isCancelled, self.companionStartGeneration == generation, self.settings.remoteCompanionEnabled else {
+                    return
+                }
                 self.companionRunning = false
                 self.companionPort = nil
                 self.companionError = error.localizedDescription
@@ -658,6 +690,9 @@ enum Page: Hashable { case home, documents, settings, history }
         syncCompanionServer()
     }
     func stopCompanionSync() {
+        companionStartGeneration = UUID()
+        companionStartTask?.cancel()
+        companionStartTask = nil
         companionBroadcastTask?.cancel()
         companionBroadcastTask = nil
         companion.stop()
@@ -695,11 +730,12 @@ enum Page: Hashable { case home, documents, settings, history }
         )
     }
     func publishCompanionState() {
-        guard companionRunning else { return }
-        companionBroadcastTask?.cancel()
-        companionBroadcastTask = Task { [weak self] in
+        guard companionRunning, companionBroadcastTask == nil else { return }
+        companionBroadcastTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled, let self, self.companionRunning else { return }
+            guard let self else { return }
+            self.companionBroadcastTask = nil
+            guard self.companionRunning else { return }
             self.companion.broadcastState(self.companionSnapshot())
         }
     }
@@ -859,7 +895,7 @@ enum Page: Hashable { case home, documents, settings, history }
         if !test {
             lastCheckpoint = -1; previousDraft = []
             autoStop.start(at: origin); autoStopRemaining = nil; webSearch = false
-            conceptWatchTask?.cancel(); conceptWatchTask = nil
+            conceptWatchTask?.cancel(); conceptWatchTask = nil; conceptWatchTaskID = nil
             conceptGate.reset(); conceptCards = []; conceptBufferedText = ""
             conceptWatchActive = s.conceptWatch.enabled && !s.enabledRoutes.isEmpty
             let shouldSave = s.shouldSaveCurrentMeeting
@@ -1167,7 +1203,7 @@ enum Page: Hashable { case home, documents, settings, history }
         if final {
             lines.append(line)
             if savingCurrentMeeting { persist { try Store.append(line, "transcript", m) } }
-            if src == .system && recording && conceptWatchActive {
+            if (src == .system || settings.mode == .room) && recording && conceptWatchActive {
                 evaluateConceptsIfNeeded(appendedText: line.text)
             }
         }
@@ -1202,7 +1238,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private func shutdown(autoStopped: Bool = false) async {
         let wasRecording = recording, wasSaved = savingCurrentMeeting, end = Date()
         autoStopRemaining = nil; webSearch = false; ragSearch = false
-        conceptWatchActive = false; conceptWatchTask?.cancel(); conceptWatchTask = nil
+        conceptWatchActive = false; conceptWatchTask?.cancel(); conceptWatchTask = nil; conceptWatchTaskID = nil
         windows?.closePanelMenu()
         resetSilencePrompt()
         windows?.setPassThrough(false); windows?.cancelSelection()
@@ -1266,7 +1302,7 @@ enum Page: Hashable { case home, documents, settings, history }
         requestID = UUID(); questionTask?.cancel(); questionTask = nil; progress = ""; runPendingSummary()
     }
     private func runPendingSummary() { if summaryPending { summaryPending = false; ask(.summary) } }
-    func ask(_ action: Action, selection: RegionCapture? = nil, overrideQuestion: String? = nil, forceWebSearch: Bool = false) {
+    func ask(_ action: Action, selection: RegionCapture? = nil, overrideQuestion: String? = nil, forceWebSearch: Bool = false, forceRAGSearch: Bool = false) {
         guard let m = meeting, !busy else { return }
         let rawText = overrideQuestion ?? (action == .chat ? question : "")
         let text = rawText.clean
@@ -1274,7 +1310,7 @@ enum Page: Hashable { case home, documents, settings, history }
         noteActivity()
         let title = text.isEmpty ? action.title(in: lang) : text
         let useWebSearch = (webSearch || action == .webResearch || forceWebSearch) && action != .summary
-        let useRAG = settings.ragModuleEnabled && ragSearch && action != .summary
+        let useRAG = settings.ragModuleEnabled && (ragSearch || forceRAGSearch) && action != .summary
         if useWebSearch {
             guard let preferred = settings.webSearchPreferredRoute else {
                 let l = lang

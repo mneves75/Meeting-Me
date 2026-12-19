@@ -73,9 +73,14 @@ struct CompanionDismissPayload: Decodable, Sendable {
     let id: String
 }
 
+enum CompanionDispatchResult: Equatable, Sendable {
+    case accepted
+    case conflict(String)
+}
+
 struct CompanionHandlers: Sendable {
-    var onAsk: @Sendable (CompanionAskPayload) async -> Void
-    var onAction: @Sendable (CompanionAction) async -> Void
+    var onAsk: @Sendable (CompanionAskPayload) async -> CompanionDispatchResult
+    var onAction: @Sendable (CompanionAction) async -> CompanionDispatchResult
     var onDismissConcept: @Sendable (UUID) async -> Void
 }
 
@@ -153,11 +158,14 @@ final class RemoteCompanionServer: @unchecked Sendable {
     static let maxHeaderBytes = 8192
     static let maxBodyBytes = 65536
     static let maxSSEConnections = 8
+    static let maxActiveConnections = 64
+    static let requestTimeoutSeconds = 10
     static let cookieName = "mm_session"
 
     private let queue = DispatchQueue(label: "local.meetingme.companion")
     private var listener: NWListener?
     private var activeConnections = [ObjectIdentifier: NWConnection]()
+    private var readDeadlines = [ObjectIdentifier: DispatchSourceTimer]()
     private var sseConnections = [ObjectIdentifier: NWConnection]()
     private var heartbeatTimer: DispatchSourceTimer?
     private var currentToken: String = ""
@@ -165,6 +173,12 @@ final class RemoteCompanionServer: @unchecked Sendable {
     private var currentBindLAN = false
     private var latestStateData: Data
     private var handlers: CompanionHandlers
+    private static let securityHeaders: [(String, String)] = [
+        ("Cache-Control", "no-store"),
+        ("X-Content-Type-Options", "nosniff"),
+        ("X-Frame-Options", "DENY"),
+        ("Referrer-Policy", "no-referrer"),
+    ]
 
     var actualPort: UInt16? { queue.sync { currentPort } }
     var isRunning: Bool { queue.sync { listener != nil } }
@@ -174,8 +188,8 @@ final class RemoteCompanionServer: @unchecked Sendable {
     init(
         initialState: CompanionState = CompanionState(),
         handlers: CompanionHandlers = CompanionHandlers(
-            onAsk: { _ in },
-            onAction: { _ in },
+            onAsk: { _ in .accepted },
+            onAction: { _ in .accepted },
             onDismissConcept: { _ in }
         )
     ) {
@@ -212,7 +226,6 @@ final class RemoteCompanionServer: @unchecked Sendable {
     }
 
     func start(bindLAN: Bool, port: UInt16) async throws -> UInt16 {
-        stop()
         let token = Self.generateToken()
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
@@ -235,12 +248,6 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 }
             }
             let gate = StartGate()
-
-            self.queue.async {
-                self.currentToken = token
-                self.currentBindLAN = bindLAN
-                self.listener = newListener
-            }
 
             newListener.stateUpdateHandler = { [weak self, weak newListener] state in
                 guard let self, let newListener else { return }
@@ -284,7 +291,13 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 self?.accept(connection)
             }
 
-            newListener.start(queue: self.queue)
+            self.queue.async {
+                self.teardownLocked()
+                self.currentToken = token
+                self.currentBindLAN = bindLAN
+                self.listener = newListener
+                newListener.start(queue: self.queue)
+            }
         }
     }
 
@@ -301,6 +314,8 @@ final class RemoteCompanionServer: @unchecked Sendable {
         listener = nil
         currentPort = nil
         currentToken = ""
+        for (_, timer) in readDeadlines { timer.cancel() }
+        readDeadlines.removeAll()
         for (_, conn) in sseConnections { conn.cancel() }
         sseConnections.removeAll()
         for (_, conn) in activeConnections { conn.cancel() }
@@ -347,13 +362,33 @@ final class RemoteCompanionServer: @unchecked Sendable {
         timer.resume()
     }
 
+    private func cancelDeadline(for id: ObjectIdentifier) {
+        if let timer = readDeadlines.removeValue(forKey: id) {
+            timer.cancel()
+        }
+    }
+
     private func accept(_ connection: NWConnection) {
+        guard activeConnections.count < Self.maxActiveConnections else {
+            connection.cancel()
+            return
+        }
         let id = ObjectIdentifier(connection)
         activeConnections[id] = connection
+        let deadline = DispatchSource.makeTimerSource(queue: queue)
+        deadline.schedule(deadline: .now() + .seconds(Self.requestTimeoutSeconds))
+        deadline.setEventHandler { [weak self, weak connection] in
+            self?.cancelDeadline(for: id)
+            connection?.cancel()
+        }
+        readDeadlines[id] = deadline
+        deadline.resume()
+
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
             case .failed, .cancelled:
                 self?.queue.async {
+                    self?.cancelDeadline(for: id)
                     self?.sseConnections.removeValue(forKey: id)
                     self?.activeConnections.removeValue(forKey: id)
                 }
@@ -366,6 +401,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
     }
 
     private func removeSSEConnection(_ id: ObjectIdentifier) {
+        cancelDeadline(for: id)
         if let conn = sseConnections.removeValue(forKey: id) {
             conn.cancel()
         }
@@ -373,6 +409,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
     }
 
     private func receiveLoop(connection: NWConnection, buffer: Data) {
+        let id = ObjectIdentifier(connection)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] chunk, _, isComplete, error in
             guard let self else { return }
             var nextBuffer = buffer
@@ -380,10 +417,12 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 nextBuffer.append(chunk)
             }
             if error != nil {
+                self.cancelDeadline(for: id)
                 connection.cancel()
                 return
             }
             if nextBuffer.count > Self.maxHeaderBytes + Self.maxBodyBytes {
+                self.cancelDeadline(for: id)
                 self.sendJSON(
                     connection: connection,
                     status: 413,
@@ -396,11 +435,13 @@ final class RemoteCompanionServer: @unchecked Sendable {
             switch Self.parseRequest(nextBuffer) {
             case .incomplete:
                 if isComplete {
+                    self.cancelDeadline(for: id)
                     connection.cancel()
                 } else {
                     self.receiveLoop(connection: connection, buffer: nextBuffer)
                 }
             case .error(let status, let reason):
+                self.cancelDeadline(for: id)
                 self.sendJSON(
                     connection: connection,
                     status: status,
@@ -409,6 +450,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
                     close: true
                 )
             case .complete(let request):
+                self.cancelDeadline(for: id)
                 self.route(request, on: connection)
             }
         }
@@ -442,11 +484,20 @@ final class RemoteCompanionServer: @unchecked Sendable {
         let path = String(rawTarget.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0])
 
         var headers = [String: String]()
+        let uniqueHeaders: Set<String> = ["content-length", "transfer-encoding", "host", "origin", "authorization", "cookie"]
         for line in lines.dropFirst() {
             guard let colon = line.firstIndex(of: ":") else {
                 return .error(status: 400, reason: "bad_header")
             }
-            let name = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+            let rawName = line[..<colon]
+            // Reject obsolete whitespace before ":" (RFC 9112 §5.1).
+            if rawName.contains(where: { $0.isWhitespace }) || rawName.isEmpty {
+                return .error(status: 400, reason: "bad_header")
+            }
+            let name = rawName.lowercased()
+            if uniqueHeaders.contains(name) && headers[name] != nil {
+                return .error(status: 400, reason: "duplicate_header")
+            }
             let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
             headers[name] = value
         }
@@ -500,27 +551,66 @@ final class RemoteCompanionServer: @unchecked Sendable {
         return false
     }
 
+    private func isHostAllowed(_ request: ParsedHTTPRequest) -> Bool {
+        guard let rawHost = request.headers["host"]?.trimmingCharacters(in: .whitespaces).lowercased(), !rawHost.isEmpty else {
+            return true
+        }
+        let hostOnly: String
+        if rawHost.hasPrefix("["), let close = rawHost.firstIndex(of: "]") {
+            hostOnly = String(rawHost[rawHost.index(after: rawHost.startIndex)..<close])
+        } else {
+            hostOnly = String(rawHost.split(separator: ":", maxSplits: 1)[0])
+        }
+        if hostOnly == "127.0.0.1" || hostOnly == "localhost" {
+            return true
+        }
+        if currentBindLAN, let lanIP = LocalNetworkAddress.bestIPv4()?.lowercased(), hostOnly == lanIP {
+            return true
+        }
+        return false
+    }
+
     private static func isOriginAllowed(_ request: ParsedHTTPRequest) -> Bool {
         guard let origin = request.headers["origin"]?.trimmingCharacters(in: .whitespaces), !origin.isEmpty else {
             return true
         }
         guard let originURL = URL(string: origin),
+            originURL.scheme?.lowercased() == "http",
             let originHost = originURL.host?.lowercased(),
             let hostHeader = request.headers["host"]?.trimmingCharacters(in: .whitespaces).lowercased(),
             !hostHeader.isEmpty
         else {
             return false
         }
-        let originAuthority: String
-        if let port = originURL.port {
-            originAuthority = "\(originHost):\(port)"
-        } else {
-            originAuthority = originHost
+        let originPort = originURL.port ?? 80
+        let parts = hostHeader.split(separator: ":", maxSplits: 1)
+        let hostOnly = String(parts[0])
+        let hostPort = parts.count == 2 ? Int(parts[1]) : 80
+        return originHost == hostOnly && originPort == hostPort
+    }
+
+    private func requireAuth(_ request: ParsedHTTPRequest, on connection: NWConnection) -> Bool {
+        guard isAuthorized(request) else {
+            sendJSON(connection: connection, status: 401, statusText: "Unauthorized", payload: ["error": "unauthorized"])
+            return false
         }
-        return originAuthority == hostHeader
+        return true
+    }
+
+    private func sendDispatchResult(_ result: CompanionDispatchResult, on connection: NWConnection) {
+        switch result {
+        case .accepted:
+            sendJSON(connection: connection, status: 202, statusText: "Accepted", payload: ["ok": true])
+        case .conflict(let reason):
+            sendJSON(connection: connection, status: 409, statusText: "Conflict", payload: ["error": reason])
+        }
     }
 
     private func route(_ request: ParsedHTTPRequest, on connection: NWConnection) {
+        guard isHostAllowed(request) else {
+            sendJSON(connection: connection, status: 403, statusText: "Forbidden", payload: ["error": "forbidden_host"])
+            return
+        }
         if request.method == "POST" && request.path.hasPrefix("/api/") && !Self.isOriginAllowed(request) {
             sendJSON(connection: connection, status: 403, statusText: "Forbidden", payload: ["error": "forbidden_origin"])
             return
@@ -536,7 +626,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
             struct AuthBody: Decodable { let token: String }
             guard let decoded = try? JSONDecoder().decode(AuthBody.self, from: request.body),
                 !currentToken.isEmpty,
-                Self.timingSafeEqual(decoded.token.trimmingCharacters(in: .whitespacesAndNewlines), currentToken)
+                Self.timingSafeEqual(decoded.token.clean, currentToken)
             else {
                 sendJSON(connection: connection, status: 401, statusText: "Unauthorized", payload: ["error": "unauthorized"])
                 return
@@ -561,10 +651,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
             )
 
         case ("GET", "/api/state"):
-            guard isAuthorized(request) else {
-                sendJSON(connection: connection, status: 401, statusText: "Unauthorized", payload: ["error": "unauthorized"])
-                return
-            }
+            guard requireAuth(request, on: connection) else { return }
             sendRawResponse(
                 connection: connection,
                 status: 200,
@@ -574,10 +661,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
             )
 
         case ("GET", "/api/events"):
-            guard isAuthorized(request) else {
-                sendJSON(connection: connection, status: 401, statusText: "Unauthorized", payload: ["error": "unauthorized"])
-                return
-            }
+            guard requireAuth(request, on: connection) else { return }
             guard sseConnections.count < Self.maxSSEConnections else {
                 sendJSON(connection: connection, status: 503, statusText: "Service Unavailable", payload: ["error": "too_many_streams"])
                 return
@@ -585,15 +669,12 @@ final class RemoteCompanionServer: @unchecked Sendable {
             openSSEStream(connection: connection)
 
         case ("POST", "/api/ask"):
-            guard isAuthorized(request) else {
-                sendJSON(connection: connection, status: 401, statusText: "Unauthorized", payload: ["error": "unauthorized"])
-                return
-            }
+            guard requireAuth(request, on: connection) else { return }
             guard let payload = try? JSONDecoder().decode(CompanionAskPayload.self, from: request.body) else {
                 sendJSON(connection: connection, status: 400, statusText: "Bad Request", payload: ["error": "invalid_json"])
                 return
             }
-            let trimmed = payload.question.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = payload.question.clean
             guard !trimmed.isEmpty, trimmed.count <= 4000 else {
                 sendJSON(connection: connection, status: 400, statusText: "Bad Request", payload: ["error": "invalid_question"])
                 return
@@ -604,14 +685,15 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 ragSearch: payload.ragSearch
             )
             let callback = handlers.onAsk
-            Task { await callback(sanitized) }
-            sendJSON(connection: connection, status: 202, statusText: "Accepted", payload: ["ok": true])
+            Task {
+                let result = await callback(sanitized)
+                self.queue.async { [weak self] in
+                    self?.sendDispatchResult(result, on: connection)
+                }
+            }
 
         case ("POST", "/api/action"):
-            guard isAuthorized(request) else {
-                sendJSON(connection: connection, status: 401, statusText: "Unauthorized", payload: ["error": "unauthorized"])
-                return
-            }
+            guard requireAuth(request, on: connection) else { return }
             guard let payload = try? JSONDecoder().decode(CompanionActionPayload.self, from: request.body),
                 let action = CompanionAction(rawValue: payload.action)
             else {
@@ -619,14 +701,15 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 return
             }
             let callback = handlers.onAction
-            Task { await callback(action) }
-            sendJSON(connection: connection, status: 202, statusText: "Accepted", payload: ["ok": true])
+            Task {
+                let result = await callback(action)
+                self.queue.async { [weak self] in
+                    self?.sendDispatchResult(result, on: connection)
+                }
+            }
 
         case ("POST", "/api/concepts/dismiss"):
-            guard isAuthorized(request) else {
-                sendJSON(connection: connection, status: 401, statusText: "Unauthorized", payload: ["error": "unauthorized"])
-                return
-            }
+            guard requireAuth(request, on: connection) else { return }
             guard let payload = try? JSONDecoder().decode(CompanionDismissPayload.self, from: request.body),
                 let id = UUID(uuidString: payload.id)
             else {
@@ -651,11 +734,10 @@ final class RemoteCompanionServer: @unchecked Sendable {
         sseConnections[id] = connection
         var header = "HTTP/1.1 200 OK\r\n"
         header += "Content-Type: text/event-stream; charset=utf-8\r\n"
-        header += "Cache-Control: no-store\r\n"
         header += "Connection: keep-alive\r\n"
-        header += "X-Content-Type-Options: nosniff\r\n"
-        header += "X-Frame-Options: DENY\r\n"
-        header += "Referrer-Policy: no-referrer\r\n"
+        for (k, v) in Self.securityHeaders {
+            header += "\(k): \(v)\r\n"
+        }
         header += "\r\n"
         var initial = Data(header.utf8)
         initial.append(Data("event: state\ndata: ".utf8))
@@ -666,6 +748,18 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 self?.queue.async { self?.removeSSEConnection(id) }
             }
         })
+        watchSSEDisconnect(connection: connection, id: id)
+    }
+
+    private func watchSSEDisconnect(connection: NWConnection, id: ObjectIdentifier) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { [weak self] _, _, isComplete, error in
+            guard let self else { return }
+            if isComplete || error != nil {
+                self.removeSSEConnection(id)
+            } else if self.sseConnections[id] != nil {
+                self.watchSSEDisconnect(connection: connection, id: id)
+            }
+        }
     }
 
     private func sendHTML(connection: NWConnection, html: String) {
@@ -684,7 +778,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
         connection: NWConnection,
         status: Int,
         statusText: String,
-        payload: [String: Any],
+        payload: JSON,
         extraHeaders: [String: String] = [:],
         close: Bool = true
     ) {
@@ -712,10 +806,9 @@ final class RemoteCompanionServer: @unchecked Sendable {
         var header = "HTTP/1.1 \(status) \(statusText)\r\n"
         header += "Content-Type: \(contentType)\r\n"
         header += "Content-Length: \(body.count)\r\n"
-        header += "Cache-Control: no-store\r\n"
-        header += "X-Content-Type-Options: nosniff\r\n"
-        header += "X-Frame-Options: DENY\r\n"
-        header += "Referrer-Policy: no-referrer\r\n"
+        for (k, v) in Self.securityHeaders {
+            header += "\(k): \(v)\r\n"
+        }
         header += "Connection: \(close ? "close" : "keep-alive")\r\n"
         for (k, v) in extraHeaders.sorted(by: { $0.key < $1.key }) {
             header += "\(k): \(v)\r\n"
@@ -741,6 +834,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
         case 403: return "Forbidden"
         case 404: return "Not Found"
         case 405: return "Method Not Allowed"
+        case 409: return "Conflict"
         case 413: return "Payload Too Large"
         case 431: return "Request Header Fields Too Large"
         case 501: return "Not Implemented"

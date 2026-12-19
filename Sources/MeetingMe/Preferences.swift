@@ -974,7 +974,6 @@ struct CompanionSettingsSection: View {
                 Text(s.companionError).font(.caption).foregroundStyle(.red)
             }
             if s.companionRunning, let baseURL = s.companionBaseURL, let pairingURL = s.companionPairingURL {
-                let _ = s.companionTokenVersion
                 LabeledContent(
                     tr("地址", en: "URL", fr: "URL", es: "URL", pt: "Endereço", in: l),
                     value: baseURL
@@ -986,6 +985,7 @@ struct CompanionSettingsSection: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 132, height: 132)
+                            .id(s.companionTokenVersion)
                             .padding(6)
                             .background(.white, in: RoundedRectangle(cornerRadius: 8))
                     }
@@ -1053,7 +1053,13 @@ struct IconSettings: View {
                 tr("隐身模式下隐藏 Dock 图标", en: "Hide Dock Icon in Stealth Mode", fr: "Masquer l'icône du Dock en mode discret", es: "Ocultar icono del Dock en modo oculto", pt: "Ocultar ícone do Dock no modo oculto", in: l),
                 isOn: $s.settings.hideDockIcon
             )
-            Picker(tr("普通模式图标", en: "Normal Mode Icon", fr: "Icône mode normal", es: "Icono modo normal", pt: "Ícone no modo normal", in: l), selection: $s.settings.normalIcon) {
+            Picker(
+                tr("普通模式图标", en: "Normal Mode Icon", fr: "Icône mode normal", es: "Icono modo normal", pt: "Ícone no modo normal", in: l),
+                selection: Binding(
+                    get: { DockIcon.cleanCases.contains(s.settings.normalIcon) ? s.settings.normalIcon : .launch },
+                    set: { s.settings.normalIcon = $0 }
+                )
+            ) {
                 ForEach(DockIcon.cleanCases, id: \.self) { Text($0.title(in: l)).tag($0) }
             }
             Text(tr(
@@ -1106,15 +1112,15 @@ struct AppearanceSettings: View {
             )
             Stepper(
                 tr("冷却时间 \(s.settings.conceptWatch.cooldownSeconds) 秒", en: "Cooldown \(s.settings.conceptWatch.cooldownSeconds)s", fr: "Délai \(s.settings.conceptWatch.cooldownSeconds) s", es: "Enfriamiento \(s.settings.conceptWatch.cooldownSeconds) s", pt: "Intervalo mínimo \(s.settings.conceptWatch.cooldownSeconds)s", in: l),
-                value: $s.settings.conceptWatch.cooldownSeconds, in: 10...120, step: 5
+                value: $s.settings.conceptWatch.cooldownSeconds, in: 5...300, step: 5
             )
             Stepper(
                 tr("触发最少新字符 \(s.settings.conceptWatch.minNewChars)", en: "Minimum new chars \(s.settings.conceptWatch.minNewChars)", fr: "Caractères min \(s.settings.conceptWatch.minNewChars)", es: "Caracteres mínimos \(s.settings.conceptWatch.minNewChars)", pt: "Mínimo de novos caracteres \(s.settings.conceptWatch.minNewChars)", in: l),
-                value: $s.settings.conceptWatch.minNewChars, in: 40...300, step: 20
+                value: $s.settings.conceptWatch.minNewChars, in: 20...600, step: 20
             )
             Stepper(
                 tr("最多保留卡片 \(s.settings.conceptWatch.maxCards)", en: "Max cards \(s.settings.conceptWatch.maxCards)", fr: "Cartes max \(s.settings.conceptWatch.maxCards)", es: "Máximo de tarjetas \(s.settings.conceptWatch.maxCards)", pt: "Máximo de cards \(s.settings.conceptWatch.maxCards)", in: l),
-                value: $s.settings.conceptWatch.maxCards, in: 1...10
+                value: $s.settings.conceptWatch.maxCards, in: 1...12
             )
         }
     }

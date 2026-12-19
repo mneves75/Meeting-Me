@@ -245,16 +245,22 @@ final class FloatingPanel: NSPanel {
             }
         }
         for window in [panel, subtitles].compactMap({ $0 }) {
-            window.allowsKeyFocus = allowKey
             window.ignoresMouseEvents = session.passThrough
-            if !allowKey && window.isKeyWindow {
-                window.resignKey()
-            }
+            applyKeyFocusPolicy(window, allowKey: allowKey)
         }
         if let menu = panelMenu {
-            menu.allowsKeyFocus = allowKey
-            if !allowKey && menu.isKeyWindow {
-                menu.resignKey()
+            applyKeyFocusPolicy(menu, allowKey: allowKey)
+        }
+    }
+    private func applyKeyFocusPolicy(_ window: FloatingPanel, allowKey: Bool) {
+        window.allowsKeyFocus = allowKey
+        if !allowKey && window.isKeyWindow {
+            let wasVisible = window.isVisible
+            window.makeFirstResponder(nil)
+            if wasVisible {
+                // AppKit's resignKey() alone does not drop key status; cycling ordering yields WindowServer focus.
+                window.orderOut(nil)
+                window.orderFrontRegardless()
             }
         }
     }
@@ -333,7 +339,13 @@ final class FloatingPanel: NSPanel {
         closePanelMenu()
         let wasTemporary = temporary != nil
         invalidateReveal()
-        if wasTemporary { hidden = true; main.orderOut(nil); return }
+        if wasTemporary {
+            hidden = true
+            main.orderOut(nil)
+            syncActivationPolicy()
+            session.publishCompanionState()
+            return
+        }
         if hidden || (!current.isVisible && !main.isVisible) {
             if session.recording { showOverlay() } else { showMain() }
         } else {
@@ -802,6 +814,7 @@ final class FloatingPanel: NSPanel {
                             )
                         )
                         server.broadcastState(holder.state)
+                        return .accepted
                     },
                     onAction: { action in
                         switch action {
@@ -821,6 +834,7 @@ final class FloatingPanel: NSPanel {
                             )
                         }
                         server.broadcastState(holder.state)
+                        return .accepted
                     },
                     onDismissConcept: { id in
                         holder.state.concepts.removeAll { $0.id == id.uuidString }
@@ -832,7 +846,7 @@ final class FloatingPanel: NSPanel {
                 do {
                     let port = try await server.start(bindLAN: false, port: 0)
                     server.broadcastState(holder.state)
-                    let info: [String: Any] = ["port": Int(port), "token": server.authToken]
+                    let info: JSON = ["port": Int(port), "token": server.authToken]
                     let data = try JSONSerialization.data(withJSONObject: info)
                     let url = URL(fileURLWithPath: infoPath)
                     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
