@@ -43,7 +43,7 @@ final class FloatingPanel: NSPanel {
     let keys = HotKeys()
     private var holdOriginal: Bool?
     private var holdTimer: Timer?
-    private enum PanelPopover { case settings, models, rag }
+    private enum PanelPopover { case settings, models, rag, screenWatch }
     private var panelMenu: FloatingPanel?
     private var panelPopoverKind: PanelPopover?
     private weak var panelMenuAnchor: NSWindow?
@@ -324,6 +324,7 @@ final class FloatingPanel: NSPanel {
         other.orderOut(nil)
         main.orderOut(nil)
         syncActivationPolicy()
+        session.handleOverlayVisibilityChanged(hidden: false)
         session.publishCompanionState()
     }
     func switchOverlay() {
@@ -343,6 +344,7 @@ final class FloatingPanel: NSPanel {
             hidden = true
             main.orderOut(nil)
             syncActivationPolicy()
+            session.handleOverlayVisibilityChanged(hidden: true)
             session.publishCompanionState()
             return
         }
@@ -356,6 +358,7 @@ final class FloatingPanel: NSPanel {
                 window.orderOut(nil)
             }
             syncActivationPolicy()
+            session.handleOverlayVisibilityChanged(hidden: true)
         }
         session.publishCompanionState()
     }
@@ -364,6 +367,7 @@ final class FloatingPanel: NSPanel {
         closePanelMenu(); invalidateReveal()
         let token = displayEpoch, seconds = session.settings.hideSeconds
         current.orderOut(nil)
+        session.handleOverlayVisibilityChanged(hidden: true)
         session.publishCompanionState()
         temporary = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
@@ -371,6 +375,7 @@ final class FloatingPanel: NSPanel {
             else { return }
             self.temporary = nil
             self.protect(); self.current.orderFrontRegardless(); self.protect()
+            self.session.handleOverlayVisibilityChanged(hidden: false)
             self.session.publishCompanionState()
         }
     }
@@ -471,6 +476,13 @@ final class FloatingPanel: NSPanel {
         guard session.recording, current.isVisible, !session.passThrough, session.settings.ragModuleEnabled else { return }
         session.rag.refresh(settings: session.settings)
         presentProtectedPopover(kind: .rag, anchor: current, content: RAGQuickMenu(s: session))
+    }
+    func toggleScreenWatchMenu() {
+        if panelMenu != nil && panelPopoverKind == .screenWatch { closePanelMenu(); return }
+        closePanelMenu()
+        guard session.recording, current.isVisible, !session.passThrough else { return }
+        Task { await session.refreshShareableWindows() }
+        presentProtectedPopover(kind: .screenWatch, anchor: current, content: ScreenWatchQuickMenu(s: session))
     }
     private func presentProtectedPopover<Content: View>(kind: PanelPopover, anchor: NSWindow, content: Content) {
         let body = FirstMouseHostingView(rootView: content)
@@ -580,13 +592,17 @@ final class FloatingPanel: NSPanel {
             return .terminateCancel
         }
         guard session.active else {
+            session.stopScreenWatch()
             session.stopCompanionSync()
+            CLIRuntimeManager.shared.shutdownAllSync()
             session.rag.shutdownSync()
             MLXSpeech.unloadAllSync()
             return .terminateNow
         }
         Task {
+            session.stopScreenWatch()
             session.stopCompanionSync()
+            await CLIRuntimeManager.shared.shutdownAll()
             await session.rag.shutdown()
             MLXSpeech.unloadAllSync()
             await session.stop(); sender.reply(toApplicationShouldTerminate: true)
@@ -594,7 +610,9 @@ final class FloatingPanel: NSPanel {
         return .terminateLater
     }
     func applicationWillTerminate(_ notification: Notification) {
+        session.stopScreenWatch()
         session.stopCompanionSync()
+        CLIRuntimeManager.shared.shutdownAllSync()
         session.rag.shutdownSync()
         MLXSpeech.unloadAllSync()
     }
@@ -680,6 +698,7 @@ final class FloatingPanel: NSPanel {
         if id == 2 { togglePass(); return }
         if id == 5 { beginHold(); return }
         if id == 6 { toggleZeroFocus(); return }
+        if id == 7 { session.toggleScreenWatch(); return }
         if id == 4 { hideBriefly(); return }
         guard !session.settings.subtitles else { return }
         if id == 3 { selectRegion(); return }
@@ -746,7 +765,17 @@ final class FloatingPanel: NSPanel {
         protect()
     }
     func selectRegion() {
-        guard session.recording, !session.busy, selection.isEmpty, !hidden, temporary == nil else { return }
+        presentRegionPicker { [weak self] capture in
+            self?.session.ask(.region, selection: capture)
+        }
+    }
+    func selectScreenWatchRegion() {
+        presentRegionPicker { [weak self] capture in
+            self?.session.setScreenRegion(capture)
+        }
+    }
+    private func presentRegionPicker(onSelect: @escaping (RegionCapture) -> Void) {
+        guard session.recording, selection.isEmpty, !hidden, temporary == nil else { return }
         closePanelMenu(); panel.orderOut(nil)
         for screen in NSScreen.screens {
             let w = FloatingPanel(
@@ -761,9 +790,7 @@ final class FloatingPanel: NSPanel {
                 guard let self, !self.selection.isEmpty else { return }
                 self.cancelSelection()
                 guard let rect else { return }
-                self.session.ask(
-                    .region,
-                    selection: RegionCapture(display: screen.displayID, rect: rect, size: screen.frame.size))
+                onSelect(RegionCapture(display: screen.displayID, rect: rect, size: screen.frame.size))
             }
             w.contentView = view; selection.append(w); w.makeKeyAndOrderFront(nil); w.makeFirstResponder(view)
         }
@@ -787,8 +814,32 @@ final class FloatingPanel: NSPanel {
                 webSearch: false,
                 ragSearch: false,
                 conceptWatch: true,
-                busy: false,
-                progress: "",
+                busy: true,
+                progress: "Consultando Codex App Server · gpt-6.2-astra",
+                streamingQuestion: "Resumo do slide atual",
+                streamingAnswer: "Este slide compara **SCStream 1 FPS** com polling contínuo. Probe: <img src=x onerror=window.__xss=1>",
+                streamingModel: "Codex App Server · gpt-6.2-astra",
+                screenWatchActive: true,
+                screenWatchPhase: "watching",
+                screenWatchProfile: "presentation",
+                screenInsight: CompanionScreenInsightDTO(
+                    id: UUID().uuidString,
+                    headline: "Arquitetura QUIC / HTTP/3 <img src=x onerror=window.__xss=1>",
+                    bullets: [
+                        "Multiplexação sem head-of-line blocking no transporte",
+                        "0-RTT reduz latência de reconexão em redes móveis",
+                        "Migração de conexão por Connection ID",
+                    ],
+                    suggestedQuestion: "Como o congestion control do QUIC lida com packet loss em Wi-Fi?",
+                    searchQuery: "QUIC HTTP/3 head-of-line blocking",
+                    profile: "presentation",
+                    lod: "high",
+                    model: "Codex · gpt-6.2-astra"
+                ),
+                slideTimeline: [
+                    CompanionSlideDTO(id: "s1", timestamp: 12, title: "Intro: Kubernetes Ingress", ocrSummary: "Ingress controller e TLS termination", insightHeadline: "Ingress L7"),
+                    CompanionSlideDTO(id: "s2", timestamp: 48, title: "QUIC & HTTP/3 <img src=x onerror=window.__xss=1>", ocrSummary: "UDP 443 e multiplexação", insightHeadline: "HTTP/3 sobre UDP"),
+                ],
                 lang: "pt-BR",
                 transcript: [
                     CompanionLineDTO(id: "t1", time: 12, speaker: "Apresentador", text: "Hoje vamos falar de ScreenCaptureKit e zero-focus.", partial: false),
@@ -805,6 +856,10 @@ final class FloatingPanel: NSPanel {
             server.setHandlers(
                 CompanionHandlers(
                     onAsk: { payload in
+                        holder.state.busy = false
+                        holder.state.progress = ""
+                        holder.state.streamingQuestion = ""
+                        holder.state.streamingAnswer = ""
                         holder.state.replies.append(
                             CompanionReplyDTO(
                                 id: UUID().uuidString,
@@ -823,6 +878,29 @@ final class FloatingPanel: NSPanel {
                         case .toggleWeb: holder.state.webSearch.toggle()
                         case .toggleRAG: holder.state.ragSearch.toggle()
                         case .toggleConceptWatch: holder.state.conceptWatch.toggle()
+                        case .toggleScreenWatch:
+                            holder.state.screenWatchActive.toggle()
+                            holder.state.screenWatchPhase = holder.state.screenWatchActive ? "watching" : "off"
+                        case .cycleScreenProfile:
+                            let cur = ScreenWatchProfile(rawValue: holder.state.screenWatchProfile) ?? .presentation
+                            holder.state.screenWatchProfile = cur.next.rawValue
+                        case .cancelAsk:
+                            holder.state.busy = false
+                            holder.state.progress = ""
+                            holder.state.streamingQuestion = ""
+                            holder.state.streamingAnswer = ""
+                        case .analyzeScreenNow:
+                            holder.state.screenWatchPhase = "watching"
+                            holder.state.screenInsight = CompanionScreenInsightDTO(
+                                id: UUID().uuidString,
+                                headline: "Análise sob demanda concluída",
+                                bullets: ["Slide analisado imediatamente"],
+                                suggestedQuestion: "",
+                                searchQuery: "",
+                                profile: holder.state.screenWatchProfile,
+                                lod: "high",
+                                model: "smoke-watch"
+                            )
                         default:
                             holder.state.replies.append(
                                 CompanionReplyDTO(
@@ -838,6 +916,10 @@ final class FloatingPanel: NSPanel {
                     },
                     onDismissConcept: { id in
                         holder.state.concepts.removeAll { $0.id == id.uuidString }
+                        server.broadcastState(holder.state)
+                    },
+                    onDismissScreenInsight: {
+                        holder.state.screenInsight = nil
                         server.broadcastState(holder.state)
                     }
                 )

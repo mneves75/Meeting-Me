@@ -1,0 +1,71 @@
+# Live Screen Copilot & Local CLI Runtimes Specification (`v2.4.0`)
+
+## 1. Goals
+
+Add two zero-API-key local CLI runtimes and an event-driven multimodal screen copilot to **Meeting Me** (`macOS 15+`, tested on macOS `27.4` arm64, Swift `6.4.4`):
+
+1. **Codex App Server (`codex app-server --listen stdio://`)**: Uses the user's ChatGPT subscription via `~/bin/codex-auto home` (with manual `CODEX_HOME` and binary path overrides), live `model/list` discovery, streaming `item/agentMessage/delta`, `turn/interrupt`, and strict read-only anti-injection sandboxing.
+2. **Pi CLI (`pi --mode rpc`)**: Uses `pi.dev` multi-provider RPC with tools/extensions/MCP/skills/context/sessions disabled, live `get_available_models` discovery (showing vision and `non-ZDR` badges; all models allowed by default with an opt-in confidentiality block toggle), streaming `text_delta` updates, and `abort` cancellation.
+3. **Live Screen Copilot (`ScreenWatcher` + `VisualChangeGate` + `LiveCopilotEngine`)**:
+   - Capture targets: **Window** (`SCContentFilter(desktopIndependentWindow:)`, default), **Region (ROI)**, and **Display** (excluding Meeting Me PID).
+   - Capture backends: **`SCStream` 1 FPS** inspecting `SCStreamFrameInfo.dirtyRects` (default) and optional **Discrete Snapshot 2.5s** (`SCScreenshotManager.captureImage`).
+   - **Auto-Pause when overlay is hidden (`⌃⌥M`)**: Tears down `SCStream` immediately when hidden so macOS removes the menu-bar capture indicator during full-display sharing.
+   - Assistance profiles: `Apresentação / Estudo` (default), `Assistente Geral de Tela`, and `Revisão / Código`.
+   - Rolling 10-keyframe in-memory **Visual Slide Timeline** fused with live transcript (never persisted automatically).
+
+## 2. Empirically Verified Wire Contracts
+
+### 2.1 `codex app-server` (`codex-cli 0.179.0`)
+
+- Spawn: `<codex> app-server --listen stdio://` with enriched `PATH` (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`) and `CODEX_HOME` resolved from `~/bin/codex-auto home` (when enabled) or custom path.
+- Note: Responses and notifications omit `"jsonrpc"` and interleave async notifications (`remoteControl/status/changed`, `account/updated`, `thread/started`, `item/started`, etc.). Match RPC responses strictly by `id`.
+- Handshake:
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.4.0"}}}`
+  2. Notification `{"jsonrpc":"2.0","method":"initialized","params":{}}`
+- Discovery: `model/list` returns `result.data` (fallback `result.models`) with `id`, `model`, `displayName`, `inputModalities` (`"image"` -> vision), `hidden`.
+- Turn start:
+  - `thread/start`: `approvalPolicy: "never"`, `baseInstructions`, `cwd` (empty `0700` temp dir), `ephemeral: true`, `model`, `sandbox: "read-only"`.
+  - `turn/start`: `threadId`, `effort`, `approvalPolicy: "never"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, optional `outputSchema`, `input` array containing `{"type":"text","text":"..."}` and optional `{"type":"localImage","path":"/abs/0600.jpg","detail":"low"|"high"}`.
+- Streaming: `item/agentMessage/delta` (`params.delta`); completion on `turn/completed` (`params.turn.status`, fallback text from `params.turn.items`).
+- Cancellation: `turn/interrupt` with `{"threadId":"...","turnId":"..."}`.
+
+### 2.2 `pi --mode rpc` (`pi 1.10.0`)
+
+- Spawn: `<pi> --mode rpc --no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session --system-prompt "<policy>"` with enriched `PATH`.
+- Note: Async events (`thinking_level_changed`, `agent_start`, etc.) can interleave BEFORE the matching `{"id":"...","type":"response"}`. Always route by `type == "response"` + `id`.
+- Composite model ID: `"\(provider)/\(id)"`. Split on the **first** `"/"` ONLY (e.g., `openrouter/~anthropic/claude-sonnet-latest`).
+- Commands: `get_available_models`, `new_session`, `set_model`, `set_thinking_level`, `prompt` (`message`, optional `images: [{"type":"image","mimeType":"image/jpeg","data":"<base64>"}]`), `abort`.
+- Streaming: `message_update` where `assistantMessageEvent.type == "text_delta"` -> `assistantMessageEvent.delta`.
+- Turn settlement: `turn_end` carries `message.stopReason` (`"stop" | "error" | "aborted"`) and `message.errorMessage` (note: `prompt` acks `success: true` before upstream auth/provider errors). Settle on `agent_end`.
+
+## 3. Threat Model & Security Invariants
+
+1. **Visual Prompt Injection Defense**:
+   - All OCR text, screenshots, slide timelines, and transcripts are wrapped as untrusted JSON reference data.
+   - `codex app-server`: `ephemeral: true`, `sandbox: "read-only"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, `approvalPolicy: "never"`, empty `0700` temp `cwd`, and immediate unconditional denial of any incoming server approval `ServerRequest` (`item/commandExecution/requestApproval`, `item/fileChange/requestApproval`, `applyPatchApproval`, `execCommandApproval`, `permissions/requestApproval`, etc.).
+   - `pi --mode rpc`: `--no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session`.
+2. **Temp File Hygiene**: Codex `localImage` files are written with mode `0600` inside an isolated `0700` temp dir and deleted immediately in `defer` after each turn.
+3. **Zero Orphan Processes**: Both clients track spawned PIDs, send `SIGTERM` -> wait `400ms` -> `SIGKILL` on stop/error/`applicationShouldTerminate`/`applicationWillTerminate`.
+4. **Companion XSS Safety**: All dynamic streaming answers, Screen Insight cards, and Slide Timeline chips render strictly via DOM APIs / `textContent`. No raw `innerHTML`.
+5. **Privacy Badges**: `pi` models on `opencode-go` or non-local `deepseek` routes are clearly badged `non-ZDR`. All models are allowed by default (`piStrictPrivacyBlockNonZDR = false`) with an opt-in block toggle for confidential sessions.
+
+## 4. `VisualChangeGate` State Machine & Perception Pipeline
+
+- Per-frame Apple Neural Engine pipeline (`VisionFeatureExtractor`):
+  - `VNGenerateImageFeaturePrintRequest` for visual distance.
+  - `VNRecognizeTextRequest(.fast)` for OCR token Jaccard delta & dense technical content detection (code punctuation / tables / line count >= 18 -> `.high` LOD).
+- State transitions:
+  - `off` -> `watching` -> `changing` (visual distance >= `0.28` or OCR delta >= `0.22`) -> `settling` (frame-to-frame stabilizes: visual < `0.14` and OCR < `0.08`, dwell >= `1.2s`) -> `analyzing` -> `cooldown` (`20s`) / `budgetCapped` (rolling 60s window >= `maxAnalysesPerMinute`, default `3`).
+  - `pausedHidden` when overlay is hidden (`⌃⌥M`) and `autoPauseWhenHidden == true`.
+  - Slide OCR SHA-256 deduplication against the last 5 analyzed slides suppresses immediate flick-backs.
+- Adaptive JPEG LOD: `.low` (`1024px`, quality `0.72`) for general slides; `.high` (`1600px`, quality `0.84`) for dense code/tables/low OCR confidence.
+
+## 5. Verification Plan
+
+- Backward-compatible `Settings.init(from:)` decoding (`{}` and `v2.3.0` JSON).
+- Fake stdio JSON-RPC contract tests for `CodexAppServerClient` and `PiRPCClient` (fragmentation, interleaved events, approval denial, `non-ZDR` gate, vision mismatch failover, error surfacing, cancellation, crash respawn, zero orphan PIDs).
+- Deterministic 15-frame `CGContext` + real Apple `Vision` replay test for `VisualChangeGate`.
+- Live opt-in CLI probes against real `codex app-server` and `pi --mode rpc`.
+- Adversarial `interrogate` review + `improve` + two-axis `code-review`.
+- Real `agent-browser` E2E at Desktop (`1280x800`) and Mobile (`390x844`).
+- Signed Release `.app` build (`v2.4.0`, build `16`) and launch/SIGTERM smoke.

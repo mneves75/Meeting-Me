@@ -354,6 +354,84 @@ enum RemoteCompanionUI {
       font-weight: 600;
       margin-bottom: 6px;
     }
+    .stream-card {
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .stream-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .stream-title {
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .insight-card {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .insight-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .insight-title {
+      font-size: 14px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .lod-tag {
+      display: inline-block;
+      margin-left: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      vertical-align: middle;
+    }
+    .insight-bullets {
+      margin: 0 0 8px 18px;
+      padding: 0;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .insight-bullets li { margin-bottom: 3px; word-break: break-word; }
+    .timeline-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      margin-top: 8px;
+    }
+    .slide-chip {
+      font-size: 12px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 0 0 auto;
+    }
   </style>
 </head>
 <body>
@@ -399,11 +477,23 @@ enum RemoteCompanionUI {
         <div class="toggles-row">
           <button type="button" id="btn-overlay" data-action="toggleHidden">Ocultar painel</button>
           <button type="button" id="btn-zerofocus" data-action="toggleZeroFocus">Zero-Focus</button>
+          <button type="button" id="btn-screen" data-action="toggleScreenWatch">Tela Auto</button>
+          <button type="button" id="btn-profile" data-action="cycleScreenProfile">Perfil: Apresentação</button>
+          <button type="button" id="btn-analyze-screen" data-action="analyzeScreenNow">Analisar tela</button>
           <button type="button" id="btn-web" data-action="toggleWeb">Web</button>
           <button type="button" id="btn-rag" data-action="toggleRAG">RAG</button>
           <button type="button" id="btn-auto" data-action="toggleConceptWatch">Conceitos Auto</button>
         </div>
         <div id="action-error" class="error-banner hidden" role="alert"></div>
+      </section>
+
+      <section id="screen-section" class="section hidden" aria-label="Assistente visual de tela">
+        <div class="section-head">
+          <h2 class="section-title">Assistente visual</h2>
+          <span id="screen-phase" class="t-meta"></span>
+        </div>
+        <div id="screen-insight-host"></div>
+        <div id="slide-timeline-row" class="timeline-row hidden"></div>
       </section>
 
       <section id="concepts-section" class="section hidden" aria-label="Conceitos detectados">
@@ -419,6 +509,14 @@ enum RemoteCompanionUI {
           <h2 class="section-title">Respostas</h2>
         </div>
         <div id="busy-note" class="busy-note hidden"></div>
+        <div id="stream-card" class="stream-card hidden">
+          <div class="stream-head">
+            <span id="stream-title" class="stream-title"></span>
+            <button type="button" id="btn-cancel-ask">Cancelar</button>
+          </div>
+          <div id="stream-body" class="reply-body"></div>
+          <div id="stream-meta" class="reply-meta"></div>
+        </div>
         <div id="replies-list"></div>
       </section>
 
@@ -454,13 +552,25 @@ enum RemoteCompanionUI {
       const recBadge = document.getElementById("rec-badge");
       const btnOverlay = document.getElementById("btn-overlay");
       const btnZeroFocus = document.getElementById("btn-zerofocus");
+      const btnScreen = document.getElementById("btn-screen");
+      const btnProfile = document.getElementById("btn-profile");
+      const btnAnalyzeScreen = document.getElementById("btn-analyze-screen");
+      const btnCancelAsk = document.getElementById("btn-cancel-ask");
       const btnWeb = document.getElementById("btn-web");
       const btnRag = document.getElementById("btn-rag");
       const btnAuto = document.getElementById("btn-auto");
+      const screenSection = document.getElementById("screen-section");
+      const screenPhase = document.getElementById("screen-phase");
+      const screenInsightHost = document.getElementById("screen-insight-host");
+      const slideTimelineRow = document.getElementById("slide-timeline-row");
       const conceptsSection = document.getElementById("concepts-section");
       const conceptsCount = document.getElementById("concepts-count");
       const conceptsList = document.getElementById("concepts-list");
       const busyNote = document.getElementById("busy-note");
+      const streamCard = document.getElementById("stream-card");
+      const streamTitle = document.getElementById("stream-title");
+      const streamBody = document.getElementById("stream-body");
+      const streamMeta = document.getElementById("stream-meta");
       const repliesList = document.getElementById("replies-list");
       const transcriptList = document.getElementById("transcript-list");
       const transcriptToggle = document.getElementById("transcript-toggle");
@@ -628,6 +738,24 @@ enum RemoteCompanionUI {
         if (inCode) flushCode();
       }
 
+      const PROFILE_LABELS = {
+        presentation: "Apresentação",
+        general: "Geral",
+        codeReview: "Código"
+      };
+
+      const PHASE_LABELS = {
+        off: "off",
+        watching: "observando",
+        changing: "mudando",
+        settling: "estabilizando",
+        analyzing: "analisando",
+        cooldown: "cooldown",
+        budgetCapped: "limite/min",
+        pausedHidden: "pausado (oculto)",
+        error: "erro"
+      };
+
       function renderState(state) {
         currentState = state;
         recBadge.textContent = state.recording ? "Gravando" : "Em espera";
@@ -636,25 +764,122 @@ enum RemoteCompanionUI {
         btnOverlay.textContent = state.overlayHidden ? "Mostrar painel" : "Ocultar painel";
         btnOverlay.classList.toggle("active", Boolean(state.overlayHidden));
         btnZeroFocus.classList.toggle("active", Boolean(state.zeroFocus));
+        btnScreen.classList.toggle("active", Boolean(state.screenWatchActive));
+        btnProfile.textContent = "Perfil: " + (PROFILE_LABELS[state.screenWatchProfile] || "Apresentação");
         btnWeb.classList.toggle("active", Boolean(state.webSearch));
         btnRag.classList.toggle("active", Boolean(state.ragSearch));
         btnAuto.classList.toggle("active", Boolean(state.conceptWatch));
 
-        if (state.busy) {
+        if (state.busy && (state.streamingAnswer || state.streamingQuestion)) {
+          busyNote.classList.add("hidden");
+          streamCard.classList.remove("hidden");
+          streamTitle.textContent = state.streamingQuestion || "Gerando resposta...";
+          renderSafeMarkdown(streamBody, state.streamingAnswer || state.progress || "Aguardando primeiro token...");
+          streamMeta.textContent = state.streamingModel || state.progress || "";
+        } else if (state.busy) {
+          streamCard.classList.add("hidden");
           busyNote.textContent = state.progress || "Processando...";
           busyNote.classList.remove("hidden");
         } else {
+          streamCard.classList.add("hidden");
           busyNote.classList.add("hidden");
         }
+
         const askActionButtons = Array.from(document.querySelectorAll(".actions-grid button[data-action]"));
         askSend.disabled = !state.recording || Boolean(state.busy);
         askInput.disabled = !state.recording || Boolean(state.busy);
         askActionButtons.forEach(function (btn) {
           btn.disabled = !state.recording || Boolean(state.busy);
         });
+        btnScreen.disabled = !state.recording;
+        btnAnalyzeScreen.disabled = !state.recording;
         btnWeb.disabled = !state.recording;
         btnRag.disabled = !state.recording;
         btnAuto.disabled = !state.recording;
+
+        const insight = state.screenInsight || null;
+        const slides = Array.isArray(state.slideTimeline) ? state.slideTimeline : [];
+        screenInsightHost.textContent = "";
+        slideTimelineRow.textContent = "";
+        if (!insight && slides.length === 0 && !state.screenWatchActive) {
+          screenSection.classList.add("hidden");
+        } else {
+          screenSection.classList.remove("hidden");
+          screenPhase.textContent = PHASE_LABELS[state.screenWatchPhase] || String(state.screenWatchPhase || "");
+          if (insight) {
+            const box = document.createElement("article");
+            box.className = "insight-card";
+            const head = document.createElement("div");
+            head.className = "insight-head";
+            const title = document.createElement("div");
+            title.className = "insight-title";
+            title.textContent = insight.headline || "";
+            if (insight.lod) {
+              const tag = document.createElement("span");
+              tag.className = "lod-tag";
+              tag.textContent = String(insight.lod).toUpperCase();
+              title.appendChild(tag);
+            }
+            const dismissBtn = document.createElement("button");
+            dismissBtn.type = "button";
+            dismissBtn.textContent = "Dispensar";
+            dismissBtn.addEventListener("click", function () {
+              dismissScreenInsight();
+            });
+            head.appendChild(title);
+            head.appendChild(dismissBtn);
+            box.appendChild(head);
+            const bullets = Array.isArray(insight.bullets) ? insight.bullets : [];
+            if (bullets.length > 0) {
+              const ul = document.createElement("ul");
+              ul.className = "insight-bullets";
+              for (const b of bullets.slice(0, 3)) {
+                const li = document.createElement("li");
+                li.textContent = String(b || "");
+                ul.appendChild(li);
+              }
+              box.appendChild(ul);
+            }
+            const acts = document.createElement("div");
+            acts.className = "concept-actions";
+            const webBtn = document.createElement("button");
+            webBtn.type = "button";
+            webBtn.textContent = "Pesquisar na web";
+            webBtn.disabled = !state.recording || Boolean(state.busy);
+            webBtn.addEventListener("click", function () {
+              sendAsk(insight.searchQuery || insight.headline || "", true);
+            });
+            acts.appendChild(webBtn);
+            if (insight.suggestedQuestion) {
+              const qBtn = document.createElement("button");
+              qBtn.type = "button";
+              qBtn.textContent = "Perguntar sugestão";
+              qBtn.disabled = !state.recording || Boolean(state.busy);
+              qBtn.addEventListener("click", function () {
+                sendAsk(insight.suggestedQuestion, false);
+              });
+              acts.appendChild(qBtn);
+            }
+            box.appendChild(acts);
+            screenInsightHost.appendChild(box);
+          }
+          if (slides.length > 0) {
+            slideTimelineRow.classList.remove("hidden");
+            for (const slide of slides) {
+              const chip = document.createElement("button");
+              chip.type = "button";
+              chip.className = "slide-chip";
+              chip.disabled = !state.recording || Boolean(state.busy);
+              chip.textContent = formatClock(slide.timestamp) + " · " + (slide.title || "Slide");
+              chip.addEventListener("click", function () {
+                sendAsk("Explique o slide \"" + (slide.title || "") + "\" (" + formatClock(slide.timestamp) + "): " + (slide.ocrSummary || ""), false);
+              });
+              slideTimelineRow.appendChild(chip);
+            }
+          } else {
+            slideTimelineRow.classList.add("hidden");
+          }
+        }
 
         const concepts = Array.isArray(state.concepts) ? state.concepts : [];
         conceptsList.textContent = "";
@@ -790,6 +1015,10 @@ enum RemoteCompanionUI {
         await apiPost("/api/concepts/dismiss", { id: id });
       }
 
+      async function dismissScreenInsight() {
+        await apiPost("/api/screen/dismiss", {});
+      }
+
       async function sendAsk(question, webSearch) {
         const clean = String(question || "").trim();
         if (!clean) return;
@@ -876,6 +1105,10 @@ enum RemoteCompanionUI {
       authForm.addEventListener("submit", function (e) {
         e.preventDefault();
         authenticate(tokenInput.value);
+      });
+
+      btnCancelAsk.addEventListener("click", function () {
+        sendAction("cancelAsk");
       });
 
       document.querySelectorAll("[data-action]").forEach(function (btn) {

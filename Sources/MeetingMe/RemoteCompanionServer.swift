@@ -16,6 +16,10 @@ enum CompanionAction: String, CaseIterable, Codable, Sendable {
     case toggleRAG
     case toggleConceptWatch
     case toggleZeroFocus
+    case toggleScreenWatch
+    case cycleScreenProfile
+    case cancelAsk
+    case analyzeScreenNow
 }
 
 struct CompanionLineDTO: Codable, Equatable, Sendable {
@@ -42,6 +46,25 @@ struct CompanionReplyDTO: Codable, Equatable, Sendable {
     let model: String
 }
 
+struct CompanionScreenInsightDTO: Codable, Equatable, Sendable {
+    let id: String
+    let headline: String
+    let bullets: [String]
+    let suggestedQuestion: String
+    let searchQuery: String
+    let profile: String
+    let lod: String
+    let model: String
+}
+
+struct CompanionSlideDTO: Codable, Equatable, Sendable {
+    let id: String
+    let timestamp: Double
+    let title: String
+    let ocrSummary: String
+    let insightHeadline: String
+}
+
 struct CompanionState: Codable, Equatable, Sendable {
     var recording: Bool = false
     var stealth: Bool = false
@@ -52,6 +75,14 @@ struct CompanionState: Codable, Equatable, Sendable {
     var conceptWatch: Bool = false
     var busy: Bool = false
     var progress: String = ""
+    var streamingQuestion: String = ""
+    var streamingAnswer: String = ""
+    var streamingModel: String = ""
+    var screenWatchActive: Bool = false
+    var screenWatchPhase: String = "off"
+    var screenWatchProfile: String = "presentation"
+    var screenInsight: CompanionScreenInsightDTO? = nil
+    var slideTimeline: [CompanionSlideDTO] = []
     var lang: String = "pt-BR"
     var transcript: [CompanionLineDTO] = []
     var translations: [CompanionLineDTO] = []
@@ -82,6 +113,7 @@ struct CompanionHandlers: Sendable {
     var onAsk: @Sendable (CompanionAskPayload) async -> CompanionDispatchResult
     var onAction: @Sendable (CompanionAction) async -> CompanionDispatchResult
     var onDismissConcept: @Sendable (UUID) async -> Void
+    var onDismissScreenInsight: @Sendable () async -> Void = {}
 }
 
 enum LocalNetworkAddress {
@@ -721,10 +753,11 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 ragSearch: payload.ragSearch
             )
             let callback = handlers.onAsk
-            Task {
+            Task { [weak self] in
                 let result = await callback(sanitized)
-                self.queue.async { [weak self] in
-                    self?.sendDispatchResult(result, on: connection)
+                guard let self else { return }
+                self.queue.async {
+                    self.sendDispatchResult(result, on: connection)
                 }
             }
 
@@ -737,10 +770,11 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 return
             }
             let callback = handlers.onAction
-            Task {
+            Task { [weak self] in
                 let result = await callback(action)
-                self.queue.async { [weak self] in
-                    self?.sendDispatchResult(result, on: connection)
+                guard let self else { return }
+                self.queue.async {
+                    self.sendDispatchResult(result, on: connection)
                 }
             }
 
@@ -756,8 +790,15 @@ final class RemoteCompanionServer: @unchecked Sendable {
             Task { await callback(id) }
             sendJSON(connection: connection, status: 200, statusText: "OK", payload: ["ok": true])
 
+        case ("POST", "/api/screen/dismiss"):
+            guard requireAuth(request, on: connection) else { return }
+            let callback = handlers.onDismissScreenInsight
+            Task { await callback() }
+            sendJSON(connection: connection, status: 200, statusText: "OK", payload: ["ok": true])
+
         case (_, "/"), (_, "/health"), (_, "/api/auth"), (_, "/api/logout"), (_, "/api/state"),
-            (_, "/api/events"), (_, "/api/ask"), (_, "/api/action"), (_, "/api/concepts/dismiss"):
+            (_, "/api/events"), (_, "/api/ask"), (_, "/api/action"), (_, "/api/concepts/dismiss"),
+            (_, "/api/screen/dismiss"):
             sendJSON(connection: connection, status: 405, statusText: "Method Not Allowed", payload: ["error": "method_not_allowed"])
 
         default:

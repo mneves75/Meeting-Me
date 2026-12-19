@@ -140,6 +140,8 @@ enum Provider: String, CaseIterable, Codable {
     case nineRouter = "9Router"
     case agentRouter = "AgentRouter"
     case custom = "OpenAI 兼容"
+    case codexAppServer = "Codex App Server"
+    case piCLI = "Pi CLI"
 
     static let webSearchPriority: [Provider] = [.deepseek, .gemini, .openai, .anthropic, .openrouter]
 
@@ -147,8 +149,12 @@ enum Provider: String, CaseIterable, Codable {
         switch self {
         case .anthropic: return "Anthropic (Claude)"
         case .nvidia: return "NVIDIA NIM"
+        case .codexAppServer:
+            return tr("Codex App Server (ChatGPT)", en: "Codex App Server (ChatGPT)", fr: "Codex App Server (ChatGPT)", es: "Codex App Server (ChatGPT)", pt: "Codex App Server (ChatGPT)", in: lang)
+        case .piCLI:
+            return tr("Pi CLI (pi.dev)", en: "Pi CLI (pi.dev)", fr: "Pi CLI (pi.dev)", es: "Pi CLI (pi.dev)", pt: "Pi CLI (pi.dev)", in: lang)
         case .custom:
-            return tr("OpenAI 第三方 / 兼容", en: "OpenAI-Compatible (3rd-Party)", fr: "Compatible OpenAI (Tiers)", es: "Compatible OpenAI (Terceros)", in: lang)
+            return tr("OpenAI 第三方 / 兼容", en: "OpenAI-Compatible (3rd-Party)", fr: "Compatible OpenAI (Tiers)", es: "Compatible OpenAI (Terceros)", pt: "Compatível OpenAI (Terceiros)", in: lang)
         default:
             return rawValue
         }
@@ -179,8 +185,28 @@ enum Provider: String, CaseIterable, Codable {
         case .agentRouter:
             return tr("AgentRouter 聚合网关 · 支持自定义地址", en: "AgentRouter gateway · Customizable endpoint", fr: "Passerelle AgentRouter · URL personnalisable", es: "Pasarela AgentRouter · URL personalizable", in: lang)
         case .custom:
-            return tr("任意 OpenAI 兼容中转、OneAPI、Ollama 或 vLLM", en: "Any 3rd-party OpenAI relay, Ollama, or vLLM", fr: "Tout relais compatible OpenAI, Ollama ou vLLM", es: "Cualquier relay OpenAI, Ollama o vLLM", in: lang)
+            return tr("任意 OpenAI 兼容中转、OneAPI、Ollama 或 vLLM", en: "Any 3rd-party OpenAI relay, Ollama, or vLLM", fr: "Tout relais compatible OpenAI, Ollama ou vLLM", es: "Cualquier relay OpenAI, Ollama o vLLM", pt: "Qualquer relay OpenAI, Ollama ou vLLM", in: lang)
+        case .codexAppServer:
+            return tr(
+                "本机 codex app-server · 使用 ChatGPT 订阅（支持 codex-auto 轮换），只读沙箱无工具",
+                en: "Local codex app-server · Uses ChatGPT subscription (codex-auto rotation), read-only no-tools",
+                fr: "codex app-server local · Abonnement ChatGPT (rotation codex-auto), lecture seule",
+                es: "codex app-server local · Suscripción ChatGPT (rotación codex-auto), solo lectura",
+                pt: "codex app-server local · Usa assinatura ChatGPT (rotação codex-auto), somente leitura",
+                in: lang)
+        case .piCLI:
+            return tr(
+                "本机 pi --mode rpc (pi.dev) · 多商聚合，禁用工具/扩展/MCP，支持 non-ZDR 标记",
+                en: "Local pi --mode rpc (pi.dev) · Multi-provider, tools/extensions/MCP disabled, non-ZDR badges",
+                fr: "pi --mode rpc local (pi.dev) · Multi-fournisseurs, outils/MCP désactivés",
+                es: "pi --mode rpc local (pi.dev) · Multiproveedor, herramientas/MCP desactivados",
+                pt: "pi --mode rpc local (pi.dev) · Multiprovedor, sem ferramentas/MCP, aviso non-ZDR",
+                in: lang)
         }
+    }
+
+    var isLocalCLI: Bool {
+        self == .codexAppServer || self == .piCLI
     }
 
     var supportsWebSearch: Bool {
@@ -188,7 +214,7 @@ enum Provider: String, CaseIterable, Codable {
     }
 
     var allowsOptionalKey: Bool {
-        self == .custom || self == .litellm || self == .nineRouter
+        self == .custom || self == .litellm || self == .nineRouter || self.isLocalCLI
     }
 
     var hasCustomBaseURL: Bool {
@@ -214,6 +240,7 @@ enum Provider: String, CaseIterable, Codable {
         case .nineRouter: return "http://localhost:20128/v1"
         case .agentRouter: return "https://agentrouter.org/v1"
         case .custom: return "http://127.0.0.1:11434/v1"
+        case .codexAppServer, .piCLI: return ""
         }
     }
 
@@ -494,6 +521,105 @@ extension Translator {
         supportsHeadlessTranslation ? .apple : .google
     }
 }
+enum ImageDetail: String, Codable, Sendable {
+    case auto, low, high
+}
+
+enum ScreenCaptureMode: String, CaseIterable, Codable, Sendable {
+    case scStream1FPS
+    case discreteSnapshot
+
+    func title(in lang: AppLanguage) -> String {
+        switch self {
+        case .scStream1FPS:
+            return tr("SCStream 1 FPS（推荐，dirtyRects 省电）", en: "SCStream 1 FPS (Recommended, dirtyRects)", fr: "SCStream 1 FPS (recommandé)", es: "SCStream 1 FPS (recomendado)", pt: "SCStream 1 FPS (recomendado, dirtyRects)", in: lang)
+        case .discreteSnapshot:
+            return tr("离散快照 2.5s（SCScreenshotManager）", en: "Discrete Snapshot 2.5s (SCScreenshotManager)", fr: "Capture discrète 2,5 s", es: "Captura discreta 2,5 s", pt: "Snapshot Discreto 2,5s (SCScreenshotManager)", in: lang)
+        }
+    }
+}
+
+enum ScreenTargetKind: String, CaseIterable, Codable, Sendable {
+    case window
+    case region
+    case display
+
+    func title(in lang: AppLanguage) -> String {
+        switch self {
+        case .window:
+            return tr("指定窗口（推荐）", en: "Window (Recommended)", fr: "Fenêtre (recommandé)", es: "Ventana (recomendado)", pt: "Janela específica (recomendado)", in: lang)
+        case .region:
+            return tr("屏幕选区 (ROI)", en: "Region (ROI)", fr: "Zone (ROI)", es: "Región (ROI)", pt: "Região selecionada (ROI)", in: lang)
+        case .display:
+            return tr("整个显示器", en: "Full Display", fr: "Écran entier", es: "Pantalla completa", pt: "Tela inteira (display)", in: lang)
+        }
+    }
+}
+
+enum ScreenWatchProfile: String, CaseIterable, Codable, Sendable {
+    case presentation
+    case general
+    case codeReview
+
+    func title(in lang: AppLanguage) -> String {
+        switch self {
+        case .presentation:
+            return tr("演示 / 学习", en: "Presentation / Study", fr: "Présentation / Étude", es: "Presentación / Estudio", pt: "Apresentação / Estudo", in: lang)
+        case .general:
+            return tr("通用屏幕助手", en: "General Screen Copilot", fr: "Assistant écran général", es: "Asistente general", pt: "Assistente Geral de Tela", in: lang)
+        case .codeReview:
+            return tr("代码 / 审查", en: "Code / Review", fr: "Code / Revue", es: "Código / Revisión", pt: "Revisão / Código", in: lang)
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .presentation: return "Apresentação"
+        case .general: return "Geral"
+        case .codeReview: return "Código"
+        }
+    }
+
+    var next: ScreenWatchProfile {
+        switch self {
+        case .presentation: return .general
+        case .general: return .codeReview
+        case .codeReview: return .presentation
+        }
+    }
+}
+
+struct ScreenWatchConfig: Codable, Equatable, Sendable {
+    var enabled: Bool = false
+    var captureMode: ScreenCaptureMode = .scStream1FPS
+    var targetKind: ScreenTargetKind = .window
+    var profile: ScreenWatchProfile = .presentation
+    var cooldownSeconds: Int = 20
+    var dwellSeconds: Double = 1.2
+    var maxAnalysesPerMinute: Int = 3
+    var autoPauseWhenHidden: Bool = true
+    var useLowEffortForWatch: Bool = true
+
+    var clampedCooldown: Int { min(max(cooldownSeconds, 5), 180) }
+    var clampedDwell: Double { min(max(dwellSeconds, 0.3), 10.0) }
+    var clampedBudgetPerMinute: Int { min(max(maxAnalysesPerMinute, 1), 12) }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let v = try c.decodeIfPresent(Bool.self, forKey: .enabled) { enabled = v }
+        if let v = try c.decodeIfPresent(ScreenCaptureMode.self, forKey: .captureMode) { captureMode = v }
+        if let v = try c.decodeIfPresent(ScreenTargetKind.self, forKey: .targetKind) { targetKind = v }
+        if let v = try c.decodeIfPresent(ScreenWatchProfile.self, forKey: .profile) { profile = v }
+        if let v = try c.decodeIfPresent(Int.self, forKey: .cooldownSeconds) { cooldownSeconds = v }
+        if let v = try c.decodeIfPresent(Double.self, forKey: .dwellSeconds) { dwellSeconds = v }
+        if let v = try c.decodeIfPresent(Int.self, forKey: .maxAnalysesPerMinute) { maxAnalysesPerMinute = v }
+        if let v = try c.decodeIfPresent(Bool.self, forKey: .autoPauseWhenHidden) { autoPauseWhenHidden = v }
+        if let v = try c.decodeIfPresent(Bool.self, forKey: .useLowEffortForWatch) { useLowEffortForWatch = v }
+    }
+}
+
 struct Settings: Codable {
     var uiLanguage = AppLanguage.system
     var replyLanguage = ""
@@ -600,6 +726,16 @@ struct Settings: Codable {
     var remoteCompanionPort: UInt16 = 17890
     var autoCheckUpdates = false
     var localTranslationSoftLimit = 280
+    var codexBinaryPath = ""
+    var codexUseAutoHome = true
+    var codexCustomHome = ""
+    var codexReasoningEffort = "medium"
+    var codexWatchEffort = "low"
+    var piBinaryPath = ""
+    var piThinkingLevel = "medium"
+    var piWatchThinkingLevel = "low"
+    var piStrictPrivacyBlockNonZDR = false
+    var screenWatch = ScreenWatchConfig()
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -689,6 +825,16 @@ struct Settings: Codable {
         if let v = try c.decodeIfPresent(UInt16.self, forKey: .remoteCompanionPort) { remoteCompanionPort = v }
         if let v = try c.decodeIfPresent(Bool.self, forKey: .autoCheckUpdates) { autoCheckUpdates = v }
         if let v = try c.decodeIfPresent(Int.self, forKey: .localTranslationSoftLimit) { localTranslationSoftLimit = v }
+        if let v = try c.decodeIfPresent(String.self, forKey: .codexBinaryPath) { codexBinaryPath = v }
+        if let v = try c.decodeIfPresent(Bool.self, forKey: .codexUseAutoHome) { codexUseAutoHome = v }
+        if let v = try c.decodeIfPresent(String.self, forKey: .codexCustomHome) { codexCustomHome = v }
+        if let v = try c.decodeIfPresent(String.self, forKey: .codexReasoningEffort) { codexReasoningEffort = v }
+        if let v = try c.decodeIfPresent(String.self, forKey: .codexWatchEffort) { codexWatchEffort = v }
+        if let v = try c.decodeIfPresent(String.self, forKey: .piBinaryPath) { piBinaryPath = v }
+        if let v = try c.decodeIfPresent(String.self, forKey: .piThinkingLevel) { piThinkingLevel = v }
+        if let v = try c.decodeIfPresent(String.self, forKey: .piWatchThinkingLevel) { piWatchThinkingLevel = v }
+        if let v = try c.decodeIfPresent(Bool.self, forKey: .piStrictPrivacyBlockNonZDR) { piStrictPrivacyBlockNonZDR = v }
+        if let v = try c.decodeIfPresent(ScreenWatchConfig.self, forKey: .screenWatch) { screenWatch = v }
     }
     var clampedLocalTranslationSoftLimit: Int { min(max(localTranslationSoftLimit, 120), 600) }
     var showsDocumentsTab: Bool { ragModuleEnabled || showDocumentsWhenRAGDisabled }

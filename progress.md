@@ -1,25 +1,26 @@
-# Progress — Meeting-Me `v2.3.0` (Presentation Stealth & Companion)
+# Progress — Meeting-Me `v2.4.0` (Codex App Server, Pi CLI & Live Screen Copilot)
 
-- **Repo:** `mneves75/Meeting-Me` (fork of `Zonghang-FU/Meeting-Me`, MIT)
+- **Repo:** `mneves75/Meeting-Me`
 - **Local path:** `/Users/mneves/dev/Meeting-Me`
-- **Base commit:** `76d79b0` (`v2.2.1`)
-- **Target version:** `v2.3.0` (build `15`)
+- **Base commit:** `8cbd003` (`v2.3.0`)
+- **Branch:** `feat/cli-runtimes-screen-watch`
+- **Target version:** `v2.4.0` (build `16`)
 - **Host:** macOS `27.4` arm64, Swift `6.4.4`, Xcode `27.3`
-- **Spec:** [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md)
+- **Spec:** [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md)
 
-## Milestones
+## Wave 2 Milestones (`v2.4.0`)
 
-- [x] Phase 1: Fork created, cloned, upstream remote added, baseline `swift test` green (`63` + `12` RAG tests), scaffolding committed (`598eb8d`)
-- [x] Phase 2.1: Native `pt-BR` support + presentation study actions (`d231e73`)
-- [x] Phase 2.2: Strict Zero-Focus `NSPanel`, `FirstMouseHostingView`, clean Dock policy, shortcut ID `6` (`bb13dea`)
-- [x] Phase 2.3: Proactive `ConceptWatcher` engine + overlay cards + settings (`dbf043b`)
-- [x] Phase 2.4: Authenticated Local LAN `RemoteCompanionServer` + mobile-first `RemoteCompanionUI` + QR pairing (`d7041ef`)
-- [x] Phase 2.5: Privacy hygiene (`Updater.swift`, `autoCheckUpdates = false`, `Settings.init(from:)`, `Info.plist` `2.3.0` build `15`) (`454191c`)
-- [x] Phase 3: `PresentationStealthTests.swift` suite (`b1a8394`) — `71` tests (`9` env-gated skipped) + `12` RAG tests passing
-- [x] Phase 4: `improve` audit + two-axis `code-review` (Standards + Spec) + Security review + Round 1 (`91bc511`) & Round 2 (`6803456`) fixes
-- [x] Phase 5: Real browser E2E (`agent-browser`, desktop `1280×800` & mobile `390×844`, `Array.from` + `hashchange` fix `f822c8a`), Release `.app` build (`12M`, Developer ID signed, `codesign --verify --strict` valid), launch + SIGTERM smoke (`0` crash logs)
-- [ ] Phase 6: Finalize docs (`CHANGELOG.md`, `README.md`, `AGENTS.md`, `CLAUDE.md`), merge `--no-ff` to `main`, push, tag `v2.3.0`, delete feature branch, `./init.sh --clean` (reclaiming ~621 MB), verify leftovers gate, close `relembra` handoff
+- [x] Step 0: Branch `feat/cli-runtimes-screen-watch`, spec `docs/LIVE_SCREEN_CLI_SPEC.md`, `tests.json`, `progress.md`
+- [ ] Step 1: `Domain.swift`, `InferenceRuntime.swift`, `Network.swift` (CLI providers & streaming callback)
+- [ ] Step 2: `CodexAppServerClient.swift` (JSON-RPC, `codex-auto`, streaming, approval denial, zero orphans)
+- [ ] Step 3: `PiRPCClient.swift` (JSONL RPC, interleaved events, multi-slash IDs, `non-ZDR` badge/toggle, zero orphans)
+- [ ] Step 4: `ProviderSettings.swift` (local CLI section, runtime controls, badges)
+- [ ] Step 5: `VisualChangeGate.swift`, `ScreenWatcher.swift`, `LiveCopilotEngine.swift`
+- [ ] Step 6: `Session.swift`, `Shortcuts.swift`, `App.swift`, `Panels.swift`, `Preferences.swift`, `RemoteCompanionServer.swift`, `RemoteCompanionUI.swift`
+- [ ] Step 7: `LiveScreenAndCLITests.swift` (unit, fake stdio, 15-frame Vision replay) + live CLI probes
+- [ ] Step 8: `interrogate` adversarial review, `improve` + two-axis `code-review`, `agent-browser` E2E, Release build & codesign smoke
+- [ ] Step 9: Docs (`CHANGELOG.md`, `README.md`, `AGENTS.md`, `CLAUDE.md`), merge `--no-ff` to `main`, tag `v2.4.0`, push, branch & disk cleanup
 
-## Remaining Manual Verification
+## Previous Release (`v2.3.0`)
 
-- Interactive GUI check on the target proprietary presentation site (`TCC` microphone/system-audio prompts, real `getDisplayMedia()` window/tab vs full-display share behavior under macOS `27.4` `ScreenCaptureKit`).
+Merged to `main` at `8cbd003`, tagged `v2.3.0` (`71` MeetingMeTests + `12` MeetingMeRAGTests passing).
