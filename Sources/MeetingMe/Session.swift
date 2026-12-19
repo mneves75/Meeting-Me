@@ -1021,13 +1021,14 @@ enum Page: Hashable { case home, documents, settings, history }
         requestID = UUID(); questionTask?.cancel(); questionTask = nil; progress = ""; runPendingSummary()
     }
     private func runPendingSummary() { if summaryPending { summaryPending = false; ask(.summary) } }
-    func ask(_ action: Action, selection: RegionCapture? = nil) {
+    func ask(_ action: Action, selection: RegionCapture? = nil, overrideQuestion: String? = nil, forceWebSearch: Bool = false) {
         guard let m = meeting, !busy else { return }
-        let text = action == .chat ? question.clean : ""
+        let rawText = overrideQuestion ?? (action == .chat ? question : "")
+        let text = rawText.clean
         if action == .chat && text.isEmpty { return }
         noteActivity()
         let title = text.isEmpty ? action.title(in: lang) : text
-        let useWebSearch = webSearch && action != .summary
+        let useWebSearch = (webSearch || action == .webResearch || forceWebSearch) && action != .summary
         let useRAG = settings.ragModuleEnabled && ragSearch && action != .summary
         if useWebSearch {
             guard let preferred = settings.webSearchPreferredRoute else {
@@ -1040,13 +1041,14 @@ enum Page: Hashable { case home, documents, settings, history }
                             en: "No web-search model is configured. Please enable a DeepSeek, Gemini, OpenAI, Anthropic, or OpenRouter model in Settings → Models.",
                             fr: "Aucun modèle compatible recherche web n'est configuré. Active un modèle DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter dans Réglages → Modèles.",
                             es: "No hay ningún modelo con búsqueda web configurado. Activa un modelo de DeepSeek, Gemini, OpenAI, Anthropic u OpenRouter en Ajustes → Modelos.",
+                            pt: "Nenhum modelo com pesquisa na web está configurado. Ative um modelo DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter em Ajustes → Modelos.",
                             in: l),
-                        model: tr("联网搜索", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", in: l)
+                        model: tr("联网搜索", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", pt: "Pesquisa web", in: l)
                     )
                 )
                 return
             }
-            if settings.selectedRoute != preferred.id {
+            if settings.selectedRoute != preferred.id && (webSearch && action != .webResearch) {
                 settings.preferredRoute = preferred.id
             }
         }
@@ -1116,7 +1118,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 }
                 replies.append(reply)
                 if savingCurrentMeeting { persist { try Store.append(reply, "answers", m) } }
-                if action == .chat && question.clean == text { question = "" }
+                if action == .chat && overrideQuestion == nil && question.clean == text { question = "" }
                 if action == .summary {
                     meeting?.applySummary(answer); saveCurrent()
                     if savingCurrentMeeting {

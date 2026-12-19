@@ -341,14 +341,18 @@ struct Overlay: View {
             CaptionAreas(s: s, subtitles: false)
             Divider()
             HStack(spacing: 2.5) {
-                ForEach(Action.meeting, id: \.self) { a in
-                    Button {
-                        s.ask(a)
-                    } label: {
-                        Text(a.buttonTitle(in: l)).lineLimit(1)
-                    }.disabled(s.busy || s.changing)
-                        .accessibilityLabel(a.title(in: l))
-                        .accessibilityHint(Shortcut.label(a, s.settings, in: l))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 2.5) {
+                        ForEach(Action.meeting, id: \.self) { a in
+                            Button {
+                                s.ask(a)
+                            } label: {
+                                Text(a.buttonTitle(in: l)).lineLimit(1).fixedSize()
+                            }.disabled(s.busy || s.changing)
+                                .accessibilityLabel(a.title(in: l))
+                                .accessibilityHint(Shortcut.label(a, s.settings, in: l))
+                        }
+                    }
                 }
                 Button {
                     s.toggleWebSearch()
@@ -429,7 +433,11 @@ struct Overlay: View {
                         Image(
                             systemName: a == .solve
                                 ? "chevron.left.forwardslash.chevron.right"
-                                : a == .bilingual ? "character.bubble" : "camera")
+                                : a == .bilingual
+                                    ? "character.bubble"
+                                    : a == .explainSlide
+                                        ? "rectangle.and.text.magnifyingglass"
+                                        : "camera")
                     }
                     .disabled(s.busy || s.changing).accessibilityLabel(a.title(in: l)).onHover {
                         hint = $0 ? a.title(in: l) + "  " + Shortcut.label(a, s.settings, in: l) : ""

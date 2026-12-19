@@ -14,8 +14,8 @@ enum Source: String, Codable, CaseIterable {
     var label: String { label(in: L10n.current) }
     func label(in lang: AppLanguage) -> String {
         self == .system
-            ? tr("系统", en: "System", fr: "Système", es: "Sistema", in: lang)
-            : tr("麦克风", en: "Microphone", fr: "Micro", es: "Micrófono", in: lang)
+            ? tr("系统", en: "System", fr: "Système", es: "Sistema", pt: "Sistema", in: lang)
+            : tr("麦克风", en: "Microphone", fr: "Micro", es: "Micrófono", pt: "Microfone", in: lang)
     }
 }
 enum Mode: String, CaseIterable, Codable {
@@ -24,16 +24,16 @@ enum Mode: String, CaseIterable, Codable {
     var detail: String { detail(in: L10n.current) }
     func title(in lang: AppLanguage) -> String {
         switch self {
-        case .both: return tr("线上会议", en: "Online Meeting", fr: "Réunion en ligne", es: "Reunión en línea", in: lang)
-        case .room: return tr("线下会议", en: "In-Person", fr: "En présentiel", es: "Presencial", in: lang)
-        case .listen: return tr("实时翻译", en: "Live Translate", fr: "Traduction en direct", es: "Traducción en vivo", in: lang)
+        case .both: return tr("线上会议", en: "Online Meeting", fr: "Réunion en ligne", es: "Reunión en línea", pt: "Reunião online", in: lang)
+        case .room: return tr("线下会议", en: "In-Person", fr: "En présentiel", es: "Presencial", pt: "Presencial", in: lang)
+        case .listen: return tr("实时翻译", en: "Live Translate", fr: "Traduction en direct", es: "Traducción en vivo", pt: "Tradução ao vivo", in: lang)
         }
     }
     func shortDetail(in lang: AppLanguage) -> String {
         switch self {
-        case .both: return tr("系统 + 麦克风", en: "System + Mic", fr: "Système + Micro", es: "Sistema + Mic", in: lang)
-        case .room: return tr("仅麦克风", en: "Mic Only", fr: "Micro seul", es: "Solo micrófono", in: lang)
-        case .listen: return tr("仅系统声音", en: "System Audio Only", fr: "Son système seul", es: "Solo audio del sistema", in: lang)
+        case .both: return tr("系统 + 麦克风", en: "System + Mic", fr: "Système + Micro", es: "Sistema + Mic", pt: "Sistema + Mic", in: lang)
+        case .room: return tr("仅麦克风", en: "Mic Only", fr: "Micro seul", es: "Solo micrófono", pt: "Só microfone", in: lang)
+        case .listen: return tr("仅系统声音", en: "System Audio Only", fr: "Son système seul", es: "Solo audio del sistema", pt: "Só áudio do sistema", in: lang)
         }
     }
     func detail(in lang: AppLanguage) -> String {
@@ -44,6 +44,7 @@ enum Mode: String, CaseIterable, Codable {
                 en: "Transcribes system audio and microphone separately; translates system audio by default",
                 fr: "Transcrit séparément le son système et le micro ; traduit le son système par défaut",
                 es: "Transcribe el audio del sistema y el micrófono por separado; traduce el sistema por defecto",
+                pt: "Transcreve áudio do sistema e microfone separadamente; traduz o sistema por padrão",
                 in: lang)
         case .room:
             return tr(
@@ -51,6 +52,7 @@ enum Mode: String, CaseIterable, Codable {
                 en: "Records microphone only, with optional live translation for in-room speech",
                 fr: "Enregistre uniquement le micro, avec traduction en direct de la salle",
                 es: "Graba solo el micrófono, con traducción en vivo opcional",
+                pt: "Grava apenas o microfone, com tradução ao vivo opcional",
                 in: lang)
         case .listen:
             return tr(
@@ -58,20 +60,21 @@ enum Mode: String, CaseIterable, Codable {
                 en: "Records system audio only; microphone stays off",
                 fr: "Enregistre uniquement le son système ; le micro reste coupé",
                 es: "Graba solo el audio del sistema; el micrófono permanece apagado",
+                pt: "Grava apenas o áudio do sistema; o microfone fica desligado",
                 in: lang)
         }
     }
     func speaker(_ source: Source, in lang: AppLanguage = L10n.current) -> String {
         if source == .system {
-            return tr("对方 · 系统", en: "Other · System", fr: "Interlocuteur · Système", es: "Otro · Sistema", in: lang)
+            return tr("对方 · 系统", en: "Other · System", fr: "Interlocuteur · Système", es: "Otro · Sistema", pt: "Apresentador · Sistema", in: lang)
         }
         if self == .room {
-            return tr("现场 · 麦克风", en: "Room · Mic", fr: "Salle · Micro", es: "Sala · Mic", in: lang)
+            return tr("现场 · 麦克风", en: "Room · Mic", fr: "Salle · Micro", es: "Sala · Mic", pt: "Sala · Microfone", in: lang)
         }
-        return tr("我 · 麦克风", en: "Me · Mic", fr: "Moi · Micro", es: "Yo · Mic", in: lang)
+        return tr("我 · 麦克风", en: "Me · Mic", fr: "Moi · Micro", es: "Yo · Mic", pt: "Eu · Microfone", in: lang)
     }
     static let allBothMicSpeakers: Set<String> = Set(
-        [AppLanguage.zh, .en, .fr, .es].map { Mode.both.speaker(.mic, in: $0) }
+        [AppLanguage.zh, .en, .fr, .es, .ptBR].map { Mode.both.speaker(.mic, in: $0) }
     )
 }
 enum SpeakerLabel {
@@ -227,41 +230,47 @@ enum Provider: String, CaseIterable, Codable {
 }
 enum Action: String, CaseIterable, Codable {
     case question = "要回答的问题", answer = "我应该回答什么", recap = "当前在讲什么", follow = "跟进问题", custom = "自定义"
-    case solve = "截图解题", bilingual = "双语提示词", image = "自定义截图"
+    case explainConcept = "解释概念", webResearch = "联网研究概念"
+    case solve = "截图解题", bilingual = "双语提示词", image = "自定义截图", explainSlide = "解析幻灯片"
     case region = "框选截图并发送"
     case chat = "自由提问", summary = "会议总结"
-    static let meeting: [Action] = [.question, .answer, .recap, .follow, .custom]
-    static let pictures: [Action] = [.solve, .bilingual, .image]
+    static let meeting: [Action] = [.question, .answer, .recap, .follow, .custom, .explainConcept, .webResearch]
+    static let pictures: [Action] = [.solve, .bilingual, .image, .explainSlide]
     var instruction: String { instruction(in: L10n.current) }
     func title(in lang: AppLanguage) -> String {
         switch self {
-        case .question: return tr("要回答的问题", en: "Question to Answer", fr: "Question à répondre", es: "Pregunta a responder", in: lang)
-        case .answer: return tr("我应该回答什么", en: "What Should I Say", fr: "Que répondre", es: "Qué responder", in: lang)
-        case .recap: return tr("当前在讲什么", en: "Current Topic", fr: "Sujet actuel", es: "Tema actual", in: lang)
-        case .follow: return tr("跟进问题", en: "Follow-up Questions", fr: "Questions de suivi", es: "Preguntas de seguimiento", in: lang)
-        case .custom: return tr("自定义", en: "Custom", fr: "Personnalisé", es: "Personalizado", in: lang)
-        case .solve: return tr("截图解题", en: "Solve Screenshot", fr: "Résoudre la capture", es: "Resolver captura", in: lang)
-        case .bilingual: return tr("双语提示词", en: "Coding Prompt", fr: "Prompt bilingue", es: "Prompt bilingüe", in: lang)
-        case .image: return tr("自定义截图", en: "Custom Screenshot", fr: "Capture libre", es: "Captura personalizada", in: lang)
-        case .region: return tr("框选截图并发送", en: "Capture Region & Send", fr: "Capturer une zone et envoyer", es: "Capturar área y enviar", in: lang)
-        case .chat: return tr("自由提问", en: "Ask Anything", fr: "Question libre", es: "Pregunta libre", in: lang)
-        case .summary: return tr("会议总结", en: "Meeting Summary", fr: "Compte rendu", es: "Resumen de la reunión", in: lang)
+        case .question: return tr("要回答的问题", en: "Question to Answer", fr: "Question à répondre", es: "Pregunta a responder", pt: "Pergunta a responder", in: lang)
+        case .answer: return tr("我应该回答什么", en: "What Should I Say", fr: "Que répondre", es: "Qué responder", pt: "O que responder", in: lang)
+        case .recap: return tr("当前在讲什么", en: "Current Topic", fr: "Sujet actuel", es: "Tema actual", pt: "Tópico atual", in: lang)
+        case .follow: return tr("跟进问题", en: "Follow-up Questions", fr: "Questions de suivi", es: "Preguntas de seguimiento", pt: "Perguntas de acompanhamento", in: lang)
+        case .custom: return tr("自定义", en: "Custom", fr: "Personnalisé", es: "Personalizado", pt: "Personalizado", in: lang)
+        case .explainConcept: return tr("解释概念", en: "Explain Concept", fr: "Expliquer le concept", es: "Explicar concepto", pt: "Explicar conceito", in: lang)
+        case .webResearch: return tr("联网研究概念", en: "Web Research", fr: "Recherche web", es: "Investigar en web", pt: "Pesquisar na web", in: lang)
+        case .solve: return tr("截图解题", en: "Solve Screenshot", fr: "Résoudre la capture", es: "Resolver captura", pt: "Resolver captura", in: lang)
+        case .bilingual: return tr("双语提示词", en: "Coding Prompt", fr: "Prompt bilingue", es: "Prompt bilingüe", pt: "Prompt de código", in: lang)
+        case .image: return tr("自定义截图", en: "Custom Screenshot", fr: "Capture libre", es: "Captura personalizada", pt: "Captura personalizada", in: lang)
+        case .explainSlide: return tr("解析幻灯片", en: "Explain Slide", fr: "Expliquer la diapositive", es: "Explicar diapositiva", pt: "Explicar slide", in: lang)
+        case .region: return tr("框选截图并发送", en: "Capture Region & Send", fr: "Capturer une zone et envoyer", es: "Capturar área y enviar", pt: "Capturar área e enviar", in: lang)
+        case .chat: return tr("自由提问", en: "Ask Anything", fr: "Question libre", es: "Pregunta libre", pt: "Pergunta livre", in: lang)
+        case .summary: return tr("会议总结", en: "Meeting Summary", fr: "Compte rendu", es: "Resumen de la reunión", pt: "Resumo da apresentação", in: lang)
         }
     }
     func buttonTitle(in lang: AppLanguage) -> String {
         switch self {
-        case .question: return tr("要回答的问题", en: "Question", fr: "Question", es: "Pregunta", in: lang)
-        case .answer: return tr("我应该回答什么", en: "Answer", fr: "Réponse", es: "Respuesta", in: lang)
-        case .recap: return tr("当前在讲什么", en: "Recap", fr: "Résumé", es: "Resumen", in: lang)
-        case .follow: return tr("跟进问题", en: "Follow-up", fr: "Relances", es: "Seguir", in: lang)
-        case .custom: return tr("自定义", en: "Custom", fr: "Perso", es: "Propio", in: lang)
+        case .question: return tr("要回答的问题", en: "Question", fr: "Question", es: "Pregunta", pt: "Pergunta", in: lang)
+        case .answer: return tr("我应该回答什么", en: "Answer", fr: "Réponse", es: "Respuesta", pt: "Resposta", in: lang)
+        case .recap: return tr("当前在讲什么", en: "Recap", fr: "Résumé", es: "Resumen", pt: "Resumo", in: lang)
+        case .follow: return tr("跟进问题", en: "Follow-up", fr: "Relances", es: "Seguir", pt: "Perguntas", in: lang)
+        case .custom: return tr("自定义", en: "Custom", fr: "Perso", es: "Propio", pt: "Custom", in: lang)
+        case .explainConcept: return tr("概念", en: "Concept", fr: "Concept", es: "Concepto", pt: "Conceito", in: lang)
+        case .webResearch: return tr("研究", en: "Research", fr: "Web+", es: "Web+", pt: "Pesquisar", in: lang)
         default: return title(in: lang)
         }
     }
     static let defaultInstructions: [Action: Set<String>] = Dictionary(
         uniqueKeysWithValues: Action.allCases.map { action in
             var forms = Set<String>()
-            for lang in [AppLanguage.zh, .en, .fr, .es] {
+            for lang in [AppLanguage.zh, .en, .fr, .es, .ptBR] {
                 forms.insert(action.instruction(in: lang).clean)
                 forms.insert(action.instruction(in: lang).replacingOccurrences(of: ReplyLanguages.token, with: lang.nativeName).clean)
                 forms.insert(action.legacyInstruction(in: lang).clean)
@@ -278,6 +287,7 @@ enum Action: String, CaseIterable, Codable {
             en: "Answer in \(ReplyLanguages.token). ",
             fr: "Réponds en \(ReplyLanguages.token). ",
             es: "Responde en \(ReplyLanguages.token). ",
+            pt: "Responda em \(ReplyLanguages.token). ",
             in: lang)
         return prefix + task(in: lang)
     }
@@ -287,6 +297,7 @@ enum Action: String, CaseIterable, Codable {
             en: "Answer in English regardless of the meeting language. ",
             fr: "Réponds en français, quelle que soit la langue de la réunion. ",
             es: "Responde en español, sin importar el idioma de la reunión. ",
+            pt: "Responda em Português (Brasil), independentemente do idioma da apresentação. ",
             in: lang)
         return prefix + task(in: lang).replacingOccurrences(of: ReplyLanguages.token, with: lang.nativeName)
     }
@@ -298,6 +309,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Restate only the latest question directed at me to answer, including all constraints and sub-questions. If there is none, say \"There is currently no question to answer.\"",
                 fr: "Reformule uniquement la dernière question à laquelle je dois répondre, avec toutes ses contraintes et sous-questions. S'il n'y en a aucune, dis « Il n'y a actuellement aucune question à laquelle répondre. »",
                 es: "Repite únicamente la última pregunta que me toca responder, incluyendo todas las restricciones y subpreguntas. Si no hay ninguna, di «Actualmente no hay ninguna pregunta por responder.»",
+                pt: "Repita apenas a última pergunta direcionada a mim, incluindo todas as restrições e subperguntas. Se não houver nenhuma, diga \"No momento não há pergunta para responder.\"",
                 in: lang)
         case .answer:
             return tr(
@@ -305,6 +317,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Write a direct, spoken-ready response I can say right now, addressing every part of the question still awaiting my answer. If there is none, say \"There is currently no question to answer.\" Clearly flag any missing personal experience or facts.",
                 fr: "Rédige directement une réponse prête à être dite à l'oral maintenant, couvrant chaque point de la question encore en attente. S'il n'y en a aucune, dis « Il n'y a actuellement aucune question à laquelle répondre. » Signale clairement tout fait ou expérience personnelle manquant.",
                 es: "Redacta directamente una respuesta lista para decir en voz alta ahora mismo, cubriendo cada punto de la pregunta que sigue esperando mi respuesta. Si no hay ninguna, di «Actualmente no hay ninguna pregunta por responder.» Indica claramente si faltan datos o experiencias personales.",
+                pt: "Escreva uma resposta direta e pronta para falar agora, cobrindo cada parte da pergunta ainda pendente. Se não houver nenhuma, diga \"No momento não há pergunta para responder.\" Indique claramente se faltar algum dado ou experiência pessoal.",
                 in: lang)
         case .recap:
             return tr(
@@ -312,6 +325,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Explain what the current segment of the conversation is about, why it got here, and where it stands now. Include only the prior context strictly needed to understand it.",
                 fr: "Explique de quoi parle le passage actuel de la discussion, comment on en est arrivé là et où l'on en est. N'ajoute que le contexte antérieur strictement nécessaire pour comprendre.",
                 es: "Explica qué se está tratando en este tramo de la conversación, por qué se llegó a este punto y en qué etapa está. Incluye solo el contexto previo indispensable para entenderlo.",
+                pt: "Explique sobre o que trata este trecho da apresentação, por que chegou até aqui e em que ponto está. Inclua apenas o contexto anterior estritamente necessário.",
                 in: lang)
         case .follow:
             return tr(
@@ -319,6 +333,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Suggest three specific follow-up questions I can ask naturally on the current topic, avoiding anything already resolved.",
                 fr: "Propose trois questions précises que je peux poser dans la continuité du sujet actuel, sans répéter ce qui est déjà résolu.",
                 es: "Sugiere tres preguntas concretas que puedo hacer siguiendo el tema actual, evitando repetir lo que ya quedó resuelto.",
+                pt: "Sugira três perguntas concretas que posso fazer sobre o tópico atual, evitando repetir o que já foi resolvido.",
                 in: lang)
         case .custom:
             return tr(
@@ -326,6 +341,23 @@ enum Action: String, CaseIterable, Codable {
                 en: "Summarize the current disagreements and concrete next steps I can take.",
                 fr: "Résume les points de désaccord actuels et les prochaines actions concrètes à envisager.",
                 es: "Resume los desacuerdos actuales y los próximos pasos concretos que se pueden tomar.",
+                pt: "Resuma os pontos de divergência atuais e os próximos passos concretos.",
+                in: lang)
+        case .explainConcept:
+            return tr(
+                "识别当前正在讨论的核心技术概念、缩写或术语，用 \(ReplyLanguages.token) 依次说明：1) 直接定义，2) 实际如何工作，3) 具体例子或类比，4) 与当前演示上下文的关系。避免空话。",
+                en: "Identify the main technical concept, acronym, or term being discussed right now and explain it in \(ReplyLanguages.token) with: (1) direct definition, (2) how it works in practice, (3) concrete example or analogy, (4) how it connects to the presentation context. Stay concise and concrete.",
+                fr: "Identifie le concept technique, l'acronyme ou le terme principal discuté en ce moment et explique-le en \(ReplyLanguages.token) : (1) définition directe, (2) fonctionnement concret, (3) exemple ou analogie, (4) lien avec le contexte de la présentation.",
+                es: "Identifica el concepto técnico, sigla o término principal que se está discutiendo ahora y explícalo en \(ReplyLanguages.token) con: (1) definición directa, (2) cómo funciona en la práctica, (3) ejemplo o analogía concreta, (4) relación con el contexto de la presentación.",
+                pt: "Identifique o principal conceito técnico, sigla ou termo discutido agora e explique em \(ReplyLanguages.token): (1) definição direta, (2) como funciona na prática, (3) exemplo concreto ou analogia, (4) como se conecta ao contexto da apresentação. Seja direto e objetivo.",
+                in: lang)
+        case .webResearch:
+            return tr(
+                "针对当前演示中的核心概念、指标或论断进行联网检索，用 \(ReplyLanguages.token) 给出权威文档要点、基准对比、常见权衡与最新事实，并简要标注来源。如果用户附带了具体问题，优先回答该问题。",
+                en: "Search the web for authoritative documentation, benchmarks, trade-offs, and current facts on the active concept or claim in the presentation. Answer concisely in \(ReplyLanguages.token) and cite sources succinctly. If a specific question is provided, prioritize answering it.",
+                fr: "Recherche sur le web la documentation officielle, les benchmarks, compromis et faits récents sur le concept ou l'affirmation en cours. Réponds de façon concise en \(ReplyLanguages.token) en citant brièvement les sources. Si une question précise est fournie, traite-la en priorité.",
+                es: "Busca en la web documentación oficial, benchmarks, compromisos y datos actuales sobre el concepto o afirmación activa de la presentación. Responde en \(ReplyLanguages.token) citando fuentes brevemente. Si hay una pregunta concreta, priorízala.",
+                pt: "Pesquise na web documentação oficial, benchmarks, trade-offs e fatos atuais sobre o conceito ou afirmação ativa na apresentação. Responda de forma objetiva em \(ReplyLanguages.token) citando fontes sucintamente. Se houver uma pergunta específica, priorize respondê-la.",
                 in: lang)
         case .solve:
             return tr(
@@ -333,6 +365,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "I am solving a coding interview problem. Based on the screenshot, explain the problem statement and input/output requirements in \(ReplyLanguages.token), outline the approach and time/space complexity, and provide complete code. Prefer the language requested in the screenshot; otherwise use Python and note it. Clearly flag any missing constraints.",
                 fr: "Je résous un exercice d'entretien de programmation. D'après la capture, explique l'énoncé et les entrées/sorties attendues en \(ReplyLanguages.token), détaille la démarche et la complexité, puis fournis le code complet. Utilise en priorité le langage demandé sur la capture, sinon Python en le précisant. Signale clairement toute contrainte manquante.",
                 es: "Estoy resolviendo un ejercicio de entrevista técnica de programación. Según la captura, explica el enunciado y los requisitos de entrada/salida en \(ReplyLanguages.token), detalla el enfoque y la complejidad, y proporciona el código completo. Prioriza el lenguaje indicado en la captura; si no aparece, usa Python e indícalo. Señala claramente cualquier restricción que falte.",
+                pt: "Estou resolvendo um problema de programação. Com base na captura, explique o enunciado e requisitos de entrada/saída em \(ReplyLanguages.token), detalhe a abordagem e complexidade de tempo/espaço e forneça o código completo. Priorize a linguagem pedida na captura; caso contrário, use Python e informe. Destaque restrições ausentes.",
                 in: lang)
         case .bilingual:
             return tr(
@@ -340,6 +373,15 @@ enum Action: String, CaseIterable, Codable {
                 en: "I am solving a coding interview problem. First explain the problem and task in \(ReplyLanguages.token), then provide a complete, self-contained implementation prompt inside a code block that can be pasted directly into a coding assistant. Restate the problem, input/output, visible constraints, edge cases, and acceptance criteria. Note any details missing from the screenshot.",
                 fr: "Je résous un exercice d'entretien de programmation. Explique d'abord le problème et la tâche en \(ReplyLanguages.token), puis fournis deux prompts d'implémentation équivalents, prêts à copier vers un assistant de code : un bloc marqué « Version française » et un bloc marqué « Version anglaise », dans deux blocs de code séparés. Chaque prompt doit reprendre l'énoncé, les entrées/sorties, les contraintes visibles, les cas limites et les critères de validation. Seul le bloc « Version anglaise » doit être rédigé en anglais. Indique toute information manquante.",
                 es: "Estoy resolviendo un ejercicio de entrevista técnica de programación. Primero explica el problema y la tarea en \(ReplyLanguages.token), y luego proporciona dos prompts de implementación equivalentes y listos para copiar en un asistente de código: un bloque marcado «Versión en español» y otro «Versión en inglés», en dos bloques de código separados. Cada prompt debe repetir el enunciado, entradas/salidas, restricciones visibles, casos límite y criterios de aceptación. Solo el bloque «Versión en inglés» debe escribirse en inglés. Indica si falta algún dato en la captura.",
+                pt: "Estou resolvendo um problema de programação. Primeiro explique o problema e a tarefa em \(ReplyLanguages.token), depois forneça um prompt de implementação completo e autocontido em um bloco de código pronto para colar em um assistente de código, contendo enunciado, entrada/saída, restrições, casos de borda e critérios de aceite. Indique qualquer informação ausente na captura.",
+                in: lang)
+        case .explainSlide:
+            return tr(
+                "分析当前演示幻灯片、架构图、表格或代码，用 \(ReplyLanguages.token) 输出：1) 核心论点，2) 关键术语与缩写释义，3) 图表/数据/代码要点，4) 值得追问的局限或注意点。标注看不清的部分。",
+                en: "Analyze the captured presentation slide, diagram, table, or code in \(ReplyLanguages.token): (1) central thesis, (2) key technical terms and acronyms decoded, (3) visual/chart/code takeaways, (4) critical questions or caveats. Note anything unreadable.",
+                fr: "Analyse la diapositive, le schéma, le tableau ou le code capturé en \(ReplyLanguages.token) : (1) thèse centrale, (2) termes techniques et acronymes décodés, (3) points clés visuels/données/code, (4) questions critiques ou limites. Signale tout élément illisible.",
+                es: "Analiza la diapositiva, diagrama, tabla o código capturado en \(ReplyLanguages.token): (1) tesis central, (2) términos técnicos y siglas explicados, (3) conclusiones visuales/datos/código, (4) preguntas críticas o salvedades. Indica cualquier parte ilegible.",
+                pt: "Analise o slide, diagrama, tabela ou código capturado em \(ReplyLanguages.token): (1) tese central, (2) termos técnicos e siglas decodificados, (3) principais conclusões visuais/dados/código, (4) perguntas críticas ou ressalvas. Indique qualquer parte ilegível.",
                 in: lang)
         case .region:
             return tr(
@@ -347,6 +389,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Answer the question shown in the selected screen region using the meeting context. Start with the conclusion, then explain the reasoning and steps. Provide complete copyable code when code is involved. Note any missing information.",
                 fr: "Réponds à la question visible sur la zone capturée en t'appuyant sur le contexte de la réunion. Donne d'abord la conclusion, puis explique le raisonnement et les étapes. Fournis un code complet et copiable s'il s'agit de code. Signale toute information manquante.",
                 es: "Responde a la pregunta de la zona capturada usando el contexto de la reunión. Da primero la conclusión y luego explica el razonamiento y los pasos. Si implica código, ofrece código completo listo para copiar. Indica si falta información.",
+                pt: "Responda à pergunta da região capturada usando o contexto da apresentação. Comece pela conclusão, depois explique o raciocínio e os passos. Se envolver código, forneça código completo copiável. Indique informações ausentes.",
                 in: lang)
         case .image:
             return tr(
@@ -354,6 +397,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Explain what is shown in the screenshot, list what I should do next, and note anything unreadable.",
                 fr: "Explique ce qui figure sur la capture d'écran, indique ce que je dois faire ensuite et signale ce qui est illisible.",
                 es: "Explica qué aparece en la captura de pantalla, indica qué debo hacer a continuación y señala cualquier parte ilegible.",
+                pt: "Explique o que aparece na captura de tela, liste o que devo fazer em seguida e sinalize qualquer trecho ilegível.",
                 in: lang)
         case .chat:
             return tr(
@@ -361,6 +405,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Answer the user's question using the meeting transcript and the provided background materials.",
                 fr: "Réponds à la question de l'utilisateur en t'appuyant sur la réunion et les documents fournis.",
                 es: "Responde a la pregunta del usuario apoyándote en la reunión y en el material de contexto proporcionado.",
+                pt: "Responda à pergunta do usuário usando a transcrição da apresentação e os materiais de contexto fornecidos.",
                 in: lang)
         case .summary:
             return tr(
@@ -368,6 +413,7 @@ enum Action: String, CaseIterable, Codable {
                 en: "Based strictly on the full transcript, output Markdown in \(ReplyLanguages.token). Start the first line with # followed by a short, specific meeting title. Then use these exact sections in order: ## Meeting Summary (detailed chronological synthesis), ## Overview (two or three sentences), ## Action Items (task, owner, due date), and ## Key Points (decisions, disagreements, risks, and dates). Write 'Not specified' for missing details.",
                 fr: "En t'appuyant uniquement sur l'intégralité de la transcription, rédige en Markdown en \(ReplyLanguages.token). La première ligne commence par # suivi d'un titre court et précis. Enchaîne ensuite exactement avec : ## Compte rendu (synthèse détaillée dans l'ordre de la discussion), ## Résumé (deux ou trois phrases), ## Actions à suivre (tâche, responsable, échéance) et ## Points clés (décisions, désaccords, risques et dates). Indique « Non précisé » si une information manque.",
                 es: "Basándote únicamente en la transcripción completa, escribe la salida en Markdown en \(ReplyLanguages.token). La primera línea empieza por # seguido de un título breve y concreto. Continúa exactamente con estas secciones: ## Resumen detallado (síntesis cronológica detallada), ## Síntesis (dos o tres frases), ## Elementos de acción (tarea, responsable, fecha límite) y ## Puntos clave (decisiones, desacuerdos, riesgos y fechas). Escribe «No especificado» cuando falte información.",
+                pt: "Com base apenas na transcrição completa, responda em Markdown em \(ReplyLanguages.token). A primeira linha começa com # seguido de um título curto e específico. Depois use exatamente estas seções em ordem: ## Resumo Detalhado (síntese cronológica detalhada), ## Visão Geral (duas ou três frases), ## Próximos Passos (tarefa, responsável, prazo) e ## Pontos-Chave (decisões, divergências, riscos e datas). Escreva 'Não especificado' quando faltar informação.",
                 in: lang)
         }
     }
@@ -786,6 +832,7 @@ func ordered(_ lines: [Line]) -> [Line] { lines.sorted { $0.time < $1.time } }
 enum ReplyLanguages {
     static let token = "{targetlanguage}"
     static let presets = [
+        "Português (Brasil)",
         "简体中文",
         "繁體中文",
         "English",
@@ -802,7 +849,7 @@ enum SpeechLanguages {
     static func name(_ code: String, in lang: AppLanguage = L10n.current) -> String {
         switch lang.resolved {
         case .zh:
-            return ["fr-FR": "法语（法国）", "en-US": "英语（美国）", "en-GB": "英语（英国）", "zh-CN": "中文（中国大陆）", "es-ES": "西班牙语（西班牙）"][code]
+            return ["fr-FR": "法语（法国）", "en-US": "英语（美国）", "en-GB": "英语（英国）", "zh-CN": "中文（中国大陆）", "es-ES": "西班牙语（西班牙）", "pt-BR": "葡萄牙语（巴西）"][code]
                 ?? Locale(identifier: "zh-Hans").localizedString(forIdentifier: code) ?? code
         default:
             return Locale(identifier: lang.localeIdentifier).localizedString(forIdentifier: code) ?? code

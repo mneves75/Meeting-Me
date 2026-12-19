@@ -87,9 +87,18 @@ enum Shortcut {
                 kVK_ANSI_9, kVK_ANSI_0,
             ]
             guard actions.indices.contains(id - 10) else { return .disabled }
-            let i = s.hotkeys[actions[id - 10].rawValue] ?? id - 10
-            guard keys.indices.contains(i) else { return .disabled }
-            return .init(key: keys[i], modifiers: legacy(s.shortcutStyle), name: String((i + 1) % 10))
+            if let explicit = s.hotkeys[actions[id - 10].rawValue] {
+                guard keys.indices.contains(explicit) else { return .disabled }
+                return .init(key: keys[explicit], modifiers: legacy(s.shortcutStyle), name: String((explicit + 1) % 10))
+            }
+            let i = id - 10
+            if keys.indices.contains(i) {
+                return .init(key: keys[i], modifiers: legacy(s.shortcutStyle), name: String((i + 1) % 10))
+            }
+            if actions[i] == .explainSlide {
+                return .init(key: kVK_ANSI_E, modifiers: legacy(s.shortcutStyle), name: "E")
+            }
+            return .disabled
         }
     }
     static func label(_ a: Action, _ s: Settings, in lang: AppLanguage = L10n.current) -> String {
