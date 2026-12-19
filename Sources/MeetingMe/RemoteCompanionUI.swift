@@ -646,7 +646,7 @@ enum RemoteCompanionUI {
         } else {
           busyNote.classList.add("hidden");
         }
-    let askActionButtons = Array(document.querySelectorAll(".actions-grid button[data-action]"));
+        const askActionButtons = Array.from(document.querySelectorAll(".actions-grid button[data-action]"));
         askSend.disabled = !state.recording || Boolean(state.busy);
         askInput.disabled = !state.recording || Boolean(state.busy);
         askActionButtons.forEach(function (btn) {
@@ -900,6 +900,15 @@ enum RemoteCompanionUI {
           await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
         } catch (_) {}
         showAuth();
+      });
+
+      window.addEventListener("hashchange", function () {
+        if (window.location.hash && window.location.hash.length > 1) {
+          const params = new URLSearchParams(window.location.hash.slice(1));
+          const nextToken = params.get("token") || "";
+          window.history.replaceState(null, "", window.location.pathname || "/");
+          if (nextToken) authenticate(nextToken);
+        }
       });
 
       // Extract pairing token from URL fragment (#token=...), strip it immediately, and exchange via POST.
