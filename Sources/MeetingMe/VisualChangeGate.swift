@@ -257,12 +257,16 @@ struct VisualChangeGate: Sendable {
     static let stableVisualThreshold = 0.14
     static let stableOCRThreshold = 0.08
     static let maxRecentHashes = 5
+    /// Caps continuous motion/blinking-cursor resets so a pending change cannot starve forever
+    /// (mirrors `MaxDirtyStreak` in `specs/tla/VisualChangeGate.tla`).
+    static let maxMotionWaitSeconds: TimeInterval = 6.0
 
     private(set) var phase: ScreenWatchPhase = .watching
     private(set) var lastAnalyzed: VisualFrameFeatures?
     private(set) var previousFrame: VisualFrameFeatures?
     private(set) var pendingChange: VisualFrameFeatures?
     private(set) var pendingChangeAt: TimeInterval?
+    private(set) var firstChangedAt: TimeInterval?
     private(set) var settleStartedAt: TimeInterval?
     private(set) var lastAnalysisAt: TimeInterval?
     private(set) var analysisTimestamps = [TimeInterval]()
@@ -274,6 +278,7 @@ struct VisualChangeGate: Sendable {
         previousFrame = nil
         pendingChange = nil
         pendingChangeAt = nil
+        firstChangedAt = nil
         settleStartedAt = nil
         lastAnalysisAt = nil
         analysisTimestamps.removeAll()
@@ -284,14 +289,27 @@ struct VisualChangeGate: Sendable {
         phase = .pausedHidden
         pendingChange = nil
         pendingChangeAt = nil
+        firstChangedAt = nil
         settleStartedAt = nil
     }
 
-    mutating func markResumed() {
-        phase = .watching
+    mutating func markResumed(now: TimeInterval? = nil, config: ScreenWatchConfig? = nil) {
         pendingChange = nil
         pendingChangeAt = nil
+        firstChangedAt = nil
         settleStartedAt = nil
+        if let now, let config {
+            pruneBudget(now: now)
+            if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
+                phase = .cooldown
+            } else if remainingBudget(now: now, config: config) == 0 {
+                phase = .budgetCapped
+            } else {
+                phase = .watching
+            }
+        } else {
+            phase = .watching
+        }
     }
 
     mutating func markAnalyzing() {
@@ -318,6 +336,7 @@ struct VisualChangeGate: Sendable {
         }
         pendingChange = nil
         pendingChangeAt = nil
+        firstChangedAt = nil
         settleStartedAt = nil
         phase = .cooldown
     }
@@ -428,6 +447,7 @@ struct VisualChangeGate: Sendable {
         if !changedFromBaseline {
             pendingChange = nil
             pendingChangeAt = nil
+            firstChangedAt = nil
             settleStartedAt = nil
             if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
                 phase = .cooldown
@@ -443,6 +463,7 @@ struct VisualChangeGate: Sendable {
         if !features.ocrHash.isEmpty && recentOCRHashes.contains(features.ocrHash) {
             pendingChange = nil
             pendingChangeAt = nil
+            firstChangedAt = nil
             settleStartedAt = nil
             phase = .watching
             return .skip(reason: "duplicate_slide")
@@ -453,9 +474,14 @@ struct VisualChangeGate: Sendable {
         if pendingChangeAt == nil {
             pendingChangeAt = now
         }
+        if firstChangedAt == nil {
+            firstChangedAt = now
+        }
 
-        // Motion/animation gate: wait until frame stabilizes for at least `dwellSeconds`.
-        if !isStableNow {
+        // Motion/animation gate: wait for stabilization, bounded by `maxMotionWaitSeconds`
+        // so blinking cursors or looping animations cannot starve analysis forever.
+        let motionTimedOut = firstChangedAt.map { now - $0 >= Self.maxMotionWaitSeconds } ?? false
+        if !isStableNow && !motionTimedOut {
             settleStartedAt = nil
             pendingChangeAt = now
             phase = .changing
@@ -487,5 +513,91 @@ struct VisualChangeGate: Sendable {
 
         phase = .analyzing
         return .analyze(lod: lod)
+    }
+}
+
+/// Explicit state machine mirroring `specs/tla/ScreenWatchLifecycle.tla`.
+struct ScreenWatchLifecycleState: Equatable, Sendable {
+    enum Effect: Equatable, Sendable {
+        case none
+        case startWatcher
+        case stopWatcher
+    }
+
+    private(set) var recording = false
+    private(set) var watchActive = false
+    private(set) var overlayHidden = false
+    private(set) var autoPause = true
+    private(set) var pausedForHide = false
+
+    var streaming: Bool { recording && watchActive && !pausedForHide }
+    var phase: ScreenWatchPhase {
+        guard watchActive else { return .off }
+        return pausedForHide ? .pausedHidden : .watching
+    }
+
+    mutating func startRecording() -> Effect {
+        guard !recording else { return .none }
+        recording = true
+        return streaming ? .startWatcher : .none
+    }
+
+    mutating func stopRecording() -> Effect {
+        guard recording else { return .none }
+        let wasStreaming = streaming
+        recording = false
+        watchActive = false
+        pausedForHide = false
+        return wasStreaming ? .stopWatcher : .none
+    }
+
+    mutating func enableWatch(overlayHidden: Bool, autoPause: Bool) -> Effect {
+        self.overlayHidden = overlayHidden
+        self.autoPause = autoPause
+        guard recording else { return .none }
+        watchActive = true
+        if overlayHidden && autoPause {
+            pausedForHide = true
+            return .stopWatcher
+        }
+        pausedForHide = false
+        return .startWatcher
+    }
+
+    mutating func disableWatch() -> Effect {
+        let wasActive = watchActive
+        watchActive = false
+        pausedForHide = false
+        return wasActive ? .stopWatcher : .none
+    }
+
+    mutating func setOverlayHidden(_ hidden: Bool) -> Effect {
+        guard hidden != overlayHidden else { return .none }
+        overlayHidden = hidden
+        guard watchActive else { return .none }
+        if hidden {
+            guard autoPause, !pausedForHide else { return .none }
+            pausedForHide = true
+            return .stopWatcher
+        } else {
+            guard pausedForHide else { return .none }
+            pausedForHide = false
+            return recording ? .startWatcher : .none
+        }
+    }
+
+    mutating func setAutoPauseWhenHidden(_ enabled: Bool) -> Effect {
+        guard enabled != autoPause else { return .none }
+        autoPause = enabled
+        guard watchActive else { return .none }
+        if enabled {
+            guard overlayHidden, !pausedForHide else { return .none }
+            pausedForHide = true
+            return .stopWatcher
+        } else {
+            guard pausedForHide else { return .none }
+            pausedForHide = false
+            return recording ? .startWatcher : .none
+        }
     }
 }

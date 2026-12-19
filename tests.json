@@ -1,142 +1,61 @@
 {
-  "version": "2.4.0",
-  "branch": "feat/cli-runtimes-screen-watch",
-  "baseCommit": "8cbd003",
+  "version": "2.5.0",
+  "branch": "feat/v25-everystate-hillclimb-companion",
+  "baseCommit": "547f9d13",
   "gates": [
     {
-      "id": "v23-baseline-swift-test",
-      "name": "Baseline v2.3.0 swift test suite",
-      "category": "test",
+      "id": "aec3-deps-ci",
+      "name": "Updated Native/aec3/Cargo.lock, rebuilt xcframework, added .github/workflows/ci.yml",
+      "category": "infra",
       "status": "pass",
-      "command": "swift test",
-      "evidence": "v2.3.0 tag 8cbd003: 71 MeetingMeTests + 12 MeetingMeRAGTests passing",
-      "updatedAt": "2026-12-19T12:00:00-03:00"
+      "command": "cargo update --manifest-path Native/aec3/Cargo.toml && scripts/build-aec3.sh",
+      "evidence": "cpufeatures 0.3.2, tracing* 0.1.45/0.1.32/0.1.37, removed once_cell 1.21.4; xcframework rebuilt; ci.yml added",
+      "updatedAt": "2026-12-19T19:08:00-03:00"
     },
     {
-      "id": "cli-domain-streaming-ui",
-      "name": "Domain Provider cases, Settings backward compat, InferenceRuntime, streaming UI",
-      "category": "feature",
+      "id": "everystate-tla-models",
+      "name": "5 finite TLA+ specs exhaustively model-checked with everystate 0.4.13",
+      "category": "formal",
       "status": "pass",
-      "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "Passed in LiveScreenAndCLITests (16 executed, 1 env-gated skipped, 0 failures)",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
+      "command": "./init.sh --tla",
+      "evidence": "InactivityAutoStop (17 distinct), RemoteCompanionSession (948), ScreenWatchLifecycle (12), StdioTransport (7), VisualChangeGate (137, liveness starvation bug caught & fixed)",
+      "updatedAt": "2026-12-19T19:08:00-03:00"
     },
     {
-      "id": "codex-app-server-client",
-      "name": "CodexAppServerClient JSON-RPC, streaming, codex-auto, approval denial, zero orphans",
-      "category": "feature",
+      "id": "hillclimb-wire-bytes-latency",
+      "name": "HTTP gzip, representation-specific ETags (304), SSE CompanionDelta protocol",
+      "category": "perf",
       "status": "pass",
-      "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "Fragmented streaming, 0600 image cleanup, approval denial=2, willRetry/threadId error filtering, EOF kill, proc_listchildpids descendant kill, cancel during thread/start, crash respawn all passed",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
+      "command": "python3 real-server smoke benchmark against MEETING_ME_COMPANION_SMOKE",
+      "evidence": "Cold 329,809 B -> 14,453 B (-95.62%); Warm 3,509 B (-98.94%); 20 SSE ticks 276,020 B -> 1,902 B (-99.31%); real 304 latency p50=0.40ms p95=0.68ms",
+      "updatedAt": "2026-12-19T19:08:00-03:00"
     },
     {
-      "id": "pi-rpc-client",
-      "name": "PiRPCClient JSONL RPC, interleaved events, multi-slash IDs, non-ZDR gate, error surfacing, zero orphans",
-      "category": "feature",
-      "status": "pass",
-      "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "Interleaved thinking_level_changed, multi-slash OpenRouter IDs, default-allow & strict-block non-ZDR, normalized whitespace vision guard, sanitized turn_end errors, abort/new_session cancel, EOF & descendant kill all passed",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
-    },
-    {
-      "id": "provider-settings-cli-ui",
-      "name": "ProviderSettings UI for Codex App Server & Pi CLI with badges and runtime options",
-      "category": "feature",
-      "status": "pass",
-      "command": "./init.sh --lint",
-      "evidence": "LINT_OK, CLIRuntimeSettingsCard + localized vision/non-ZDR badges + excluded from Keychain Secrets",
-      "updatedAt": "2026-12-19T12:59:15-03:00"
-    },
-    {
-      "id": "screen-perception-engine",
-      "name": "VisualChangeGate, ScreenWatcher (SCStream 1 FPS + Discrete Snapshot), LiveCopilotEngine",
-      "category": "feature",
-      "status": "pass",
-      "command": "swift test --filter LiveScreenAndCLITests",
-      "evidence": "Single-cut settle via pendingChange + 500ms heartbeat, failed-baseline cooldown/budget, 1-char token fidelity, SCStreamDelegate, autoPauseWhenHidden bidirectional handling, JSON-wrapped slide follow-ups all passed",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
-    },
-    {
-      "id": "visual-replay-deterministic",
-      "name": "15-frame CGContext + real Apple Vision replay test",
-      "category": "test",
-      "status": "pass",
-      "command": "swift test --filter testDeterministic15FrameVisualReplay",
-      "evidence": "100% static/clock-tick skipped, 3 real analyses (A, B, dense code @ .high LOD), 60s budget cap enforced",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
-    },
-    {
-      "id": "live-cli-probes",
-      "name": "Live probes against real codex app-server (codex-auto) and pi --mode rpc",
+      "id": "companion-zero-cls-bilingual",
+      "name": "Zero-CLS bilingual (pt-BR/en-US) Companion UI + modern web standards",
       "category": "e2e",
       "status": "pass",
-      "command": "MEETING_ME_LIVE_CLI_PROBES=1 swift test --filter testLiveCLIProbesWhenEnabled",
-      "evidence": "Passed in 10.475s (Codex multimodal localImage + Pi opencode-go/deepseek-v4.1-flash streaming, 0 MeetingMe CLI orphans)",
-      "updatedAt": "2026-12-19T12:58:27-03:00"
+      "command": "agent-browser slow-network CLS + resync race + logout + expired QR checks",
+      "evidence": "Desktop 1280x800 CLS 0.10080 -> 0.00000 (0 entries); Mobile 390x844 CLS 0.18068 -> 0.00000 (0 entries); EXPIRED_QR open=true; RACE_ABCDE=ABCDE; LOGOUT_WIPE hasSecret=false; impeccable detect=[]",
+      "updatedAt": "2026-12-19T19:08:00-03:00"
     },
     {
-      "id": "interrogate-adversarial-review",
-      "name": "Adversarial interrogate review (Codex + Claude Fable) + Round 2 Delta Re-Check",
+      "id": "codex-interrogate-v25",
+      "name": "Cross-model interrogate review (gpt-6.3-astra high) + all 9 defects fixed",
       "category": "review",
       "status": "pass",
-      "command": "interrogate (codex_berlin gpt-6.3-astra + claudeAgent_berlin claude-fable-5-2) + Round 2 delta re-check",
-      "evidence": "Round 1 caught 13 proven defects (8 CLI + 5 Screen/Cancel), fixed in e49423b; Round 2 caught 3 concerns (proc_listchildpids PID count bug, pre-return checkCancellation, autoPauseWhenHidden enable-while-hidden), fixed with regression assertions",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
+      "command": "codex-auto exec -s read-only (gpt-6.3-astra high)",
+      "evidence": "All 9 defects fixed (4 P1, 3 P2, 2 P3) with regression assertions",
+      "updatedAt": "2026-12-19T19:08:00-03:00"
     },
     {
-      "id": "improve-and-code-review",
-      "name": "Two-axis code-review (Standards + Spec) and improve fixes",
-      "category": "review",
-      "status": "pass",
-      "command": "parallel Standards + Spec review subagents",
-      "evidence": "Resolved JSON(), JSONObjectExtractor dedup, tr(...) pt-BR symmetry, teardownSync() extraction, dead code removal, SCStreamDelegate, and Companion 409 idle guard",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
-    },
-    {
-      "id": "companion-browser-e2e-v24",
-      "name": "Real browser E2E of Companion UI v2.4.0 (streaming, Screen Insight, Slide Timeline, XSS)",
-      "category": "e2e",
-      "status": "pass",
-      "command": "agent-browser against MEETING_ME_COMPANION_SMOKE",
-      "evidence": "All 6 checks passed: #token= stripped, xss=null imgCount=0, stream cancel, insight dismiss & analyze now, profile cycle, Tela Auto toggle, JSON slide chip reply, 0 console errors, 0 overflow at 1280x800 and 390x844",
-      "updatedAt": "2026-12-19T12:59:10-03:00"
-    },
-    {
-      "id": "full-swift-test-v24",
-      "name": "Full swift test suite (MeetingMeTests + MeetingMeRAGTests)",
+      "id": "swift-test-parallel-v25",
+      "name": "Full Swift test suite incl. InvariantPropertyTests & everystate conform traces",
       "category": "test",
       "status": "pass",
-      "command": "swift test",
-      "evidence": "MeetingMeTests: 88 executed, 9 skipped, 0 failures; MeetingMeRAGTests: 12 executed, 0 failures; 0 sleep orphans",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
-    },
-    {
-      "id": "release-build-codesign-v24",
-      "name": "Release .app build (v2.4.0 build 16), strict codesign, launch/SIGTERM smoke",
-      "category": "build",
-      "status": "pass",
-      "command": "./init.sh --build && codesign --verify --strict --verbose=2 'dist/Meeting Me.app'",
-      "evidence": "Signed with Developer ID Application: Marcus Neves (Q96FUTC5G8), valid on disk, 13M, Info.plist 2.4.0 (16), CLEAN_SIGTERM_EXIT, crash reports 0 -> 0, 0 orphans (will be rebuilt on main after merge)",
-      "updatedAt": "2026-12-19T13:00:15-03:00"
-    },
-    {
-      "id": "interactive-gui-screencapturekit",
-      "name": "Interactive GUI check of macOS 27.4 menu-bar purple indicator & TCC prompts",
-      "category": "manual",
-      "status": "skipped_requires_interactive_gui",
-      "command": "interactive user check during Zoom/Meet/proprietary website session",
-      "evidence": "Requires unlocked interactive macOS GUI session with Screen Recording TCC grant and real conferencing/presentation site",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
-    },
-    {
-      "id": "release-merge-tag-clean-v24",
-      "name": "Docs update, merge to main, rebuild on main, tag v2.4.0, push, delete branch, clean caches",
-      "category": "release",
-      "status": "in_progress",
-      "command": "git merge --no-ff, ./init.sh --build, git tag v2.4.0, git push --follow-tags, ./init.sh --clean",
-      "evidence": "Pending final commit, merge, main build, tag, and cleanup",
-      "updatedAt": "2026-12-19T13:01:38-03:00"
+      "command": "./init.sh --tla && swift test --parallel",
+      "evidence": "109/109 executed tests passing (including 3 real-trace everystate conform checks & 500-step property tests); ~2.13s skip-build (1.82x faster than v2.4.0 3.87s)",
+      "updatedAt": "2026-12-19T19:08:00-03:00"
     }
   ]
 }

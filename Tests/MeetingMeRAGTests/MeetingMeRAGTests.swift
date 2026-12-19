@@ -328,12 +328,12 @@ final class MeetingMeRAGTests: XCTestCase {
         XCTAssertEqual(fastOut.hits.first?.chunk.sourceId, "f2")
 
         // Slow scorer triggers deadline circuit breaker and falls back to L0 cleanly.
-        let slowReranker = RAGHybridReranker(customScorer: MockRerankScorer(delaySeconds: 1.5, reverseOrder: true))
+        let slowReranker = RAGHybridReranker(customScorer: MockRerankScorer(delaySeconds: 0.4, reverseOrder: true))
         let slowOut = await slowReranker.rerank(
             query: "test",
             candidates: sampleHits,
             topK: 3,
-            config: RerankConfig(mode: .online, timeoutSeconds: 0.3),
+            config: RerankConfig(mode: .online, timeoutSeconds: 0.06),
             credentials: RAGCredentials()
         )
         XCTAssertTrue(slowOut.fellBack)

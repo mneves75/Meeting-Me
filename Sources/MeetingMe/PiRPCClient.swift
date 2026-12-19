@@ -1,9 +1,9 @@
 import Foundation
 
 /// Persistent stdio JSONL RPC client for `pi --mode rpc` (pi.dev).
-/// Runs strictly sandboxed (`--no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session`),
-/// matches responses by `id` even when async events interleave, splits multi-slash provider/model IDs on the first `/`,
-/// surfaces `turn_end.message.stopReason == "error"` cleanly, and enforces optional `non-ZDR` privacy blocking.
+/// Strictly sandboxed (`--no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session`),
+/// matches responses by `id` across interleaved events, splits multi-slash model IDs on first `/`,
+/// surfaces `turn_end.message.stopReason == "error"`, and enforces optional `non-ZDR` privacy blocking.
 final class PiRPCClient: @unchecked Sendable {
     typealias LaunchSpecProvider = @Sendable (Settings) throws -> CLILaunchSpec
 
@@ -12,17 +12,11 @@ final class PiRPCClient: @unchecked Sendable {
 
     private let lock = NSLock()
     private let requestGate = AsyncSerialGate()
+    private let transport = StdioJSONLTransport(label: "Pi CLI")
     private let launchSpecProvider: LaunchSpecProvider
-    private let writeQueue = DispatchQueue(label: "local.meetingme.pi.write")
 
-    private var process: Process?
-    private var stdinHandle: FileHandle?
-    private var currentKey = ""
-    private var nextID: Int = 1
-    private var pendingRPC = [String: CheckedContinuation<JSON, Error>]()
     private var activeTurn: ActiveTurn?
     private var cachedModels = [CLIModelInfo]()
-    private var needsRestartAfterAbort = false
 
     private final class ActiveTurn {
         let token = UUID()
@@ -52,13 +46,8 @@ final class PiRPCClient: @unchecked Sendable {
             return CLILaunchSpec(
                 executablePath: binary,
                 arguments: [
-                    "--mode", "rpc",
-                    "--no-tools",
-                    "--no-extensions",
-                    "--no-mcp",
-                    "--no-skills",
-                    "--no-context-files",
-                    "--no-session",
+                    "--mode", "rpc", "--no-tools", "--no-extensions", "--no-mcp",
+                    "--no-skills", "--no-context-files", "--no-session",
                     "--system-prompt", Self.antiInjectionSystemPrompt,
                 ],
                 environment: CLIExecutableResolver.enrichedEnvironment()
@@ -66,52 +55,32 @@ final class PiRPCClient: @unchecked Sendable {
         }
     }
 
-    deinit {
-        stopSync()
-    }
+    deinit { stopSync() }
 
-    var activePID: Int32? {
-        lock.withLock {
-            guard let proc = process, proc.isRunning else { return nil }
-            return proc.processIdentifier
-        }
-    }
-
-    var cachedModelList: [CLIModelInfo] {
-        lock.withLock { cachedModels }
-    }
+    var activePID: Int32? { transport.activePID }
+    var cachedModelList: [CLIModelInfo] { lock.withLock { cachedModels } }
 
     func listModels(settings: Settings) async throws -> [CLIModelInfo] {
         try await requestGate.run {
             try await self.ensureConnected(settings: settings)
             let resp = try await self.sendRPC(type: "get_available_models", payload: [:])
-            let data = (resp["data"] as? JSON) ?? [:]
-            let rows = (data["models"] as? [JSON]) ?? []
-            var allModels = [CLIModelInfo]()
-            for row in rows {
+            let rows = ((resp["data"] as? JSON)?["models"] as? [JSON]) ?? []
+            var allModels: [CLIModelInfo] = rows.compactMap { row in
                 let provider = ((row["provider"] as? String) ?? "").clean
                 let modelId = ((row["id"] as? String) ?? "").clean
-                guard !provider.isEmpty, !modelId.isEmpty else { continue }
-                let composite = "\(provider)/\(modelId)"
+                guard !provider.isEmpty, !modelId.isEmpty else { return nil }
                 let name = ((row["name"] as? String) ?? modelId).clean
                 let input = (row["input"] as? [String] ?? []).map { $0.lowercased() }
-                let supportsVision = input.contains("image")
-                let nonZDR = PiModelPolicy.isNonZDR(provider: provider, modelId: modelId)
-                allModels.append(
-                    CLIModelInfo(
-                        id: composite,
-                        displayName: name.isEmpty ? modelId : name,
-                        supportsVision: supportsVision,
-                        isNonZDR: nonZDR
-                    )
+                return CLIModelInfo(
+                    id: "\(provider)/\(modelId)",
+                    displayName: name.isEmpty ? modelId : name,
+                    supportsVision: input.contains("image"),
+                    isNonZDR: PiModelPolicy.isNonZDR(provider: provider, modelId: modelId)
                 )
             }
             allModels.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
             self.lock.withLock { self.cachedModels = allModels }
-            if settings.piStrictPrivacyBlockNonZDR {
-                return allModels.filter { !$0.isNonZDR }
-            }
-            return allModels
+            return settings.piStrictPrivacyBlockNonZDR ? allModels.filter { !$0.isNonZDR } : allModels
         }
     }
 
@@ -128,9 +97,7 @@ final class PiRPCClient: @unchecked Sendable {
             guard let split = PiModelPolicy.splitModelID(compositeModel) else {
                 throw Failure("Pi CLI invalid model ID '\(compositeModel)'. Expected 'provider/modelId'.")
             }
-
-            let isNonZDR = PiModelPolicy.isNonZDR(provider: split.provider, modelId: split.modelId)
-            if settings.piStrictPrivacyBlockNonZDR && isNonZDR {
+            if settings.piStrictPrivacyBlockNonZDR && PiModelPolicy.isNonZDR(provider: split.provider, modelId: split.modelId) {
                 throw Failure(
                     tr(
                         "已启用「阻止 non-ZDR 模型」，已跳过 \(compositeModel)。",
@@ -142,7 +109,6 @@ final class PiRPCClient: @unchecked Sendable {
                     )
                 )
             }
-
             let normalizedComposite = PiModelPolicy.normalizedComposite(compositeModel)
             if let jpeg, !jpeg.isEmpty,
                 let meta = self.lock.withLock({ self.cachedModels.first(where: { $0.id == normalizedComposite }) }),
@@ -152,40 +118,30 @@ final class PiRPCClient: @unchecked Sendable {
             }
 
             try await self.ensureConnected(settings: settings)
-
             _ = try await self.sendRPC(type: "new_session", payload: [:])
             let setModelResp = try await self.sendRPC(
                 type: "set_model",
                 payload: ["provider": split.provider, "modelId": split.modelId]
             )
             if setModelResp["success"] as? Bool == false {
-                let err = CLIErrorSanitizer.sanitize(setModelResp["error"] as? String, fallback: "set_model failed")
-                throw Failure(err)
+                throw Failure(CLIErrorSanitizer.sanitize(setModelResp["error"] as? String, fallback: "set_model failed"))
             }
 
             let thinking = (options.reasoningEffort?.clean).flatMap { $0.isEmpty ? nil : $0 }
                 ?? (options.isProactiveWatch ? settings.piWatchThinkingLevel : settings.piThinkingLevel)
             if !thinking.clean.isEmpty {
-                // Non-fatal if a selected model does not support thinking levels.
                 _ = try? await self.sendRPC(type: "set_thinking_level", payload: ["level": thinking.clean])
             }
 
-            var promptPayload: JSON = [
-                "message": self.renderPrompt(prompt)
-            ]
+            var promptPayload: JSON = ["message": self.renderPrompt(prompt)]
             if let jpeg, !jpeg.isEmpty {
-                promptPayload["images"] = [
-                    [
-                        "type": "image",
-                        "mimeType": "image/jpeg",
-                        "data": jpeg.base64EncodedString(),
-                    ]
-                ]
+                promptPayload["images"] = [["type": "image", "mimeType": "image/jpeg", "data": jpeg.base64EncodedString()]]
             }
 
             let turn = ActiveTurn()
             turn.onDelta = onDelta
             self.lock.withLock { self.activeTurn = turn }
+            self.transport.setTurnState(.turnRunning)
 
             return try await withTaskCancellationHandler {
                 do {
@@ -195,10 +151,7 @@ final class PiRPCClient: @unchecked Sendable {
                             turn.continuation = cont
                             return false
                         }
-                        if alreadyCancelled {
-                            cont.resume(throwing: CancellationError())
-                            return
-                        }
+                        if alreadyCancelled { cont.resume(throwing: CancellationError()); return }
                         Task {
                             do {
                                 let ack = try await self.sendRPC(type: "prompt", payload: promptPayload)
@@ -212,139 +165,50 @@ final class PiRPCClient: @unchecked Sendable {
                         }
                     }
                 } catch {
-                    self.lock.withLock {
-                        if self.activeTurn?.token == turn.token {
-                            self.activeTurn = nil
-                        }
-                    }
+                    self.lock.withLock { if self.activeTurn?.token == turn.token { self.activeTurn = nil } }
                     throw error
                 }
             } onCancel: {
-                self.lock.withLock {
-                    turn.cancelled = true
-                    self.needsRestartAfterAbort = true
+                self.lock.withLock { turn.cancelled = true }
+                let cancelGen = self.transport.markNeedsRestart()
+                let (_, abortId) = self.transport.reserveID(prefix: "abort-")
+                self.transport.sendRawJSON(["id": abortId, "type": "abort"])
+                self.finishActiveTurn(expectedToken: turn.token, result: .failure(CancellationError()), keepCancellingState: true)
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+                    self?.transport.stopIfGenerationMatches(cancelGen, graceMs: 150)
                 }
-                self.sendAbortCommand()
-                self.finishActiveTurn(expectedToken: turn.token, result: .failure(CancellationError()))
             }
         }
     }
 
-    func stop() async {
-        stopSync()
-    }
-
-    func stopSync() {
-        let (proc, handle, rpcs, turn) = lock.withLock {
-            let p = process
-            let h = stdinHandle
-            let pending = pendingRPC
-            let currentTurn = activeTurn
-            process = nil
-            stdinHandle = nil
-            currentKey = ""
-            needsRestartAfterAbort = false
-            pendingRPC.removeAll()
-            activeTurn = nil
-            return (p, h, pending, currentTurn)
-        }
-        try? handle?.close()
-        if let proc {
-            CLIProcessTermination.terminateSync(proc, graceMs: 400)
-        }
-        let err = Failure("Pi CLI stopped.")
-        for (_, cont) in rpcs {
-            cont.resume(throwing: err)
-        }
-        if let cont = turn?.continuation {
-            turn?.continuation = nil
-            cont.resume(throwing: CancellationError())
-        }
-    }
+    func stop() async { stopSync() }
+    func stopSync() { transport.stopSync(graceMs: 400) }
 
     private func ensureConnected(settings: Settings) async throws {
         let spec = try launchSpecProvider(settings)
         let key = "\(spec.executablePath)|\(spec.arguments.joined(separator: " "))"
-        let reusable = lock.withLock {
-            guard let proc = process, proc.isRunning, currentKey == key, !needsRestartAfterAbort else { return false }
-            return true
-        }
-        if reusable { return }
-
+        if transport.isReusable(key: key) { return }
         stopSync()
-
-        let proc = Process()
-        let inPipe = Pipe()
-        let outPipe = Pipe()
-        let errPipe = Pipe()
-        proc.executableURL = URL(fileURLWithPath: spec.executablePath)
-        proc.arguments = spec.arguments
-        proc.environment = spec.environment
-        proc.standardInput = inPipe
-        proc.standardOutput = outPipe
-        proc.standardError = errPipe
-
-        proc.terminationHandler = { [weak self, weak proc] finished in
-            guard let self, let proc else { return }
-            self.handleProcessExit(proc, status: finished.terminationStatus)
-        }
-
-        try proc.run()
-
-        lock.withLock {
-            self.process = proc
-            self.stdinHandle = inPipe.fileHandleForWriting
-            self.currentKey = key
-        }
-
-        startReaders(outPipe: outPipe, errPipe: errPipe, owner: proc)
+        try transport.start(
+            spec: spec,
+            key: key,
+            onLine: { [weak self] obj, owner in self?.handleIncoming(obj, owner: owner) },
+            onExit: { [weak self] msg in self?.failActiveTurnOnExit(msg) }
+        )
+        transport.markReady()
     }
 
-    private func startReaders(outPipe: Pipe, errPipe: Pipe, owner: Process) {
-        let outHandle = outPipe.fileHandleForReading
-        let errHandle = errPipe.fileHandleForReading
-        let thread = Thread { [weak self, weak owner] in
-            var framing = JSONLineFraming()
-            while true {
-                let chunk = outHandle.availableData
-                if chunk.isEmpty { break }
-                let lines = framing.append(chunk)
-                for line in lines {
-                    guard let self, let owner else { return }
-                    self.handleIncomingLine(line, owner: owner)
-                }
-            }
-            if let self, let owner {
-                self.handleProcessExit(owner, status: owner.isRunning ? -1 : owner.terminationStatus)
-            }
-        }
-        thread.name = "local.meetingme.pi.stdout"
-        thread.qualityOfService = .userInitiated
-        thread.start()
+    private func handleIncoming(_ obj: JSON, owner: Process) {
+        guard transport.owns(owner), let type = obj["type"] as? String else { return }
 
-        DispatchQueue.global(qos: .utility).async {
-            while !errHandle.availableData.isEmpty {}
-        }
-    }
-
-    private func handleIncomingLine(_ data: Data, owner: Process) {
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? JSON else { return }
-        let belongsToCurrent = lock.withLock { self.process === owner }
-        guard belongsToCurrent else { return }
-
-        guard let type = obj["type"] as? String else { return }
-
-        // Route RPC responses strictly by id so interleaved events never misalign responses.
         if type == "response", let id = obj["id"] as? String {
-            let cont = lock.withLock { pendingRPC.removeValue(forKey: id) }
-            guard let cont else { return }
-            if obj["success"] as? Bool == false, (obj["command"] as? String) != "set_model",
-                (obj["command"] as? String) != "prompt"
+            if obj["success"] as? Bool == false,
+                let cmd = obj["command"] as? String, cmd != "set_model", cmd != "prompt"
             {
                 let msg = CLIErrorSanitizer.sanitize(obj["error"] as? String, fallback: "Pi RPC error.")
-                cont.resume(throwing: Failure(msg))
+                transport.resolveRPC(id: id, result: .failure(Failure(msg)))
             } else {
-                cont.resume(returning: obj)
+                transport.resolveRPC(id: id, result: .success(obj))
             }
             return
         }
@@ -353,46 +217,38 @@ final class PiRPCClient: @unchecked Sendable {
         case "message_update":
             guard let ame = obj["assistantMessageEvent"] as? JSON,
                 (ame["type"] as? String) == "text_delta",
-                let delta = ame["delta"] as? String,
-                !delta.isEmpty
+                let delta = ame["delta"] as? String, !delta.isEmpty
             else { return }
-            let callback: (@MainActor (String) -> Void)? = lock.withLock {
+            let cb = lock.withLock { () -> (@MainActor (String) -> Void)? in
                 guard let turn = activeTurn, !turn.cancelled else { return nil }
                 turn.deltas += delta
                 return turn.onDelta
             }
-            if let callback {
-                Task { @MainActor in callback(delta) }
-            }
+            if let cb { Task { @MainActor in cb(delta) } }
+
         case "turn_end":
             let message = (obj["message"] as? JSON) ?? [:]
             let stopReason = (message["stopReason"] as? String) ?? ""
-            let errMsg = message["errorMessage"] as? String
-            var fallback = ""
-            if let content = message["content"] as? [JSON] {
-                fallback = content
-                    .filter { ($0["type"] as? String) == "text" }
-                    .compactMap { $0["text"] as? String }
-                    .joined()
-            }
+            let fallback = (message["content"] as? [JSON] ?? [])
+                .filter { ($0["type"] as? String) == "text" }
+                .compactMap { $0["text"] as? String }
+                .joined()
             lock.withLock {
                 guard let turn = activeTurn else { return }
                 if stopReason == "error" {
-                    turn.turnError = CLIErrorSanitizer.sanitize(errMsg, fallback: "Pi upstream model error.")
+                    turn.turnError = CLIErrorSanitizer.sanitize(message["errorMessage"] as? String, fallback: "Pi upstream model error.")
                 } else if stopReason == "aborted" {
                     turn.aborted = true
                 }
-                if !fallback.isEmpty {
-                    turn.fallbackText = fallback
-                }
+                if !fallback.isEmpty { turn.fallbackText = fallback }
             }
+
         case "agent_end":
-            let snapshot: (UUID, String, String?, Bool)? = lock.withLock {
+            let snap = lock.withLock { () -> (UUID, String, String?, Bool)? in
                 guard let turn = activeTurn else { return nil }
-                let text = turn.deltas.isEmpty ? turn.fallbackText : turn.deltas
-                return (turn.token, text, turn.turnError, turn.aborted || turn.cancelled)
+                return (turn.token, turn.deltas.isEmpty ? turn.fallbackText : turn.deltas, turn.turnError, turn.aborted || turn.cancelled)
             }
-            guard let (token, text, err, aborted) = snapshot else { return }
+            guard let (token, text, err, aborted) = snap else { return }
             if aborted {
                 finishActiveTurn(expectedToken: token, result: .failure(CancellationError()))
             } else if let err {
@@ -400,121 +256,47 @@ final class PiRPCClient: @unchecked Sendable {
             } else {
                 finishActiveTurn(expectedToken: token, result: .success(text))
             }
+
         default:
             break
         }
     }
 
-    private func finishActiveTurn(expectedToken: UUID, result: Result<String, Error>) {
-        let entry: (CheckedContinuation<String, Error>, Bool)? = lock.withLock {
+    private func finishActiveTurn(expectedToken: UUID, result: Result<String, Error>, keepCancellingState: Bool = false) {
+        let entry = lock.withLock { () -> (CheckedContinuation<String, Error>, Bool)? in
             guard let turn = activeTurn, turn.token == expectedToken else { return nil }
             activeTurn = nil
             guard let c = turn.continuation else { return nil }
             turn.continuation = nil
             return (c, turn.onDelta != nil)
         }
+        if !keepCancellingState { transport.setTurnState(.ready) }
         guard let (cont, flushOnMain) = entry else { return }
-        if flushOnMain {
-            Task { @MainActor in cont.resume(with: result) }
-        } else {
-            cont.resume(with: result)
-        }
+        if flushOnMain { Task { @MainActor in cont.resume(with: result) } } else { cont.resume(with: result) }
     }
 
-    private func handleProcessExit(_ exited: Process, status: Int32) {
-        let (owned, handle, rpcs, turn) = lock.withLock {
-            () -> (Bool, FileHandle?, [String: CheckedContinuation<JSON, Error>], ActiveTurn?) in
-            guard self.process === exited else { return (false, nil, [:], nil) }
-            self.process = nil
-            let h = self.stdinHandle
-            self.stdinHandle = nil
-            self.currentKey = ""
-            let pending = self.pendingRPC
-            self.pendingRPC.removeAll()
-            let t = self.activeTurn
-            self.activeTurn = nil
-            return (true, h, pending, t)
+    private func failActiveTurnOnExit(_ message: String) {
+        let entry = lock.withLock { () -> (CheckedContinuation<String, Error>, Bool)? in
+            guard let turn = activeTurn else { return nil }
+            activeTurn = nil
+            guard let c = turn.continuation else { return nil }
+            turn.continuation = nil
+            return (c, turn.cancelled)
         }
-        guard owned else { return }
-        try? handle?.close()
-        if exited.isRunning || !CLIProcessTermination.descendantPIDs(of: exited.processIdentifier).isEmpty {
-            CLIProcessTermination.terminateSync(exited, graceMs: 250)
-        }
-        let err = Failure("Pi CLI exited unexpectedly (code \(status)).")
-        for (_, cont) in rpcs {
-            cont.resume(throwing: err)
-        }
-        if let cont = turn?.continuation {
-            turn?.continuation = nil
-            cont.resume(throwing: turn?.cancelled == true ? CancellationError() : err)
-        }
+        guard let (cont, cancelled) = entry else { return }
+        cont.resume(throwing: cancelled ? CancellationError() : Failure(message))
     }
 
     private func sendRPC(type: String, payload: JSON) async throws -> JSON {
-        try Task.checkCancellation()
-        let id = lock.withLock { () -> String in
-            let current = nextID
-            nextID += 1
-            return "mm-\(current)"
-        }
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { cont in
-                let state = lock.withLock { () -> Int in
-                    if Task.isCancelled { return -1 }
-                    guard let proc = process, proc.isRunning else { return 0 }
-                    pendingRPC[id] = cont
-                    return 1
-                }
-                if state == -1 {
-                    cont.resume(throwing: CancellationError())
-                    return
-                }
-                guard state == 1 else {
-                    cont.resume(throwing: Failure("Pi CLI is not running."))
-                    return
-                }
-                var body = payload
-                body["id"] = id
-                body["type"] = type
-                sendRawJSON(body)
-            }
-        } onCancel: {
-            let cont = lock.withLock { () -> CheckedContinuation<JSON, Error>? in
-                needsRestartAfterAbort = true
-                return pendingRPC.removeValue(forKey: id)
-            }
-            cont?.resume(throwing: CancellationError())
-        }
-    }
-
-    private func sendAbortCommand() {
-        let id = lock.withLock { () -> String in
-            let current = nextID
-            nextID += 1
-            return "abort-\(current)"
-        }
-        sendRawJSON(["id": id, "type": "abort"])
-    }
-
-    private func sendRawJSON(_ object: JSON) {
-        guard JSONSerialization.isValidJSONObject(object),
-            var data = try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
-        else { return }
-        data.append(0x0A)
-        let handle = lock.withLock { self.stdinHandle }
-        guard let handle else { return }
-        writeQueue.async {
-            do {
-                try handle.write(contentsOf: data)
-            } catch {
-                // Broken pipe will trigger exit handling.
-            }
-        }
+        let (_, id) = transport.reserveID(prefix: "mm-")
+        var body = payload
+        body["id"] = id
+        body["type"] = type
+        return try await transport.sendRPC(id: id, object: body)
     }
 
     private func renderPrompt(_ prompt: Prompt) -> String {
-        var sections = [String]()
-        sections.append("[TASK INSTRUCTIONS]\n\(prompt.system)")
+        var sections = ["[TASK INSTRUCTIONS]\n\(prompt.system)"]
         if !prompt.prior.isEmpty {
             sections.append("[CONVERSATION HISTORY — reference only]")
             for msg in prompt.prior {

@@ -302,7 +302,7 @@ enum CLIProcessTermination {
             let rootAlive = process.isRunning
             let anyChildAlive = descendants.contains { kill($0, 0) == 0 }
             if !rootAlive && !anyChildAlive { break }
-            usleep(20_000)
+            usleep(2_000)
         }
         let remaining = Set(descendants + (rootPID > 0 ? descendantPIDs(of: rootPID) : []))
         for pid in remaining where kill(pid, 0) == 0 {
@@ -312,7 +312,7 @@ enum CLIProcessTermination {
             _ = kill(rootPID, SIGKILL)
             let killDeadline = Date().addingTimeInterval(0.3)
             while process.isRunning && Date() < killDeadline {
-                usleep(15_000)
+                usleep(2_000)
             }
         }
     }
@@ -383,7 +383,7 @@ enum CLIErrorSanitizer {
             options: .regularExpression
         )
         text = text.replacingOccurrences(
-            of: #"(sk-[A-Za-z0-9_\-]{12,})"#,
+            of: #"(sk-[^\s;,"']{12,})"#,
             with: "[redacted]",
             options: .regularExpression
         )

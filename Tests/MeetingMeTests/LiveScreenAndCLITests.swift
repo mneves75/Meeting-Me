@@ -38,13 +38,27 @@ final class LiveScreenAndCLITests: XCTestCase {
     private func waitForExit(_ pid: Int32, timeout: TimeInterval = 2.0) {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline && isProcessAlive(pid) {
-            usleep(25_000)
+            usleep(2_000)
         }
     }
 
+    private func waitForMarker(_ url: URL, containing needle: String? = nil, timeout: TimeInterval = 2.0) async -> String {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let text = try? String(contentsOf: url, encoding: .utf8),
+                !text.isEmpty,
+                needle == nil || text.contains(needle!)
+            {
+                return text
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
     private func makeTestImage(
-        width: Int = 960,
-        height: Int = 540,
+        width: Int = 480,
+        height: Int = 270,
         background: CGColor,
         accent: CGColor,
         title: String,
@@ -80,31 +94,31 @@ final class LiveScreenAndCLITests: XCTestCase {
         ctx.fill(CGRect(x: 44 + blurOffset, y: 56, width: 220, height: 6))
 
         let titleAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.boldSystemFont(ofSize: 42),
+            .font: NSFont.boldSystemFont(ofSize: 24),
             .foregroundColor: NSColor.white,
         ]
-        (title as NSString).draw(at: NSPoint(x: 44 + blurOffset, y: 78), withAttributes: titleAttrs)
+        (title as NSString).draw(at: NSPoint(x: 22 + blurOffset, y: 38), withAttributes: titleAttrs)
 
         let bodyFont = bodyLines.count >= 16
-            ? NSFont.monospacedSystemFont(ofSize: 18, weight: .regular)
-            : NSFont.systemFont(ofSize: 26, weight: .medium)
+            ? NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
+            : NSFont.systemFont(ofSize: 15, weight: .medium)
         let bodyAttrs: [NSAttributedString.Key: Any] = [
             .font: bodyFont,
             .foregroundColor: NSColor(white: 0.92, alpha: 1.0),
         ]
-        var y: CGFloat = 152
-        let step: CGFloat = bodyLines.count >= 16 ? 22 : 44
+        var y: CGFloat = 76
+        let step: CGFloat = bodyLines.count >= 16 ? 11 : 22
         for line in bodyLines {
-            (line as NSString).draw(at: NSPoint(x: 44 + blurOffset, y: y), withAttributes: bodyAttrs)
+            (line as NSString).draw(at: NSPoint(x: 22 + blurOffset, y: y), withAttributes: bodyAttrs)
             y += step
         }
 
         if let clockText {
             let clockAttrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .regular),
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .regular),
                 .foregroundColor: NSColor(white: 0.72, alpha: 1.0),
             ]
-            (clockText as NSString).draw(at: NSPoint(x: width - 90, y: height - 30), withAttributes: clockAttrs)
+            (clockText as NSString).draw(at: NSPoint(x: width - 54, y: height - 18), withAttributes: clockAttrs)
         }
 
         guard let image = ctx.makeImage() else {
@@ -194,7 +208,6 @@ final class LiveScreenAndCLITests: XCTestCase {
                 for i in range(0, len(raw), 7):
                     sys.stdout.buffer.write(raw[i:i+7])
                     sys.stdout.buffer.flush()
-                    time.sleep(0.002)
 
             denied = 0
             state = {}
@@ -315,6 +328,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                     send({"id": rid, "result": {"thread": {"id": "t-cancel"}}})
                 elif m == "turn/start":
                     send({"id": rid, "result": {"turn": {"id": "turn-c"}}})
+                    log("READY")
                     # Wait for interrupt
                     t0 = time.time()
                     while time.time() - t0 < 3:
@@ -338,7 +352,7 @@ final class LiveScreenAndCLITests: XCTestCase {
         let task = Task {
             try await client.runTurn(model: "gpt-6.2-astra", settings: s, prompt: Prompt(system: "sys", user: "hi"), jpeg: nil)
         }
-        try await Task.sleep(for: .milliseconds(250))
+        _ = await waitForMarker(logFile, containing: "READY")
         task.cancel()
         do {
             _ = try await task.value
@@ -346,8 +360,7 @@ final class LiveScreenAndCLITests: XCTestCase {
         } catch is CancellationError {
             // Expected
         }
-        try await Task.sleep(for: .milliseconds(150))
-        let logged = (try? String(contentsOf: logFile, encoding: .utf8)) ?? ""
+        let logged = await waitForMarker(logFile, containing: "INTERRUPTED")
         XCTAssertTrue(logged.contains("INTERRUPTED"), "Expected turn/interrupt to be delivered")
 
         // Verify crash recovery: kill PID externally, then listModels must respawn.
@@ -832,7 +845,6 @@ final class LiveScreenAndCLITests: XCTestCase {
             _ = try await codexEOF.listModels(settings: Settings())
             XCTFail("Expected EOF failure")
         } catch {}
-        try await Task.sleep(for: .milliseconds(300))
         XCTAssertNil(codexEOF.activePID)
 
         // 2. Codex descendant orphan must be killed on stop()
@@ -840,14 +852,8 @@ final class LiveScreenAndCLITests: XCTestCase {
             (CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [eofScript.path, "orphan"], environment: ProcessInfo.processInfo.environment), nil)
         }
         let orphanTask = Task { try await codexOrphan.listModels(settings: Settings()) }
-        var spawnedPID: Int32 = 0
-        for _ in 0..<40 {
-            if let txt = try? String(contentsOf: childPidFile, encoding: .utf8).clean, let p = Int32(txt) {
-                spawnedPID = p
-                break
-            }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        let spawnedCodexStr = await waitForMarker(childPidFile)
+        let spawnedPID = Int32(spawnedCodexStr.clean) ?? 0
         XCTAssertGreaterThan(spawnedPID, 0, "Expected fake CLI to spawn /bin/sleep child")
         let codexParentPID = try XCTUnwrap(codexOrphan.activePID)
         XCTAssertTrue(
@@ -875,32 +881,29 @@ final class LiveScreenAndCLITests: XCTestCase {
             CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [eofScript.path, "orphan"], environment: ProcessInfo.processInfo.environment)
         }
         let piOrphanTask = Task { try await piOrphan.listModels(settings: Settings()) }
-        spawnedPID = 0
-        for _ in 0..<40 {
-            if let txt = try? String(contentsOf: childPidFile, encoding: .utf8).clean, let p = Int32(txt) {
-                spawnedPID = p
-                break
-            }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        XCTAssertGreaterThan(spawnedPID, 0)
+        let spawnedPiStr = await waitForMarker(childPidFile)
+        let piSpawnedPID = Int32(spawnedPiStr.clean) ?? 0
+        XCTAssertGreaterThan(piSpawnedPID, 0)
         let piParentPID = try XCTUnwrap(piOrphan.activePID)
         XCTAssertTrue(
-            CLIProcessTermination.descendantPIDs(of: piParentPID).contains(spawnedPID),
-            "proc_listchildpids must detect live Pi descendant \(spawnedPID)"
+            CLIProcessTermination.descendantPIDs(of: piParentPID).contains(piSpawnedPID),
+            "proc_listchildpids must detect live Pi descendant \(piSpawnedPID)"
         )
         await piOrphan.stop()
         piOrphanTask.cancel()
         _ = try? await piOrphanTask.value
-        waitForExit(spawnedPID, timeout: 2.0)
-        XCTAssertFalse(isProcessAlive(spawnedPID), "Pi descendant orphan must be terminated")
+        waitForExit(piSpawnedPID, timeout: 2.0)
+        XCTAssertFalse(isProcessAlive(piSpawnedPID), "Pi descendant orphan must be terminated")
     }
 
     func testRegressionCancelDuringPreTurnRPCAndNoTempJPEGLeak() async throws {
+        let marker = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("preturn-\(UUID().uuidString).flag")
+        addTeardownBlock { try? FileManager.default.removeItem(at: marker) }
         let script = try writeFakeScript(
             """
             #!/usr/bin/env python3
             import json, sys, time
+            marker = \(String(reflecting: marker.path))
             for line in sys.stdin:
                 msg = json.loads(line)
                 m = msg.get("method") or msg.get("type")
@@ -909,11 +912,10 @@ final class LiveScreenAndCLITests: XCTestCase {
                     sys.stdout.write(json.dumps({"id": rid, "result": {"codexHome": "/tmp/x"}}) + "\\n")
                     sys.stdout.flush()
                 elif m in ("thread/start", "new_session"):
+                    with open(marker, "a") as f: f.write(m + "\\n")
                     time.sleep(10)
             """
         )
-
-        let tmpBefore = Set((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? [])
 
         let codex = CodexAppServerClient { _ in
             (CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path], environment: ProcessInfo.processInfo.environment), nil)
@@ -926,7 +928,8 @@ final class LiveScreenAndCLITests: XCTestCase {
                 jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9])
             )
         }
-        try await Task.sleep(for: .milliseconds(200))
+        _ = await waitForMarker(marker, containing: "thread/start")
+        let codexSandbox = codex.currentSandboxPath
         codexTask.cancel()
         let start = Date()
         do {
@@ -934,7 +937,14 @@ final class LiveScreenAndCLITests: XCTestCase {
             XCTFail("Expected CancellationError")
         } catch is CancellationError {}
         XCTAssertLessThan(Date().timeIntervalSince(start), 1.0, "Cancel during thread/start must not hang")
+        if let codexSandbox {
+            let contents = (try? FileManager.default.contentsOfDirectory(atPath: codexSandbox)) ?? []
+            XCTAssertTrue(contents.isEmpty, "Temp JPEG must not be written before thread/start completes: \(contents)")
+        }
         await codex.stop()
+        if let codexSandbox {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: codexSandbox), "Sandbox dir must be removed on stop()")
+        }
 
         let pi = PiRPCClient { _ in
             CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path], environment: ProcessInfo.processInfo.environment)
@@ -947,7 +957,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                 jpeg: nil
             )
         }
-        try await Task.sleep(for: .milliseconds(200))
+        _ = await waitForMarker(marker, containing: "new_session")
         piTask.cancel()
         let piStart = Date()
         do {
@@ -956,10 +966,6 @@ final class LiveScreenAndCLITests: XCTestCase {
         } catch is CancellationError {}
         XCTAssertLessThan(Date().timeIntervalSince(piStart), 1.0, "Cancel during new_session must not hang")
         await pi.stop()
-
-        let tmpAfter = Set((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? [])
-        let leakedSandboxes = tmpAfter.subtracting(tmpBefore).filter { $0.hasPrefix("meeting-me-codex-sandbox-") }
-        XCTAssertTrue(leakedSandboxes.isEmpty, "Sandbox temp dirs leaked: \(leakedSandboxes)")
     }
 
     func testRegressionCodexErrorIgnoresOtherThreadAndWillRetry() async throws {
