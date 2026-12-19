@@ -52,14 +52,15 @@ struct KeyBinding: Codable, Equatable {
 
 enum Shortcut {
     static let actions = Action.meeting + Action.pictures
-    static let ids = Array(1...5) + actions.indices.map { 10 + $0 }
+    static let ids = Array(1...6) + actions.indices.map { 10 + $0 }
     static func title(_ id: Int, in lang: AppLanguage = L10n.current) -> String {
         switch id {
-        case 1: return tr("隐藏或恢复窗口", en: "Hide or Show Window", fr: "Masquer ou afficher la fenêtre", es: "Ocultar o mostrar ventana", in: lang)
-        case 2: return tr("切换鼠标直通", en: "Toggle Click-Through", fr: "Basculer le clic traversant", es: "Alternar paso de clic", in: lang)
-        case 3: return tr("框选并立即发送", en: "Capture Region & Send", fr: "Capturer une zone et envoyer", es: "Capturar área y enviar", in: lang)
-        case 4: return tr("限时隐藏", en: "Hide Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", in: lang)
-        case 5: return tr("按住反转鼠标直通", en: "Hold to Invert Click-Through", fr: "Maintenir pour inverser le clic", es: "Mantener para invertir paso de clic", in: lang)
+        case 1: return tr("隐藏或恢复窗口", en: "Hide or Show Window", fr: "Masquer ou afficher la fenêtre", es: "Ocultar o mostrar ventana", pt: "Ocultar ou mostrar janela", in: lang)
+        case 2: return tr("切换鼠标直通", en: "Toggle Click-Through", fr: "Basculer le clic traversant", es: "Alternar paso de clic", pt: "Alternar clique atravessante", in: lang)
+        case 3: return tr("框选并立即发送", en: "Capture Region & Send", fr: "Capturer une zone et envoyer", es: "Capturar área y enviar", pt: "Capturar área e enviar", in: lang)
+        case 4: return tr("限时隐藏", en: "Hide Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", pt: "Ocultar brevemente", in: lang)
+        case 5: return tr("按住反转鼠标直通", en: "Hold to Invert Click-Through", fr: "Maintenir pour inverser le clic", es: "Mantener para invertir paso de clic", pt: "Segurar para inverter clique atravessante", in: lang)
+        case 6: return tr("切换零焦点模式", en: "Toggle Zero-Focus", fr: "Basculer Zero-Focus", es: "Alternar Zero-Focus", pt: "Alternar Zero-Focus", in: lang)
         default: return actions[id - 10].title(in: lang)
         }
     }
@@ -81,6 +82,7 @@ enum Shortcut {
                 key: keys[s.hideKey], modifiers: legacy(s.hideModifiers),
                 name: ["H", "T", "S", "B", "G", "空格"][s.hideKey])
         case 5: return .init(key: kVK_Escape, modifiers: shiftKey, name: "Esc")
+        case 6: return .init(key: kVK_ANSI_F, modifiers: standard, name: "F")
         default:
             let keys = [
                 kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8,
@@ -291,7 +293,7 @@ struct ShortcutEditor: View {
                 }
             }
             Section(tr("全局", en: "Global", fr: "Global", es: "Global", in: l)) { row(1, in: l) }
-            Section(tr("会议期间", en: "During Meeting", fr: "Pendant la réunion", es: "Durante la reunión", in: l)) { ForEach([2, 5, 4, 3], id: \.self) { row($0, in: l) } }
+            Section(tr("会议期间", en: "During Meeting", fr: "Pendant la réunion", es: "Durante la reunión", pt: "Durante a apresentação", in: l)) { ForEach([2, 5, 6, 4, 3], id: \.self) { row($0, in: l) } }
             Section(tr("提问与截图", en: "Ask & Screenshots", fr: "Questions et captures", es: "Preguntas y capturas", in: l)) { ForEach(Shortcut.ids.filter { $0 >= 10 }, id: \.self) { row($0, in: l) } }
         }.formStyle(.grouped)
             .onAppear { keys.reset(s, checkAll: true) }

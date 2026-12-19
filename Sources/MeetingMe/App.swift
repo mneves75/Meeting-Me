@@ -17,14 +17,18 @@ import SwiftUI
         withExtendedLifetime(windows) { app.run() }
     }
 }
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
 final class FloatingPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    var allowsKeyFocus: Bool = true
+    override var canBecomeKey: Bool { allowsKeyFocus }
     override var canBecomeMain: Bool { false }
     // A hosting view installed as the window root resets AppKit's size limits
     // during layout. Keep the frame under AppKit control across caption updates.
     func host<Content: View>(_ content: Content) {
         let container = NSView(frame: NSRect(origin: .zero, size: frame.size))
-        let host = NSHostingView(rootView: content)
+        let host = FirstMouseHostingView(rootView: content)
         host.sizingOptions = []
         host.frame = container.bounds
         host.autoresizingMask = [.width, .height]
@@ -81,6 +85,7 @@ final class FloatingPanel: NSPanel {
         panel.title = "Meeting Me"; panel.isReleasedWhenClosed = false; panel.isOpaque = false;
         panel.backgroundColor = .clear
         panel.level = .floating; panel.hidesOnDeactivate = false; panel.becomesKeyOnlyIfNeeded = true
+        panel.allowsKeyFocus = !session.settings.zeroFocus
         panel.isMovableByWindowBackground = false; panel.hasShadow = true; panel.isExcludedFromWindowsMenu = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
         panel.host(Overlay(s: session))
@@ -92,6 +97,7 @@ final class FloatingPanel: NSPanel {
         subtitles.title = L10n.subtitlesWindowTitle(in: session.lang); subtitles.isReleasedWhenClosed = false; subtitles.isOpaque = false
         subtitles.backgroundColor = .clear; subtitles.level = .floating; subtitles.hidesOnDeactivate = false;
         subtitles.becomesKeyOnlyIfNeeded = true
+        subtitles.allowsKeyFocus = !session.settings.zeroFocus
         subtitles.collectionBehavior = panel.collectionBehavior; subtitles.isExcludedFromWindowsMenu = true
         subtitles.host(SubtitleOverlay(s: session))
         subtitles.minSize = NSSize(width: 330, height: 90); subtitles.center();
@@ -176,17 +182,16 @@ final class FloatingPanel: NSPanel {
     }
     func updateIcon() {
         let icon = session.settings.stealth ? session.settings.stealthIcon : session.settings.normalIcon
-        switch icon {
-        case .activity:
-            NSApp.applicationIconImage = NSWorkspace.shared.icon(
-                forFile: "/System/Applications/Utilities/Activity Monitor.app")
-        case .finder:
-            NSApp.applicationIconImage = NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app")
-        case .launch, .meeting:
-            if let url = Bundle.main.url(forResource: icon == .launch ? "Launch" : "AppIcon", withExtension: "icns")
-            {
-                NSApp.applicationIconImage = NSImage(contentsOf: url)
-            }
+        let resourceName = (icon == .meeting && !session.settings.stealth) ? "AppIcon" : "Launch"
+        if let url = Bundle.main.url(forResource: resourceName, withExtension: "icns") {
+            NSApp.applicationIconImage = NSImage(contentsOf: url)
+        }
+    }
+    private func syncActivationPolicy() {
+        let hideDock = session.settings.stealth && session.settings.hideDockIcon && !(main?.isVisible ?? false)
+        let desired: NSApplication.ActivationPolicy = hideDock ? .accessory : .regular
+        if NSApp.activationPolicy() != desired {
+            NSApp.setActivationPolicy(desired)
         }
     }
     private func applyWindowMetadata() {
@@ -202,10 +207,12 @@ final class FloatingPanel: NSPanel {
         applyWindowMetadata()
         main.collectionBehavior = on ? [.transient, .ignoresCycle] : []
         main.isExcludedFromWindowsMenu = on
+        syncActivationPolicy()
         protect()
     }
     private func protect() {
         let stealth = session.settings.stealth
+        let allowKey = !session.settings.zeroFocus
         if status != nil && status.isVisible == stealth { status.isVisible = !stealth }
         // Reapply even if AppKit still reports .none. Activation, display and
         // Space transitions can invalidate the compositor's previous setting.
@@ -232,7 +239,17 @@ final class FloatingPanel: NSPanel {
             }
         }
         for window in [panel, subtitles].compactMap({ $0 }) {
+            window.allowsKeyFocus = allowKey
             window.ignoresMouseEvents = session.passThrough
+            if !allowKey && window.isKeyWindow {
+                window.resignKey()
+            }
+        }
+        if let menu = panelMenu {
+            menu.allowsKeyFocus = allowKey
+            if !allowKey && menu.isKeyWindow {
+                menu.resignKey()
+            }
         }
     }
     private func invalidateReveal() {
@@ -264,6 +281,7 @@ final class FloatingPanel: NSPanel {
         if !session.recording { panel.orderOut(nil); subtitles.orderOut(nil) }
         if main.isMiniaturized { main.deminiaturize(nil) }
         clampWindowOnScreen(main, minWidth: main.minSize.width, preferredScreen: main.screen ?? NSScreen.main)
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         protect(); main.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); protect()
     }
     func finishedMeeting(autoStopped: Bool = false) {
@@ -272,6 +290,7 @@ final class FloatingPanel: NSPanel {
         invalidateReveal(); panel.orderOut(nil); subtitles.orderOut(nil)
         if stayHidden {
             if !main.isVisible { hidden = true }
+            syncActivationPolicy()
             protect()
         } else {
             showMain()
@@ -292,6 +311,7 @@ final class FloatingPanel: NSPanel {
         protect()
         other.orderOut(nil)
         main.orderOut(nil)
+        syncActivationPolicy()
     }
     func switchOverlay() {
         closePanelMenu()
@@ -316,6 +336,7 @@ final class FloatingPanel: NSPanel {
             where window.isVisible && window.canBecomeKey && window.sheetParent == nil {
                 window.orderOut(nil)
             }
+            syncActivationPolicy()
         }
     }
     @objc func hideBriefly() {
@@ -430,12 +451,13 @@ final class FloatingPanel: NSPanel {
         presentProtectedPopover(kind: .rag, anchor: current, content: RAGQuickMenu(s: session))
     }
     private func presentProtectedPopover<Content: View>(kind: PanelPopover, anchor: NSWindow, content: Content) {
-        let body = NSHostingView(rootView: content)
+        let body = FirstMouseHostingView(rootView: content)
         let menu = FloatingPanel(
             contentRect: NSRect(origin: .zero, size: body.fittingSize),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         // Set protection before attaching the child, which can itself order it on screen.
         menu.sharingType = .none
+        menu.allowsKeyFocus = !session.settings.zeroFocus
         menu.isReleasedWhenClosed = false; menu.isExcludedFromWindowsMenu = true
         menu.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
         menu.level = NSWindow.Level(rawValue: max(anchor.level.rawValue, NSWindow.Level.floating.rawValue))
@@ -446,7 +468,12 @@ final class FloatingPanel: NSPanel {
         panelMenuAnchor = anchor
         positionPanelMenu()
         anchor.addChildWindow(menu, ordered: .above)
-        menu.makeKeyAndOrderFront(nil); protect()
+        if session.settings.zeroFocus {
+            menu.orderFrontRegardless()
+        } else {
+            menu.makeKeyAndOrderFront(nil)
+        }
+        protect()
         if let local = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseUp, .rightMouseDown, .keyDown],
             handler: {
@@ -491,7 +518,7 @@ final class FloatingPanel: NSPanel {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if session.recording {
             showOverlay()
-            if !session.passThrough {
+            if !session.passThrough && !session.settings.zeroFocus {
                 protect()
                 current.makeKeyAndOrderFront(nil)
                 NSApp.activate(ignoringOtherApps: true)
@@ -627,6 +654,7 @@ final class FloatingPanel: NSPanel {
         guard session.recording, !session.changing else { return }
         if id == 2 { togglePass(); return }
         if id == 5 { beginHold(); return }
+        if id == 6 { toggleZeroFocus(); return }
         if id == 4 { hideBriefly(); return }
         guard !session.settings.subtitles else { return }
         if id == 3 { selectRegion(); return }
@@ -639,6 +667,16 @@ final class FloatingPanel: NSPanel {
         }
     }
     @objc func togglePass() { setPassThrough(!session.passThrough) }
+    @objc func toggleZeroFocus() {
+        session.settings.zeroFocus.toggle()
+        protect()
+        let l = session.lang
+        session.flash(
+            session.settings.zeroFocus
+                ? tr("Zero-Focus 已开启：点击面板不会抢走浏览器焦点", en: "Zero-Focus enabled: panel clicks will not steal browser focus", fr: "Zero-Focus activé : aucun vol de focus", es: "Zero-Focus activado: no roba foco al navegador", pt: "Zero-Focus ativo: cliques no painel não tiram o foco do navegador", in: l)
+                : tr("Zero-Focus 已临时解锁：可在面板中输入文字", en: "Zero-Focus unlocked: typing enabled in panel", fr: "Zero-Focus déverrouillé : saisie active", es: "Zero-Focus desbloqueado: escritura habilitada", pt: "Zero-Focus desbloqueado: digitação liberada no painel", in: l)
+        )
+    }
     private func beginHold() {
         guard holdOriginal == nil else { return }
         holdOriginal = session.passThrough

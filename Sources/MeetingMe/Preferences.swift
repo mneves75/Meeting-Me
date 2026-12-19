@@ -949,13 +949,32 @@ struct IconSettings: View {
     @ObservedObject var s: Session
     var body: some View {
         let l = s.lang
-        Section(tr("Dock 图标", en: "Dock Icon", fr: "Icône du Dock", es: "Icono del Dock", in: l)) {
-            Picker(tr("普通模式", en: "Normal Mode", fr: "Mode normal", es: "Modo normal", in: l), selection: $s.settings.normalIcon) {
-                ForEach(DockIcon.allCases, id: \.self) { Text($0.title(in: l)).tag($0) }
+        Section(tr("隐身与焦点保护", en: "Stealth & Focus Protection", fr: "Mode discret et focus", es: "Modo oculto y foco", pt: "Foco e privacidade da janela", in: l)) {
+            Toggle(
+                tr("严格零焦点模式（Zero-Focus）", en: "Strict Zero-Focus Mode", fr: "Mode Zero-Focus strict", es: "Modo Zero-Focus estricto", pt: "Modo Zero-Focus estrito", in: l),
+                isOn: $s.settings.zeroFocus
+            )
+            Text(tr(
+                "开启后悬浮窗与弹出菜单不会成为活动窗口，点击按钮不会触发浏览器 window.onblur。需要打字提问时按 ⌃⌥F 临时解锁，或使用手机 Companion。",
+                en: "Prevents the floating overlay and popovers from becoming key windows so clicks never trigger browser window.onblur. Press ⌃⌥F to unlock typing temporarily, or use the LAN Companion.",
+                fr: "Empêche la fenêtre flottante de prendre le focus clavier du navigateur. Utilise ⌃⌥F pour saisir temporairement ou le Companion LAN.",
+                es: "Evita que el panel robe el foco del navegador. Pulsa ⌃⌥F para escribir temporalmente o usa el Companion LAN.",
+                pt: "Impede que o painel flutuante e os popovers virem janela ativa, evitando disparar window.onblur no navegador. Pressione ⌃⌥F para liberar digitação temporariamente ou use o Companion no celular.",
+                in: l)).font(.caption).foregroundStyle(.secondary)
+            Toggle(
+                tr("隐身模式下隐藏 Dock 图标", en: "Hide Dock Icon in Stealth Mode", fr: "Masquer l'icône du Dock en mode discret", es: "Ocultar icono del Dock en modo oculto", pt: "Ocultar ícone do Dock no modo oculto", in: l),
+                isOn: $s.settings.hideDockIcon
+            )
+            Picker(tr("普通模式图标", en: "Normal Mode Icon", fr: "Icône mode normal", es: "Icono modo normal", pt: "Ícone no modo normal", in: l), selection: $s.settings.normalIcon) {
+                ForEach(DockIcon.cleanCases, id: \.self) { Text($0.title(in: l)).tag($0) }
             }
-            Picker(tr("隐身模式", en: "Stealth Mode", fr: "Mode discret", es: "Modo oculto", in: l), selection: $s.settings.stealthIcon) {
-                ForEach([DockIcon.launch, .activity, .finder], id: \.self) { Text($0.title(in: l)).tag($0) }
-            }
+            Text(tr(
+                "提示：在 macOS 15+ 中，浏览器 ScreenCaptureKit 全屏共享可能忽略 sharingType = .none。共享屏幕时建议仅共享标签页/窗口，或按 ⌃⌥M 隐藏小窗并使用 Companion。",
+                en: "Note: On macOS 15+, browser ScreenCaptureKit full-display sharing may ignore sharingType = .none. Prefer sharing a single tab/window, or hide the overlay (⌃⌥M) and use the LAN Companion.",
+                fr: "Note : sur macOS 15+, le partage d'écran complet via ScreenCaptureKit peut ignorer sharingType = .none. Privilégie le partage d'onglet/fenêtre ou masque le panneau (⌃⌥M) avec le Companion.",
+                es: "Nota: en macOS 15+, compartir pantalla completa con ScreenCaptureKit puede ignorar sharingType = .none. Comparte solo pestaña/ventana u oculta el panel (⌃⌥M) usando el Companion.",
+                pt: "Aviso honesto: no macOS 15+, o compartilhamento de tela inteira via ScreenCaptureKit (Chrome/Safari) pode ignorar sharingType = .none. Ao compartilhar tela, prefira compartilhar só a aba/janela ou oculte o painel (⌃⌥M) e use o Companion no celular.",
+                in: l)).font(.caption).foregroundStyle(.orange)
         }
     }
 }

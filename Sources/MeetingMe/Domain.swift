@@ -426,12 +426,11 @@ struct ModelRoute: Codable, Identifiable, Equatable {
 }
 enum DockIcon: String, Codable, CaseIterable {
     case meeting = "Meeting Me", launch = "Launch", activity = "活动监视器", finder = "访达"
+    static let cleanCases: [DockIcon] = [.meeting, .launch]
     func title(in lang: AppLanguage) -> String {
         switch self {
         case .meeting: return "Meeting Me"
-        case .launch: return "Launch"
-        case .activity: return tr("活动监视器", en: "Activity Monitor", fr: "Moniteur d'activité", es: "Monitor de Actividad", in: lang)
-        case .finder: return tr("访达", en: "Finder", fr: "Finder", es: "Finder", in: lang)
+        case .launch, .activity, .finder: return "Launch"
         }
     }
 }
@@ -528,6 +527,7 @@ struct Settings: Codable {
     var micTranslator = Translator.defaultMicEngine()
     var directMic = false, subtitles = false
     var normalIcon = DockIcon.meeting, stealthIcon = DockIcon.launch
+    var zeroFocus = true, hideDockIcon = true
     var backupASR = ASR.mlx
     var resolvedLanguage: AppLanguage { uiLanguage.resolved }
     var effectiveTranslationPrompt: String {

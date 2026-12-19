@@ -257,7 +257,13 @@ struct PanelHeader: View {
                     s.windows?.setPassThrough(!s.passThrough)
                 } label: {
                     Image(systemName: "cursorarrow")
-                }.accessibilityLabel(tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", in: l))
+                }.accessibilityLabel(tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", pt: "Clique atravessante", in: l))
+                Button {
+                    s.windows?.toggleZeroFocus()
+                } label: {
+                    Image(systemName: s.settings.zeroFocus ? "lock.shield.fill" : "lock.open")
+                        .foregroundStyle(s.settings.zeroFocus ? (s.settings.light ? Color.jade : Color.mintInk) : .primary)
+                }.accessibilityLabel(tr("切换零焦点模式", en: "Toggle Zero-Focus", fr: "Basculer Zero-Focus", es: "Alternar Zero-Focus", pt: "Alternar Zero-Focus (impede perder foco do navegador)", in: l))
             }
             Button {
                 s.toggleTranslation()

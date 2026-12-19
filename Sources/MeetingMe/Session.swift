@@ -59,7 +59,12 @@ enum Page: Hashable { case home, documents, settings, history }
             }
             if settings.mode != oldValue.mode || settings.showMic != oldValue.showMic { sourceCache = nil }
             if settings.translationLineBreaks != oldValue.translationLineBreaks { targetCache = nil }
-            if settings.stealth != oldValue.stealth { windows?.privacy() }
+            if settings.stealth != oldValue.stealth
+                || settings.zeroFocus != oldValue.zeroFocus
+                || settings.hideDockIcon != oldValue.hideDockIcon
+            {
+                windows?.privacy()
+            }
             if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
             if settings.asr != oldValue.asr { prepareMLX() }
             if settings.translator != oldValue.translator
