@@ -226,6 +226,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
     }
 
     func start(bindLAN: Bool, port: UInt16) async throws -> UInt16 {
+        try Task.checkCancellation()
         let token = Self.generateToken()
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
@@ -235,68 +236,103 @@ final class RemoteCompanionServer: @unchecked Sendable {
 
         let newListener = try NWListener(using: params)
 
-        return try await withCheckedThrowingContinuation { continuation in
-            final class StartGate: @unchecked Sendable {
-                private let lock = NSLock()
-                private var resumed = false
-                func finish(_ work: () -> Void) {
-                    lock.lock()
-                    defer { lock.unlock() }
-                    guard !resumed else { return }
-                    resumed = true
-                    work()
-                }
+        final class StartGate: @unchecked Sendable {
+            private let lock = NSLock()
+            private var resumed = false
+            private var cancelled = false
+            func markCancelled() {
+                lock.lock()
+                cancelled = true
+                lock.unlock()
             }
-            let gate = StartGate()
+            var isCancelled: Bool {
+                lock.lock()
+                defer { lock.unlock() }
+                return cancelled
+            }
+            func finish(_ work: () -> Void) {
+                lock.lock()
+                defer { lock.unlock() }
+                guard !resumed else { return }
+                resumed = true
+                work()
+            }
+        }
+        let gate = StartGate()
 
-            newListener.stateUpdateHandler = { [weak self, weak newListener] state in
-                guard let self, let newListener else { return }
-                switch state {
-                case .ready:
-                    guard self.listener === newListener else {
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                newListener.stateUpdateHandler = { [weak self, weak newListener] state in
+                    guard let self, let newListener else { return }
+                    switch state {
+                    case .ready:
+                        guard !gate.isCancelled, self.listener === newListener else {
+                            if self.listener === newListener {
+                                self.teardownLocked()
+                            } else {
+                                newListener.cancel()
+                            }
+                            gate.finish {
+                                continuation.resume(throwing: CancellationError())
+                            }
+                            return
+                        }
+                        guard let boundPort = newListener.port?.rawValue else {
+                            self.teardownLocked()
+                            gate.finish {
+                                continuation.resume(throwing: Failure("Companion listener started without a bound port."))
+                            }
+                            return
+                        }
+                        self.currentPort = boundPort
+                        self.startHeartbeat()
+                        gate.finish {
+                            continuation.resume(returning: boundPort)
+                        }
+                    case .failed(let error):
+                        if self.listener === newListener {
+                            self.teardownLocked()
+                        }
+                        gate.finish {
+                            continuation.resume(throwing: error)
+                        }
+                    case .cancelled:
+                        gate.finish {
+                            continuation.resume(throwing: CancellationError())
+                        }
+                    default:
+                        break
+                    }
+                }
+
+                newListener.newConnectionHandler = { [weak self] connection in
+                    self?.accept(connection)
+                }
+
+                self.queue.async {
+                    guard !gate.isCancelled, !Task.isCancelled else {
+                        newListener.cancel()
                         gate.finish {
                             continuation.resume(throwing: CancellationError())
                         }
                         return
                     }
-                    guard let boundPort = newListener.port?.rawValue else {
-                        self.teardownLocked()
-                        gate.finish {
-                            continuation.resume(throwing: Failure("Companion listener started without a bound port."))
-                        }
-                        return
-                    }
-                    self.currentPort = boundPort
-                    self.startHeartbeat()
-                    gate.finish {
-                        continuation.resume(returning: boundPort)
-                    }
-                case .failed(let error):
-                    if self.listener === newListener {
-                        self.teardownLocked()
-                    }
-                    gate.finish {
-                        continuation.resume(throwing: error)
-                    }
-                case .cancelled:
-                    gate.finish {
-                        continuation.resume(throwing: CancellationError())
-                    }
-                default:
-                    break
+                    self.teardownLocked()
+                    self.currentToken = token
+                    self.currentBindLAN = bindLAN
+                    self.listener = newListener
+                    newListener.start(queue: self.queue)
                 }
             }
-
-            newListener.newConnectionHandler = { [weak self] connection in
-                self?.accept(connection)
-            }
-
-            self.queue.async {
-                self.teardownLocked()
-                self.currentToken = token
-                self.currentBindLAN = bindLAN
-                self.listener = newListener
-                newListener.start(queue: self.queue)
+        } onCancel: {
+            gate.markCancelled()
+            self.queue.async { [weak self, weak newListener] in
+                guard let self, let newListener else { return }
+                if self.listener === newListener {
+                    self.teardownLocked()
+                } else {
+                    newListener.cancel()
+                }
             }
         }
     }

@@ -665,8 +665,10 @@ enum Page: Hashable { case home, documents, settings, history }
         companionStartTask = Task { [weak self] in
             guard let self else { return }
             do {
+                try Task.checkCancellation()
                 let bound = try await self.companion.start(bindLAN: bindLAN, port: port)
                 guard !Task.isCancelled, self.companionStartGeneration == generation, self.settings.remoteCompanionEnabled else {
+                    if !self.settings.remoteCompanionEnabled { self.companion.stop() }
                     return
                 }
                 self.companionRunning = true
@@ -733,7 +735,7 @@ enum Page: Hashable { case home, documents, settings, history }
         guard companionRunning, companionBroadcastTask == nil else { return }
         companionBroadcastTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(80))
-            guard let self else { return }
+            guard !Task.isCancelled, let self else { return }
             self.companionBroadcastTask = nil
             guard self.companionRunning else { return }
             self.companion.broadcastState(self.companionSnapshot())
