@@ -211,9 +211,12 @@ struct AskBar: View {
                 .frame(maxWidth: 140, alignment: .leading)
                 .disabled(s.busy || s.settings.enabledRoutes.isEmpty)
                 TextField(
-                    tr("结合会议内容提问…", en: "Ask about the meeting...", fr: "Poser une question sur la réunion…", es: "Pregunta sobre la reunión…", in: l),
+                    (inPanel && s.settings.zeroFocus)
+                        ? tr("零焦点已锁定（按 ⌃⌥F 输入或用手机端）", en: "Zero-Focus locked (⌃⌥F to type or use Companion)", fr: "Zero-Focus verrouillé (⌃⌥F ou Companion)", es: "Zero-Focus bloqueado (⌃⌥F o Companion)", pt: "Zero-Focus ativo (⌃⌥F p/ digitar ou use Companion)", in: l)
+                        : tr("结合会议内容提问…", en: "Ask about the meeting...", fr: "Poser une question sur la réunion…", es: "Pregunta sobre la reunión…", pt: "Pergunte sobre a apresentação...", in: l),
                     text: $s.question, axis: .vertical
                 ).lineLimit(1...4).textFieldStyle(.plain)
+                    .disabled(inPanel && s.settings.zeroFocus)
                     .onSubmit { s.ask(.chat) }
                 Button {
                     s.ask(.chat)

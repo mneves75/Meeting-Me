@@ -17,14 +17,18 @@ import SwiftUI
         withExtendedLifetime(windows) { app.run() }
     }
 }
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
 final class FloatingPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    var allowsKeyFocus: Bool = true
+    override var canBecomeKey: Bool { allowsKeyFocus }
     override var canBecomeMain: Bool { false }
     // A hosting view installed as the window root resets AppKit's size limits
     // during layout. Keep the frame under AppKit control across caption updates.
     func host<Content: View>(_ content: Content) {
         let container = NSView(frame: NSRect(origin: .zero, size: frame.size))
-        let host = NSHostingView(rootView: content)
+        let host = FirstMouseHostingView(rootView: content)
         host.sizingOptions = []
         host.frame = container.bounds
         host.autoresizingMask = [.width, .height]
@@ -48,6 +52,7 @@ final class FloatingPanel: NSPanel {
     private var passItem: NSMenuItem?
     var panelDisplay: UInt32 { current.screen?.displayID ?? CGMainDisplayID() }
     private var hidden = false
+    var isOverlayHidden: Bool { hidden }
     private var subtitles: FloatingPanel!
     private var temporary: Task<Void, Never>?
     private var displayEpoch = UUID()
@@ -62,6 +67,11 @@ final class FloatingPanel: NSPanel {
                 Task {
                     await AudioCheck.run(session); NSApp.terminate(nil)
                 }
+                return
+            }
+            if let smokePath = ProcessInfo.processInfo.environment["MEETING_ME_COMPANION_SMOKE"] {
+                NSApp.setActivationPolicy(.accessory)
+                startCompanionSmoke(infoPath: smokePath)
                 return
             }
         #endif
@@ -81,6 +91,7 @@ final class FloatingPanel: NSPanel {
         panel.title = "Meeting Me"; panel.isReleasedWhenClosed = false; panel.isOpaque = false;
         panel.backgroundColor = .clear
         panel.level = .floating; panel.hidesOnDeactivate = false; panel.becomesKeyOnlyIfNeeded = true
+        panel.allowsKeyFocus = !session.settings.zeroFocus
         panel.isMovableByWindowBackground = false; panel.hasShadow = true; panel.isExcludedFromWindowsMenu = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
         panel.host(Overlay(s: session))
@@ -92,6 +103,7 @@ final class FloatingPanel: NSPanel {
         subtitles.title = L10n.subtitlesWindowTitle(in: session.lang); subtitles.isReleasedWhenClosed = false; subtitles.isOpaque = false
         subtitles.backgroundColor = .clear; subtitles.level = .floating; subtitles.hidesOnDeactivate = false;
         subtitles.becomesKeyOnlyIfNeeded = true
+        subtitles.allowsKeyFocus = !session.settings.zeroFocus
         subtitles.collectionBehavior = panel.collectionBehavior; subtitles.isExcludedFromWindowsMenu = true
         subtitles.host(SubtitleOverlay(s: session))
         subtitles.minSize = NSSize(width: 330, height: 90); subtitles.center();
@@ -176,17 +188,16 @@ final class FloatingPanel: NSPanel {
     }
     func updateIcon() {
         let icon = session.settings.stealth ? session.settings.stealthIcon : session.settings.normalIcon
-        switch icon {
-        case .activity:
-            NSApp.applicationIconImage = NSWorkspace.shared.icon(
-                forFile: "/System/Applications/Utilities/Activity Monitor.app")
-        case .finder:
-            NSApp.applicationIconImage = NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app")
-        case .launch, .meeting:
-            if let url = Bundle.main.url(forResource: icon == .launch ? "Launch" : "AppIcon", withExtension: "icns")
-            {
-                NSApp.applicationIconImage = NSImage(contentsOf: url)
-            }
+        let resourceName = (icon == .meeting && !session.settings.stealth) ? "AppIcon" : "Launch"
+        if let url = Bundle.main.url(forResource: resourceName, withExtension: "icns") {
+            NSApp.applicationIconImage = NSImage(contentsOf: url)
+        }
+    }
+    private func syncActivationPolicy() {
+        let hideDock = session.settings.stealth && session.settings.hideDockIcon && !(main?.isVisible ?? false)
+        let desired: NSApplication.ActivationPolicy = hideDock ? .accessory : .regular
+        if NSApp.activationPolicy() != desired {
+            NSApp.setActivationPolicy(desired)
         }
     }
     private func applyWindowMetadata() {
@@ -202,10 +213,12 @@ final class FloatingPanel: NSPanel {
         applyWindowMetadata()
         main.collectionBehavior = on ? [.transient, .ignoresCycle] : []
         main.isExcludedFromWindowsMenu = on
+        syncActivationPolicy()
         protect()
     }
     private func protect() {
         let stealth = session.settings.stealth
+        let allowKey = !session.settings.zeroFocus
         if status != nil && status.isVisible == stealth { status.isVisible = !stealth }
         // Reapply even if AppKit still reports .none. Activation, display and
         // Space transitions can invalidate the compositor's previous setting.
@@ -233,6 +246,22 @@ final class FloatingPanel: NSPanel {
         }
         for window in [panel, subtitles].compactMap({ $0 }) {
             window.ignoresMouseEvents = session.passThrough
+            applyKeyFocusPolicy(window, allowKey: allowKey)
+        }
+        if let menu = panelMenu {
+            applyKeyFocusPolicy(menu, allowKey: allowKey)
+        }
+    }
+    private func applyKeyFocusPolicy(_ window: FloatingPanel, allowKey: Bool) {
+        window.allowsKeyFocus = allowKey
+        if !allowKey && window.isKeyWindow {
+            let wasVisible = window.isVisible
+            window.makeFirstResponder(nil)
+            if wasVisible {
+                // AppKit's resignKey() alone does not drop key status; cycling ordering yields WindowServer focus.
+                window.orderOut(nil)
+                window.orderFrontRegardless()
+            }
         }
     }
     private func invalidateReveal() {
@@ -264,6 +293,7 @@ final class FloatingPanel: NSPanel {
         if !session.recording { panel.orderOut(nil); subtitles.orderOut(nil) }
         if main.isMiniaturized { main.deminiaturize(nil) }
         clampWindowOnScreen(main, minWidth: main.minSize.width, preferredScreen: main.screen ?? NSScreen.main)
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         protect(); main.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); protect()
     }
     func finishedMeeting(autoStopped: Bool = false) {
@@ -272,6 +302,7 @@ final class FloatingPanel: NSPanel {
         invalidateReveal(); panel.orderOut(nil); subtitles.orderOut(nil)
         if stayHidden {
             if !main.isVisible { hidden = true }
+            syncActivationPolicy()
             protect()
         } else {
             showMain()
@@ -292,6 +323,8 @@ final class FloatingPanel: NSPanel {
         protect()
         other.orderOut(nil)
         main.orderOut(nil)
+        syncActivationPolicy()
+        session.publishCompanionState()
     }
     func switchOverlay() {
         closePanelMenu()
@@ -306,7 +339,13 @@ final class FloatingPanel: NSPanel {
         closePanelMenu()
         let wasTemporary = temporary != nil
         invalidateReveal()
-        if wasTemporary { hidden = true; main.orderOut(nil); return }
+        if wasTemporary {
+            hidden = true
+            main.orderOut(nil)
+            syncActivationPolicy()
+            session.publishCompanionState()
+            return
+        }
         if hidden || (!current.isVisible && !main.isVisible) {
             if session.recording { showOverlay() } else { showMain() }
         } else {
@@ -316,19 +355,23 @@ final class FloatingPanel: NSPanel {
             where window.isVisible && window.canBecomeKey && window.sheetParent == nil {
                 window.orderOut(nil)
             }
+            syncActivationPolicy()
         }
+        session.publishCompanionState()
     }
     @objc func hideBriefly() {
         guard session.recording, !hidden, selection.isEmpty, current.isVisible || temporary != nil else { return }
         closePanelMenu(); invalidateReveal()
         let token = displayEpoch, seconds = session.settings.hideSeconds
         current.orderOut(nil)
+        session.publishCompanionState()
         temporary = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self, self.displayEpoch == token, self.session.recording, !self.hidden
             else { return }
             self.temporary = nil
             self.protect(); self.current.orderFrontRegardless(); self.protect()
+            self.session.publishCompanionState()
         }
     }
     @objc func restorePrivacy() {
@@ -430,12 +473,13 @@ final class FloatingPanel: NSPanel {
         presentProtectedPopover(kind: .rag, anchor: current, content: RAGQuickMenu(s: session))
     }
     private func presentProtectedPopover<Content: View>(kind: PanelPopover, anchor: NSWindow, content: Content) {
-        let body = NSHostingView(rootView: content)
+        let body = FirstMouseHostingView(rootView: content)
         let menu = FloatingPanel(
             contentRect: NSRect(origin: .zero, size: body.fittingSize),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         // Set protection before attaching the child, which can itself order it on screen.
         menu.sharingType = .none
+        menu.allowsKeyFocus = !session.settings.zeroFocus
         menu.isReleasedWhenClosed = false; menu.isExcludedFromWindowsMenu = true
         menu.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
         menu.level = NSWindow.Level(rawValue: max(anchor.level.rawValue, NSWindow.Level.floating.rawValue))
@@ -446,7 +490,12 @@ final class FloatingPanel: NSPanel {
         panelMenuAnchor = anchor
         positionPanelMenu()
         anchor.addChildWindow(menu, ordered: .above)
-        menu.makeKeyAndOrderFront(nil); protect()
+        if session.settings.zeroFocus {
+            menu.orderFrontRegardless()
+        } else {
+            menu.makeKeyAndOrderFront(nil)
+        }
+        protect()
         if let local = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseUp, .rightMouseDown, .keyDown],
             handler: {
@@ -491,7 +540,7 @@ final class FloatingPanel: NSPanel {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if session.recording {
             showOverlay()
-            if !session.passThrough {
+            if !session.passThrough && !session.settings.zeroFocus {
                 protect()
                 current.makeKeyAndOrderFront(nil)
                 NSApp.activate(ignoringOtherApps: true)
@@ -531,11 +580,13 @@ final class FloatingPanel: NSPanel {
             return .terminateCancel
         }
         guard session.active else {
+            session.stopCompanionSync()
             session.rag.shutdownSync()
             MLXSpeech.unloadAllSync()
             return .terminateNow
         }
         Task {
+            session.stopCompanionSync()
             await session.rag.shutdown()
             MLXSpeech.unloadAllSync()
             await session.stop(); sender.reply(toApplicationShouldTerminate: true)
@@ -543,6 +594,7 @@ final class FloatingPanel: NSPanel {
         return .terminateLater
     }
     func applicationWillTerminate(_ notification: Notification) {
+        session.stopCompanionSync()
         session.rag.shutdownSync()
         MLXSpeech.unloadAllSync()
     }
@@ -627,6 +679,7 @@ final class FloatingPanel: NSPanel {
         guard session.recording, !session.changing else { return }
         if id == 2 { togglePass(); return }
         if id == 5 { beginHold(); return }
+        if id == 6 { toggleZeroFocus(); return }
         if id == 4 { hideBriefly(); return }
         guard !session.settings.subtitles else { return }
         if id == 3 { selectRegion(); return }
@@ -639,6 +692,16 @@ final class FloatingPanel: NSPanel {
         }
     }
     @objc func togglePass() { setPassThrough(!session.passThrough) }
+    @objc func toggleZeroFocus() {
+        session.settings.zeroFocus.toggle()
+        protect()
+        let l = session.lang
+        session.flash(
+            session.settings.zeroFocus
+                ? tr("Zero-Focus 已开启：点击面板不会抢走浏览器焦点", en: "Zero-Focus enabled: panel clicks will not steal browser focus", fr: "Zero-Focus activé : aucun vol de focus", es: "Zero-Focus activado: no roba foco al navegador", pt: "Zero-Focus ativo: cliques no painel não tiram o foco do navegador", in: l)
+                : tr("Zero-Focus 已临时解锁：可在面板中输入文字", en: "Zero-Focus unlocked: typing enabled in panel", fr: "Zero-Focus déverrouillé : saisie active", es: "Zero-Focus desbloqueado: escritura habilitada", pt: "Zero-Focus desbloqueado: digitação liberada no painel", in: l)
+        )
+    }
     private func beginHold() {
         guard holdOriginal == nil else { return }
         holdOriginal = session.passThrough
@@ -706,6 +769,98 @@ final class FloatingPanel: NSPanel {
         }
     }
     #if DEBUG
+        private func startCompanionSmoke(infoPath: String) {
+            final class SmokeHolder: @unchecked Sendable {
+                var state: CompanionState
+                init(_ state: CompanionState) { self.state = state }
+            }
+            let xssCard = ConceptCard(
+                term: "ScreenCaptureKit",
+                summary: "Framework nativo do macOS para captura de tela e áudio. <img src=x onerror=window.__xss=1>",
+                searchQuery: "ScreenCaptureKit sharingType none macOS"
+            )
+            let initial = CompanionState(
+                recording: true,
+                stealth: true,
+                zeroFocus: true,
+                overlayHidden: false,
+                webSearch: false,
+                ragSearch: false,
+                conceptWatch: true,
+                busy: false,
+                progress: "",
+                lang: "pt-BR",
+                transcript: [
+                    CompanionLineDTO(id: "t1", time: 12, speaker: "Apresentador", text: "Hoje vamos falar de ScreenCaptureKit e zero-focus.", partial: false),
+                    CompanionLineDTO(id: "t2", time: 18, speaker: "Apresentador", text: "Probe XSS: <img src=x onerror=window.__xss=1>", partial: false),
+                ],
+                translations: [],
+                concepts: [
+                    CompanionConceptDTO(id: xssCard.id.uuidString, term: xssCard.term, summary: xssCard.summary, whyItMatters: "", searchQuery: xssCard.searchQuery, model: "smoke")
+                ],
+                replies: []
+            )
+            let server = session.companion
+            let holder = SmokeHolder(initial)
+            server.setHandlers(
+                CompanionHandlers(
+                    onAsk: { payload in
+                        holder.state.replies.append(
+                            CompanionReplyDTO(
+                                id: UUID().uuidString,
+                                question: payload.question,
+                                answer: "Resposta smoke para: **\(payload.question)**\n\n```text\nok\n```",
+                                model: "smoke-echo"
+                            )
+                        )
+                        server.broadcastState(holder.state)
+                        return .accepted
+                    },
+                    onAction: { action in
+                        switch action {
+                        case .toggleHidden: holder.state.overlayHidden.toggle()
+                        case .toggleZeroFocus: holder.state.zeroFocus.toggle()
+                        case .toggleWeb: holder.state.webSearch.toggle()
+                        case .toggleRAG: holder.state.ragSearch.toggle()
+                        case .toggleConceptWatch: holder.state.conceptWatch.toggle()
+                        default:
+                            holder.state.replies.append(
+                                CompanionReplyDTO(
+                                    id: UUID().uuidString,
+                                    question: action.rawValue,
+                                    answer: "Ação executada: \(action.rawValue)",
+                                    model: "smoke-action"
+                                )
+                            )
+                        }
+                        server.broadcastState(holder.state)
+                        return .accepted
+                    },
+                    onDismissConcept: { id in
+                        holder.state.concepts.removeAll { $0.id == id.uuidString }
+                        server.broadcastState(holder.state)
+                    }
+                )
+            )
+            Task {
+                do {
+                    let port = try await server.start(bindLAN: false, port: 0)
+                    server.broadcastState(holder.state)
+                    let info: JSON = ["port": Int(port), "token": server.authToken]
+                    let data = try JSONSerialization.data(withJSONObject: info)
+                    let url = URL(fileURLWithPath: infoPath)
+                    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    FileManager.default.createFile(
+                        atPath: url.path,
+                        contents: data,
+                        attributes: [.posixPermissions: 0o600]
+                    )
+                } catch {
+                    fputs("companion smoke failed: \(error)\n", stderr)
+                    NSApp.terminate(nil)
+                }
+            }
+        }
         private func renderPreview(_ dir: String) async {
             func save(_ view: NSView, _ name: String) {
                 view.layoutSubtreeIfNeeded(); view.displayIfNeeded()

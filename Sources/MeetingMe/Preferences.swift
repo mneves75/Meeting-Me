@@ -122,6 +122,7 @@ struct Preferences: View {
                             in: l))
                     }
                     IconSettings(s: s)
+                    CompanionSettingsSection(s: s)
                     Section(tr("本地文档知识库（RAG）", en: "Knowledge Base (RAG)", fr: "Base documentaire (RAG)", es: "Base documental (RAG)", in: l)) {
                         Toggle(
                             tr("启用 RAG 知识库模块", en: "Enable RAG Knowledge Module", fr: "Activer le module RAG", es: "Activar módulo RAG", in: l),
@@ -141,8 +142,8 @@ struct Preferences: View {
                         }
                     }
                     UpdateSettingsSection(s: s)
-                    Section(tr("关于", en: "About", fr: "À propos", es: "Acerca de", in: l)) {
-                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.2"
+                    Section(tr("关于", en: "About", fr: "À propos", es: "Acerca de", pt: "Sobre", in: l)) {
+                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.0"
                         LabeledContent("Meeting Me", value: "v\(version)")
                         Text("Meeting Me")
                             .font(.caption)
@@ -945,17 +946,129 @@ struct PromptSettings: View {
         }
     }
 }
+struct CompanionSettingsSection: View {
+    @ObservedObject var s: Session
+    @State private var copied = false
+    var body: some View {
+        let l = s.lang
+        Section(tr("远程 Companion（手机 / iPad）", en: "Remote Companion (Phone / iPad)", fr: "Companion distant (Mobile)", es: "Companion remoto (Móvil)", pt: "Companion Remoto (Celular / iPad)", in: l)) {
+            Toggle(
+                tr("启用本地 Companion HTTP 服务", en: "Enable Local Companion Server", fr: "Activer le serveur Companion local", es: "Activar servidor Companion local", pt: "Ativar servidor Companion local", in: l),
+                isOn: $s.settings.remoteCompanionEnabled
+            )
+            Toggle(
+                tr("允许局域网设备连接（0.0.0.0）", en: "Allow LAN devices (0.0.0.0)", fr: "Autoriser le réseau local (0.0.0.0)", es: "Permitir dispositivos en LAN (0.0.0.0)", pt: "Permitir dispositivos na rede Wi-Fi (0.0.0.0)", in: l),
+                isOn: $s.settings.remoteCompanionBindLAN
+            )
+            .disabled(!s.settings.remoteCompanionEnabled)
+            Stepper(
+                tr("端口 \(Int(s.settings.remoteCompanionPort))", en: "Port \(Int(s.settings.remoteCompanionPort))", fr: "Port \(Int(s.settings.remoteCompanionPort))", es: "Puerto \(Int(s.settings.remoteCompanionPort))", pt: "Porta \(Int(s.settings.remoteCompanionPort))", in: l),
+                value: Binding(
+                    get: { Int(s.settings.remoteCompanionPort) },
+                    set: { s.settings.remoteCompanionPort = UInt16(min(max($0, 1024), 65535)) }
+                ),
+                in: 1024...65535
+            )
+            .disabled(!s.settings.remoteCompanionEnabled)
+            if !s.companionError.isEmpty {
+                Text(s.companionError).font(.caption).foregroundStyle(.red)
+            }
+            if s.companionRunning, let baseURL = s.companionBaseURL, let pairingURL = s.companionPairingURL {
+                LabeledContent(
+                    tr("地址", en: "URL", fr: "URL", es: "URL", pt: "Endereço", in: l),
+                    value: baseURL
+                )
+                HStack(spacing: 12) {
+                    if let qr = QRCodeRenderer.image(for: pairingURL, size: 132) {
+                        Image(nsImage: qr)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 132, height: 132)
+                            .id(s.companionTokenVersion)
+                            .padding(6)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(tr(
+                            "仅绑定内存随机令牌，重启或点击「重新生成」后旧链接立即失效。令牌通过 #fragment 传递并在浏览器中立刻清除。",
+                            en: "Uses an ephemeral in-memory random token invalidated on restart or rotation. Passed via URL #fragment and cleared immediately in the browser.",
+                            fr: "Utilise un jeton éphémère en mémoire invalidé au redémarrage. Transmis via #fragment et aussitôt effacé.",
+                            es: "Usa un token efímero en memoria invalidado al reiniciar. Se envía vía #fragment y se borra al instante.",
+                            pt: "Usa token aleatório em memória (nunca salvo em disco). Enviado via #fragment e removido imediatamente pelo navegador ao autenticar.",
+                            in: l))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            Button(copied
+                                ? tr("已复制", en: "Copied", fr: "Copié", es: "Copiado", pt: "Copiado", in: l)
+                                : tr("复制配对链接", en: "Copy Pairing URL", fr: "Copier le lien", es: "Copiar enlace", pt: "Copiar link de pareamento", in: l)
+                            ) {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(pairingURL, forType: .string)
+                                copied = true
+                                Task {
+                                    try? await Task.sleep(for: .seconds(1.5))
+                                    copied = false
+                                }
+                            }
+                            Button(tr("重新生成令牌", en: "Rotate Token", fr: "Régénérer le jeton", es: "Regenerar token", pt: "Regerar token", in: l)) {
+                                s.regenerateCompanionToken()
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(tr(
+                    "默认关闭且仅绑定本机 127.0.0.1。共享全屏时可按 ⌃⌥M 隐藏 Mac 小窗，用手机扫码观看转录与提问。",
+                    en: "Off by default and loopback-only (127.0.0.1). During full-display sharing, hide the Mac overlay (⌃⌥M) and use your phone to read transcripts and ask AI.",
+                    fr: "Désactivé par défaut (127.0.0.1 uniquement). Masque le panneau Mac (⌃⌥M) et utilise ton téléphone pour suivre et poser des questions.",
+                    es: "Desactivado por defecto (solo 127.0.0.1). Oculta el panel en Mac (⌃⌥M) y usa el móvil para leer y preguntar.",
+                    pt: "Desativado por padrão e restrito a 127.0.0.1. Ao compartilhar tela inteira, oculte o painel no Mac (⌃⌥M) e use o celular para acompanhar e perguntar sem tocar no foco.",
+                    in: l))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 struct IconSettings: View {
     @ObservedObject var s: Session
     var body: some View {
         let l = s.lang
-        Section(tr("Dock 图标", en: "Dock Icon", fr: "Icône du Dock", es: "Icono del Dock", in: l)) {
-            Picker(tr("普通模式", en: "Normal Mode", fr: "Mode normal", es: "Modo normal", in: l), selection: $s.settings.normalIcon) {
-                ForEach(DockIcon.allCases, id: \.self) { Text($0.title(in: l)).tag($0) }
+        Section(tr("隐身与焦点保护", en: "Stealth & Focus Protection", fr: "Mode discret et focus", es: "Modo oculto y foco", pt: "Foco e privacidade da janela", in: l)) {
+            Toggle(
+                tr("严格零焦点模式（Zero-Focus）", en: "Strict Zero-Focus Mode", fr: "Mode Zero-Focus strict", es: "Modo Zero-Focus estricto", pt: "Modo Zero-Focus estrito", in: l),
+                isOn: $s.settings.zeroFocus
+            )
+            Text(tr(
+                "开启后悬浮窗与弹出菜单不会成为活动窗口，点击按钮不会触发浏览器 window.onblur。需要打字提问时按 ⌃⌥F 临时解锁，或使用手机 Companion。",
+                en: "Prevents the floating overlay and popovers from becoming key windows so clicks never trigger browser window.onblur. Press ⌃⌥F to unlock typing temporarily, or use the LAN Companion.",
+                fr: "Empêche la fenêtre flottante de prendre le focus clavier du navigateur. Utilise ⌃⌥F pour saisir temporairement ou le Companion LAN.",
+                es: "Evita que el panel robe el foco del navegador. Pulsa ⌃⌥F para escribir temporalmente o usa el Companion LAN.",
+                pt: "Impede que o painel flutuante e os popovers virem janela ativa, evitando disparar window.onblur no navegador. Pressione ⌃⌥F para liberar digitação temporariamente ou use o Companion no celular.",
+                in: l)).font(.caption).foregroundStyle(.secondary)
+            Toggle(
+                tr("隐身模式下隐藏 Dock 图标", en: "Hide Dock Icon in Stealth Mode", fr: "Masquer l'icône du Dock en mode discret", es: "Ocultar icono del Dock en modo oculto", pt: "Ocultar ícone do Dock no modo oculto", in: l),
+                isOn: $s.settings.hideDockIcon
+            )
+            Picker(
+                tr("普通模式图标", en: "Normal Mode Icon", fr: "Icône mode normal", es: "Icono modo normal", pt: "Ícone no modo normal", in: l),
+                selection: Binding(
+                    get: { DockIcon.cleanCases.contains(s.settings.normalIcon) ? s.settings.normalIcon : .launch },
+                    set: { s.settings.normalIcon = $0 }
+                )
+            ) {
+                ForEach(DockIcon.cleanCases, id: \.self) { Text($0.title(in: l)).tag($0) }
             }
-            Picker(tr("隐身模式", en: "Stealth Mode", fr: "Mode discret", es: "Modo oculto", in: l), selection: $s.settings.stealthIcon) {
-                ForEach([DockIcon.launch, .activity, .finder], id: \.self) { Text($0.title(in: l)).tag($0) }
-            }
+            Text(tr(
+                "提示：在 macOS 15+ 中，浏览器 ScreenCaptureKit 全屏共享可能忽略 sharingType = .none。共享屏幕时建议仅共享标签页/窗口，或按 ⌃⌥M 隐藏小窗并使用 Companion。",
+                en: "Note: On macOS 15+, browser ScreenCaptureKit full-display sharing may ignore sharingType = .none. Prefer sharing a single tab/window, or hide the overlay (⌃⌥M) and use the LAN Companion.",
+                fr: "Note : sur macOS 15+, le partage d'écran complet via ScreenCaptureKit peut ignorer sharingType = .none. Privilégie le partage d'onglet/fenêtre ou masque le panneau (⌃⌥M) avec le Companion.",
+                es: "Nota: en macOS 15+, compartir pantalla completa con ScreenCaptureKit puede ignorar sharingType = .none. Comparte solo pestaña/ventana u oculta el panel (⌃⌥M) usando el Companion.",
+                pt: "Aviso honesto: no macOS 15+, o compartilhamento de tela inteira via ScreenCaptureKit (Chrome/Safari) pode ignorar sharingType = .none. Ao compartilhar tela, prefira compartilhar só a aba/janela ou oculte o painel (⌃⌥M) e use o Companion no celular.",
+                in: l)).font(.caption).foregroundStyle(.orange)
         }
     }
 }
@@ -992,6 +1105,24 @@ struct AppearanceSettings: View {
             }
         }
         IconSettings(s: s)
+        Section(tr("自动概念哨兵（Proactive Concept Watch）", en: "Proactive Concept Watch", fr: "Veille de concepts", es: "Vigilancia proactiva de conceptos", pt: "Monitor proativo de conceitos", in: l)) {
+            Toggle(
+                tr("开始时默认开启概念哨兵", en: "Enable Concept Watch by default when starting", fr: "Activer la veille de concepts au démarrage", es: "Activar vigilancia de conceptos al iniciar", pt: "Ativar monitor de conceitos ao iniciar apresentação", in: l),
+                isOn: $s.settings.conceptWatch.enabled
+            )
+            Stepper(
+                tr("冷却时间 \(s.settings.conceptWatch.cooldownSeconds) 秒", en: "Cooldown \(s.settings.conceptWatch.cooldownSeconds)s", fr: "Délai \(s.settings.conceptWatch.cooldownSeconds) s", es: "Enfriamiento \(s.settings.conceptWatch.cooldownSeconds) s", pt: "Intervalo mínimo \(s.settings.conceptWatch.cooldownSeconds)s", in: l),
+                value: $s.settings.conceptWatch.cooldownSeconds, in: 5...300, step: 5
+            )
+            Stepper(
+                tr("触发最少新字符 \(s.settings.conceptWatch.minNewChars)", en: "Minimum new chars \(s.settings.conceptWatch.minNewChars)", fr: "Caractères min \(s.settings.conceptWatch.minNewChars)", es: "Caracteres mínimos \(s.settings.conceptWatch.minNewChars)", pt: "Mínimo de novos caracteres \(s.settings.conceptWatch.minNewChars)", in: l),
+                value: $s.settings.conceptWatch.minNewChars, in: 20...600, step: 20
+            )
+            Stepper(
+                tr("最多保留卡片 \(s.settings.conceptWatch.maxCards)", en: "Max cards \(s.settings.conceptWatch.maxCards)", fr: "Cartes max \(s.settings.conceptWatch.maxCards)", es: "Máximo de tarjetas \(s.settings.conceptWatch.maxCards)", pt: "Máximo de cards \(s.settings.conceptWatch.maxCards)", in: l),
+                value: $s.settings.conceptWatch.maxCards, in: 1...12
+            )
+        }
     }
 }
 extension NSScreen {

@@ -226,6 +226,7 @@ actor MLXSpeech {
         case .en, .system: file = "GUIDE.en.md#mlx-uv-troubleshooting"
         case .fr: file = "GUIDE.fr.md#mlx-uv-troubleshooting"
         case .es: file = "GUIDE.es.md#mlx-uv-troubleshooting"
+        case .ptBR: file = "GUIDE.en.md#mlx-uv-troubleshooting"
         }
         return URL(string: base + file)!
     }

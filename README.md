@@ -1,3 +1,16 @@
+# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth Fork `v2.3.0`)
+
+> **Fork summary (`v2.3.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
+>
+> - **Native `pt-BR` & Presentation Study Actions:** `Explicar conceito`, `Pesquisar na web` (one-shot forced web search), and `Explicar slide` (`⌃⌥E`).
+> - **Strict Zero-Focus `NSPanel` (`zeroFocus = true`):** Overlay & popovers never become key windows (`window.onblur` / `document.hasFocus()` protection), with `FirstMouseHostingView` for reliable single-click buttons, clean `.accessory` Dock policy (`hideDockIcon = true`), no Dock icon spoofing, and `⌃⌥F` to toggle typing on demand.
+> - **Proactive Concept Watch (`ConceptWatcher`):** Automatically detects non-trivial terms in live presentation speech (`.both` and `.room` modes) and shows compact, dismissible concept cards with 1-click web research.
+> - **Authenticated Local LAN Remote Companion:** Opt-in, zero-dependency HTTP/1.1 + SSE web app (`127.0.0.1:17890` default, optional `0.0.0.0` LAN bind) with ephemeral in-memory random token, QR code `#token=` fragment pairing, `HttpOnly; SameSite=Strict` cookies, strict XSS-free DOM rendering, and free-text Q&A from a phone/iPad.
+> - **macOS 15+ / 27.4 `ScreenCaptureKit` notice:** Chrome/Safari `getDisplayMedia()` uses `ScreenCaptureKit`, which can ignore `NSWindow.sharingType = .none` in full-display captures. When sharing your screen, share only a single tab/window — or hide the Mac overlay (`⌃⌥M`) completely and follow the session on your phone via the Remote Companion.
+> - **Quick start:** `./init.sh` (test), `./init.sh --lint` (lint/build), `./init.sh --build` (build & sign `dist/Meeting Me.app`), `./init.sh --clean` (free build caches). `Settings.autoCheckUpdates` defaults to `false`.
+
+---
+
 <div align="center">
 
 <img src="docs/images/icon.png" width="128" alt="Meeting Me">

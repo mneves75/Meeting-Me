@@ -257,7 +257,13 @@ struct PanelHeader: View {
                     s.windows?.setPassThrough(!s.passThrough)
                 } label: {
                     Image(systemName: "cursorarrow")
-                }.accessibilityLabel(tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", in: l))
+                }.accessibilityLabel(tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", pt: "Clique atravessante", in: l))
+                Button {
+                    s.windows?.toggleZeroFocus()
+                } label: {
+                    Image(systemName: s.settings.zeroFocus ? "lock.shield.fill" : "lock.open")
+                        .foregroundStyle(s.settings.zeroFocus ? (s.settings.light ? Color.jade : Color.mintInk) : .primary)
+                }.accessibilityLabel(tr("切换零焦点模式", en: "Toggle Zero-Focus", fr: "Basculer Zero-Focus", es: "Alternar Zero-Focus", pt: "Alternar Zero-Focus (impede perder foco do navegador)", in: l))
             }
             Button {
                 s.toggleTranslation()
@@ -341,14 +347,18 @@ struct Overlay: View {
             CaptionAreas(s: s, subtitles: false)
             Divider()
             HStack(spacing: 2.5) {
-                ForEach(Action.meeting, id: \.self) { a in
-                    Button {
-                        s.ask(a)
-                    } label: {
-                        Text(a.buttonTitle(in: l)).lineLimit(1)
-                    }.disabled(s.busy || s.changing)
-                        .accessibilityLabel(a.title(in: l))
-                        .accessibilityHint(Shortcut.label(a, s.settings, in: l))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 2.5) {
+                        ForEach(Action.meeting, id: \.self) { a in
+                            Button {
+                                s.ask(a)
+                            } label: {
+                                Text(a.buttonTitle(in: l)).lineLimit(1).fixedSize()
+                            }.disabled(s.busy || s.changing)
+                                .accessibilityLabel(a.title(in: l))
+                                .accessibilityHint(Shortcut.label(a, s.settings, in: l))
+                        }
+                    }
                 }
                 Button {
                     s.toggleWebSearch()
@@ -376,6 +386,34 @@ struct Overlay: View {
                             ? (s.webSearch
                                 ? tr("联网搜索 · 已开启（点击关闭）", en: "Web Search · On (click to turn off)", fr: "Recherche web · Activée (cliquer pour couper)", es: "Búsqueda web · Activa (clic para desactivar)", in: l)
                                 : tr("联网搜索（仅当前会议生效）", en: "Web Search (this meeting only)", fr: "Recherche web (cette réunion uniquement)", es: "Búsqueda web (solo esta reunión)", in: l))
+                            : ""
+                    }
+                Button {
+                    s.toggleConceptWatch()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: s.conceptWatchActive ? "lightbulb.fill" : "lightbulb")
+                        Text(tr("哨兵", en: "Auto", fr: "Auto", es: "Auto", pt: "Auto", in: l)).lineLimit(1)
+                    }
+                    .foregroundStyle(s.conceptWatchActive ? (s.settings.light ? Color.jade : Color.mintInk) : .primary)
+                    .padding(.horizontal, 5).frame(minHeight: 25)
+                    .background(
+                        s.conceptWatchActive ? Color.jade.opacity(s.settings.light ? 0.16 : 0.28) : Color.primary.opacity(0.055),
+                        in: RoundedRectangle(cornerRadius: 6)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6).stroke(
+                            s.conceptWatchActive ? (s.settings.light ? Color.jade.opacity(0.7) : Color.mintInk.opacity(0.75)) : .clear,
+                            lineWidth: 1)
+                    )
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(s.changing)
+                    .accessibilityLabel(tr("自动概念哨兵", en: "Auto Concept Watch", fr: "Veille de concepts", es: "Vigilancia de conceptos", pt: "Monitor automático de conceitos", in: l))
+                    .onHover {
+                        hint = $0
+                            ? (s.conceptWatchActive
+                                ? tr("自动概念哨兵 · 已开启", en: "Auto Concepts · On", fr: "Auto Concepts · Activé", es: "Auto Conceptos · Activo", pt: "Conceitos automáticos · Ativo", in: l)
+                                : tr("自动概念哨兵（检测新术语并弹出卡片）", en: "Auto Concepts (detects new terms and shows cards)", fr: "Auto Concepts (détecte les termes)", es: "Auto Conceptos (detecta términos)", pt: "Conceitos automáticos (exibe cards para termos novos)", in: l))
                             : ""
                     }
                 if s.settings.ragModuleEnabled {
@@ -429,7 +467,11 @@ struct Overlay: View {
                         Image(
                             systemName: a == .solve
                                 ? "chevron.left.forwardslash.chevron.right"
-                                : a == .bilingual ? "character.bubble" : "camera")
+                                : a == .bilingual
+                                    ? "character.bubble"
+                                    : a == .explainSlide
+                                        ? "rectangle.and.text.magnifyingglass"
+                                        : "camera")
                     }
                     .disabled(s.busy || s.changing).accessibilityLabel(a.title(in: l)).onHover {
                         hint = $0 ? a.title(in: l) + "  " + Shortcut.label(a, s.settings, in: l) : ""
@@ -458,6 +500,9 @@ struct Overlay: View {
                     }
                 }
             if !s.collapsed {
+                if !s.conceptCards.isEmpty {
+                    ConceptCardStrip(s: s)
+                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 10) {
@@ -493,5 +538,51 @@ struct Overlay: View {
             .onChange(of: s.replies.count) { _, _ in s.collapsed = false }
             .onChange(of: s.notices.last) { _, value in if value != nil { s.collapsed = false } }
 
+    }
+}
+
+struct ConceptCardStrip: View {
+    @ObservedObject var s: Session
+    var body: some View {
+        let l = s.lang
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(s.conceptCards) { card in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(card.term)
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Button {
+                                s.researchConcept(card)
+                            } label: {
+                                Label(tr("联网", en: "Web", fr: "Web", es: "Web", pt: "Web", in: l), systemImage: "globe")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(s.busy)
+                            Button {
+                                s.dismissConcept(card.id)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(tr("关闭卡片", en: "Dismiss card", fr: "Fermer la carte", es: "Cerrar tarjeta", pt: "Dispensar card", in: l))
+                        }
+                        Text(card.summary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(8)
+                    .frame(width: 240, alignment: .leading)
+                    .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.14)))
+                }
+            }
+        }
     }
 }

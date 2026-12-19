@@ -1,0 +1,124 @@
+{
+  "version": "2.3.0",
+  "branch": "feat/presentation-stealth-companion",
+  "baseCommit": "76d79b0",
+  "gates": [
+    {
+      "id": "baseline-swift-test",
+      "name": "Baseline upstream swift test suite",
+      "category": "test",
+      "status": "pass",
+      "command": "swift test",
+      "evidence": "MeetingMeTests: 63 executed, 9 skipped, 0 failures (0.179s); MeetingMeRAGTests: 12 executed, 0 failures (0.446s) on macOS 27.4 arm64 Swift 6.4.4",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "i18n-ptbr-actions",
+      "name": "pt-BR localization and presentation study actions",
+      "category": "feature",
+      "status": "pass",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "Committed in d231e73; testPortugueseSystemResolutionAndDefaults passed in PresentationStealthTests",
+      "updatedAt": "2026-12-19T11:58:35-03:00"
+    },
+    {
+      "id": "zero-focus-panel",
+      "name": "Strict zero-focus NSPanel, FirstMouseHostingView, and clean dock policy",
+      "category": "feature",
+      "status": "pass",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "Committed in bb13dea and refined in 91bc511 (applyKeyFocusPolicy orderOut/orderFrontRegardless); testFloatingPanelZeroFocusAndFirstMouse and testZeroFocusShortcutDoesNotCollideWithActions passed",
+      "updatedAt": "2026-12-19T11:58:35-03:00"
+    },
+    {
+      "id": "concept-watcher",
+      "name": "Proactive ConceptWatchGate state machine and overlay cards",
+      "category": "feature",
+      "status": "pass",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "Committed in dbf043b and refined in 91bc511 (.room mode trigger, conceptWatchTaskID guard, shared normalized() caps); testConceptWatchGateThresholdsParsingDedupDismissAndEviction passed",
+      "updatedAt": "2026-12-19T11:58:35-03:00"
+    },
+    {
+      "id": "companion-server-integration",
+      "name": "RemoteCompanionServer HTTP/auth/cookie/SSE/limits integration tests",
+      "category": "security",
+      "status": "pass",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "Committed in d7041ef, 91bc511, 6803456; live NWListener tests verified Bearer/Cookie/query-token-reject/Origin-CSRF/Host-allowlist/400/401/403/404/405/409/413/431/501/logout/dismiss/SSE",
+      "updatedAt": "2026-12-19T11:58:35-03:00"
+    },
+    {
+      "id": "privacy-hygiene",
+      "name": "Updater repo/default off and Info.plist pt-BR/EN metadata",
+      "category": "security",
+      "status": "pass",
+      "command": "plutil -lint Resources/Info.plist && swift test",
+      "evidence": "Committed in 454191c; Info.plist lint OK, 2.3.0 build 15, autoCheckUpdates default false, legacy {} Settings decoding verified",
+      "updatedAt": "2026-12-19T11:58:35-03:00"
+    },
+    {
+      "id": "improve-audit",
+      "name": "Read-only improve skill audit and vetted fixes",
+      "category": "review",
+      "status": "pass",
+      "command": "read-only subagent improve audit + Round 2 delta re-check",
+      "evidence": "Fixed SEC-01 (conn cap + 10s read deadline), BUG-01 (start cancellation guard), BUG-02 (.room + taskID), BUG-03 (SSE EOF watch + 401 probe), BUG-04 (409 Conflict + disabled UI), BUG-05 (orderOut/orderFrontRegardless), BUG-06 (80ms throttle), TEST-01",
+      "updatedAt": "2026-12-19T11:55:12-03:00"
+    },
+    {
+      "id": "code-review-two-axis",
+      "name": "Two-axis code-review (Standards + Spec) and security audit",
+      "category": "review",
+      "status": "pass",
+      "command": "parallel subagents (Standards, Spec, Security) + Round 2 delta re-check",
+      "evidence": "Round 1 (91bc511) and Round 2 (6803456) addressed all real Standards, Spec, and Security findings",
+      "updatedAt": "2026-12-19T11:55:12-03:00"
+    },
+    {
+      "id": "release-build-codesign",
+      "name": "Release .app build and strict codesign verification",
+      "category": "build",
+      "status": "pass",
+      "command": "./init.sh --build && codesign --verify --strict --verbose=2 'dist/Meeting Me.app'",
+      "evidence": "Built dist/Meeting Me.app (12M, v2.3.0 build 15), signed with Developer ID Application: Marcus Neves (Q96FUTC5G8), valid on disk and satisfies Designated Requirement",
+      "updatedAt": "2026-12-19T11:58:50-03:00"
+    },
+    {
+      "id": "companion-browser-e2e",
+      "name": "Real browser verification of Companion UI (desktop 1280x800 & mobile 390x844, auth, XSS, SSE)",
+      "category": "e2e",
+      "status": "pass",
+      "command": "agent-browser against MEETING_ME_COMPANION_SMOKE harness",
+      "evidence": "CHECK 1-5 passed: bad token 401, #token= fragment stripped, XSS escaped (window.__xss undefined), concept dismiss via SSE, ask + code block copy button, desktop & mobile (390x844) zero overflow, 0 browser errors. Fixed Array.from() + hashchange in f822c8a",
+      "updatedAt": "2026-12-19T11:56:35-03:00"
+    },
+    {
+      "id": "app-launch-smoke",
+      "name": "Signed Release app launch and graceful SIGTERM smoke test",
+      "category": "e2e",
+      "status": "pass",
+      "command": "launch dist/Meeting Me.app/Contents/MacOS/MeetingMe, verify alive 3s, SIGTERM",
+      "evidence": "APP_ALIVE pid=78420, exited cleanly on SIGTERM, crash reports before=0 after=0",
+      "updatedAt": "2026-12-19T11:59:10-03:00"
+    },
+    {
+      "id": "interactive-gui-screencapturekit",
+      "name": "Interactive GUI check of macOS 27.4 getDisplayMedia & TCC audio permissions",
+      "category": "manual",
+      "status": "skipped_requires_interactive_gui",
+      "command": "interactive user check on proprietary presentation website",
+      "evidence": "Requires unlocked interactive macOS GUI session, TCC mic/audio grant, and the target proprietary presentation website",
+      "updatedAt": "2026-12-19T11:59:10-03:00"
+    },
+    {
+      "id": "release-merge-tag-clean",
+      "name": "Version bump v2.3.0, docs update, merge to main, tag, push, disk cleanup",
+      "category": "release",
+      "status": "in_progress",
+      "command": "git merge --no-ff, git tag v2.3.0, git push, ./init.sh --clean",
+      "evidence": "Pending final commit, merge, tag, and cleanup",
+      "updatedAt": "2026-12-19T11:59:10-03:00"
+    }
+  ]
+}
