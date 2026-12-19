@@ -1,0 +1,124 @@
+{
+  "version": "2.3.0",
+  "branch": "feat/presentation-stealth-companion",
+  "baseCommit": "76d79b0",
+  "gates": [
+    {
+      "id": "baseline-swift-test",
+      "name": "Baseline upstream swift test suite",
+      "category": "test",
+      "status": "pass",
+      "command": "swift test",
+      "evidence": "MeetingMeTests: 63 executed, 9 skipped, 0 failures (0.179s); MeetingMeRAGTests: 12 executed, 0 failures (0.446s) on macOS 27.4 arm64 Swift 6.4.4",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "i18n-ptbr-actions",
+      "name": "pt-BR localization and presentation study actions",
+      "category": "feature",
+      "status": "pending",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "zero-focus-panel",
+      "name": "Strict zero-focus NSPanel, FirstMouseHostingView, and clean dock policy",
+      "category": "feature",
+      "status": "pending",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "concept-watcher",
+      "name": "Proactive ConceptWatchGate state machine and overlay cards",
+      "category": "feature",
+      "status": "pending",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "companion-server-integration",
+      "name": "RemoteCompanionServer HTTP/auth/cookie/SSE/limits integration tests",
+      "category": "security",
+      "status": "pending",
+      "command": "swift test --filter PresentationStealthTests",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "privacy-hygiene",
+      "name": "Updater repo/default off and Info.plist pt-BR/EN metadata",
+      "category": "security",
+      "status": "pending",
+      "command": "plutil -p Resources/Info.plist && swift test",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "improve-audit",
+      "name": "Read-only improve skill audit and vetted fixes",
+      "category": "review",
+      "status": "pending",
+      "command": "subagent improve audit",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "code-review-two-axis",
+      "name": "Two-axis code-review (Standards + Spec) and security audit",
+      "category": "review",
+      "status": "pending",
+      "command": "parallel subagents (Standards, Spec, Security)",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "release-build-codesign",
+      "name": "Release .app build and strict codesign verification",
+      "category": "build",
+      "status": "pending",
+      "command": "./init.sh --build && codesign --verify --strict 'dist/Meeting Me.app'",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "companion-browser-e2e",
+      "name": "Real browser verification of Companion UI (desktop 1280x800 & mobile 390x844, auth, XSS, SSE)",
+      "category": "e2e",
+      "status": "pending",
+      "command": "agent-browser against ephemeral RemoteCompanionServer harness",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "app-launch-smoke",
+      "name": "Signed Release app launch and graceful SIGTERM smoke test",
+      "category": "e2e",
+      "status": "pending",
+      "command": "launch dist/Meeting Me.app/Contents/MacOS/MeetingMe, verify alive + clean SIGTERM",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "interactive-gui-screencapturekit",
+      "name": "Interactive GUI check of macOS 27.4 getDisplayMedia & TCC audio permissions",
+      "category": "manual",
+      "status": "pending",
+      "command": "interactive user check on proprietary presentation website",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    },
+    {
+      "id": "release-merge-tag-clean",
+      "name": "Version bump v2.3.0, docs update, merge to main, tag, push, disk cleanup",
+      "category": "release",
+      "status": "pending",
+      "command": "git merge --no-ff, git tag v2.3.0, git push, ./init.sh --clean",
+      "evidence": "",
+      "updatedAt": "2026-12-19T11:38:00-03:00"
+    }
+  ]
+}

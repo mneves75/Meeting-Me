@@ -1,0 +1,56 @@
+# Presentation Mode & Stealth Companion Specification (`v2.3.0`)
+
+Originating fork: `mneves75/Meeting-Me` (forked from `Zonghang-FU/Meeting-Me` `v2.2.1`, MIT).
+
+## Problem Statement
+
+When attending an online presentation via a proprietary website in a desktop browser on macOS (15+ / 27.4 arm64), the primary browser-side detection vectors are:
+1. Window focus loss (`window.onblur`, `document.hasFocus()`, `visibilitychange`) when interacting with a helper overlay.
+2. Screen capture exposure if the user later shares their display via `getDisplayMedia()` / `ScreenCaptureKit` (which can ignore legacy `NSWindow.sharingType = .none` in full-display capture modes).
+
+## Requirements
+
+### R1 — Native Portuguese (`pt-BR`) Support & Presentation Study Actions
+- Add `AppLanguage.ptBR` (`"pt-BR"`, `"Português (Brasil)"`), resolving any `pt*` preferred language to `.ptBR`.
+- Extend `tr(_:en:fr:es:pt:in:)` with optional `pt: String? = nil` defaulting to `en` for zero caller breakage.
+- Include `.ptBR` in `allDefaultTranslationPrompts`, `allMicTranslationSpeakers`, `Mode.allBothMicSpeakers`, `L10n.isSwitchMessage` (`"trocado para"`, `"alternado para"`, `"mudou para"`), `Prompt.policy`, summary template, and JSON keys in `Conversation.swift`.
+- Add 3 presentation-study `Action` cases:
+  - `.explainConcept` (`"Explicar conceito"` / `"Explain Concept"`): explain active technical concept/acronym (definition, how it works, analogy/example, presentation link). Added to `Action.meeting`.
+  - `.webResearch` (`"Pesquisar na web"` / `"Web Research"`): one-shot forced web search for authoritative docs/benchmarks/trade-offs on the active concept without mutating the persistent `webSearch` toggle. Added to `Action.meeting`.
+  - `.explainSlide` (`"Explicar slide"` / `"Explain Slide"`): vision prompt decoding slide thesis, terms, charts/code, and caveats. Added to `Action.pictures`.
+- Keep `SpeechLanguages.common` backwards compatible with existing tests (`CoreTests.testSpeechPacksOnlyShowCommonAndSelectedLanguages`).
+
+### R2 — Strict Zero-Focus `NSPanel`, First-Mouse Clicks & Clean Dock Policy
+- Add `Settings.zeroFocus` (default `true`) and `Settings.hideDockIcon` (default `true`).
+- Add `FirstMouseHostingView<Content: View>: NSHostingView<Content>` overriding `acceptsFirstMouse(for:) -> Bool { true }` and use it in `FloatingPanel.host(_:)` and `presentProtectedPopover(...)`.
+- Add `FloatingPanel.allowsKeyFocus: Bool` controlling `override var canBecomeKey: Bool { allowsKeyFocus }`. Keep `canBecomeMain == false`.
+- Sync `panel.allowsKeyFocus` and `subtitles.allowsKeyFocus` to `!session.settings.zeroFocus`.
+- In `presentProtectedPopover(...)`, set `menu.allowsKeyFocus = !session.settings.zeroFocus` and call `menu.orderFrontRegardless()` when `zeroFocus` is `true`.
+- Add `Windows.toggleZeroFocus()` and global Carbon shortcut ID `6` (default `⌃⌥F`, no collision with `10 + index`).
+- Add zero-focus lock button in `PanelHeader` and toggles in `Preferences.swift` (`AppearanceSettings`), plus an honest macOS 15+ `ScreenCaptureKit` full-display warning recommending window/tab sharing or hiding the overlay + using the Remote Companion.
+- Remove Dock icon spoofing (`Activity Monitor` / `Finder` masquerading): keep legacy JSON decoding safe (mapping legacy values cleanly to `.launch` or native icon rendering without reading other apps' icons) and control visibility strictly via `NSApp.setActivationPolicy(.accessory)` when `stealth && hideDockIcon && !main.isVisible`.
+
+### R3 — Proactive Concept Watch (`ConceptWatcher.swift`)
+- Pure testable value types: `ConceptCard`, `ConceptWatchConfig` (`enabled = false`, `cooldownSeconds = 25`, `minNewChars = 80`, `maxCards = 5`), `ConceptCandidate`, `ConceptWatchGate` (deterministic clock injection), and `ConceptWatchPrompt`.
+- Triggers asynchronously on finalized `.system` transcript lines without blocking main `ask()` requests, respecting cooldown, min chars, single in-flight guard, and cancellation on `stop()`.
+- `parseCandidate(from:)` handles raw JSON and ` ```json ... ``` ` fences safely; rejects malformed output, `shouldSurface == false`, or empty `term`/`summary`.
+- Deduplicates case-insensitively and diacritic-insensitively; dismissing remembers key; evicts oldest above `maxCards`.
+- Overlay adds `Auto` toggle beside `Web`/`RAG` and compact dismissible cards with one-click `Web` research (`researchConcept(_:)`).
+- Settings exposes Concept Watch defaults and cooldown/min-char controls.
+
+### R4 — Authenticated Local LAN Remote Companion (`RemoteCompanionServer.swift` + `RemoteCompanionUI.swift`)
+- Built with pure Apple `Network.framework` (`NWListener`, `NWConnection`) + `Security` (`SecRandomCopyBytes`). Zero third-party dependencies.
+- Opt-in settings: `remoteCompanionEnabled = false`, `remoteCompanionBindLAN = false` (defaults to `127.0.0.1`), `remoteCompanionPort: UInt16 = 17890` (supports `0` ephemeral port for tests).
+- Ephemeral 32-byte cryptographically random hex token kept ONLY in memory (never logged, never persisted).
+- Constant-time comparison for auth tokens. Accepts `Authorization: Bearer <token>` or `Cookie: mm_session=<token>` (`HttpOnly; SameSite=Strict; Path=/` set via `POST /api/auth`). Rejects query-param `?token=...`.
+- QR code pairing URL uses fragment `/#token=<token>`; client JS strips hash immediately via `history.replaceState(null, "", "/")` and exchanges via `POST /api/auth`.
+- HTTP hardening: max headers `8192` bytes (`431`), max body `65536` bytes (`413`), fragmented TCP assembly, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, strict CSP on `GET /`.
+- Endpoints: `GET /` (unauthenticated static shell, zero session data/token), `GET /health`, `POST /api/auth`, `POST /api/logout`, `GET /api/state`, `GET /api/events` (SSE with heartbeat), `POST /api/ask`, `POST /api/action` (strict allowlist), `POST /api/concepts/dismiss`.
+- Mobile-first HTML/CSS/JS UI: auto light/dark, zero XSS (`textContent`/safe escaping only, never raw `innerHTML` for transcript/LLM data), auth gate, status bar, quick actions, concept cards, collapsible transcript, replies, and free-text question composer.
+- Stop server cleanly on `applicationWillTerminate`.
+
+### R5 — Privacy Hygiene & Release Metadata
+- `Updater.swift`: point `repo` to `"mneves75/Meeting-Me"`, fallback version `"2.3.0"`.
+- `Settings.autoCheckUpdates` defaults to `false` (manual check only).
+- `Resources/Info.plist`: version `2.3.0` (build `15`), clean pt-BR/EN permission descriptions, `LSMinimumSystemVersion` `15.0`.
+- `Settings` decodes cleanly from minimal legacy JSON (`{}`) with expected defaults.
