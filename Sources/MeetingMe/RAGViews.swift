@@ -480,40 +480,7 @@ struct DocumentsView: View {
                 ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(Array(coordinator.testSnippets.enumerated()), id: \.offset) { idx, hit in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 8) {
-                                    Text("#\(idx + 1)  \(hit.citationLabel)")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(Color.jade)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Text(tr("\(hit.text.count) 字", en: "\(hit.text.count) chars", fr: "\(hit.text.count) car.", es: "\(hit.text.count) car.", in: l))
-                                        .font(.caption2.monospacedDigit())
-                                        .foregroundStyle(.secondary)
-                                    Text(String(format: "%.3f", hit.score))
-                                        .font(.caption2.monospacedDigit())
-                                        .foregroundStyle(.secondary)
-                                    Button {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString(hit.text, forType: .string)
-                                    } label: {
-                                        Image(systemName: "doc.on.doc")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help(tr("复制完整片段", en: "Copy full chunk", fr: "Copier le segment", es: "Copiar fragmento", in: l))
-                                }
-                                Divider()
-                                Text(hit.text)
-                                    .font(.caption)
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .padding(10)
-                            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.14)))
+                            testSnippetCard(idx: idx, hit: hit, in: l)
                         }
                     }
                     .padding(2)
@@ -528,6 +495,51 @@ struct DocumentsView: View {
         .padding(14)
         .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.2)))
+    }
+
+    private func testSnippetCard(idx: Int, hit: RAGSnippet, in l: AppLanguage) -> some View {
+        let countLabel = tr(
+            "\(hit.text.count) 字",
+            en: "\(hit.text.count) chars",
+            fr: "\(hit.text.count) car.",
+            es: "\(hit.text.count) car.",
+            in: l
+        )
+        let copyHelp = tr("复制完整片段", en: "Copy full chunk", fr: "Copier le segment", es: "Copiar fragmento", in: l)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("#\(idx + 1)  \(hit.citationLabel)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.jade)
+                    .lineLimit(1)
+                Spacer()
+                Text(countLabel)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Text(String(format: "%.3f", hit.score))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(hit.text, forType: .string)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(copyHelp)
+            }
+            Divider()
+            Text(hit.text)
+                .font(.caption)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
+        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.14)))
     }
 
     private func createProjectFromField() {
