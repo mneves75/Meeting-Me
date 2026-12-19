@@ -27,7 +27,7 @@ enum UpdateState: Equatable {
 }
 
 @MainActor final class AppUpdater: ObservableObject {
-    static let repo = "Zonghang-FU/Meeting-Me"
+    static let repo = "mneves75/Meeting-Me"
     nonisolated static let expectedBundleID = "local.meetingme.desktop"
     private static let lastCheckDefaultsKey = "MeetingMe.lastUpdateCheckAt"
 
@@ -36,7 +36,7 @@ enum UpdateState: Equatable {
     private var activeTask: Task<Void, Never>?
 
     var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.2"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.0"
     }
 
     var isBusy: Bool {
