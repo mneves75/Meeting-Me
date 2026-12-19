@@ -416,6 +416,43 @@ struct Overlay: View {
                                 : tr("自动概念哨兵（检测新术语并弹出卡片）", en: "Auto Concepts (detects new terms and shows cards)", fr: "Auto Concepts (détecte les termes)", es: "Auto Conceptos (detecta términos)", pt: "Conceitos automáticos (exibe cards para termos novos)", in: l))
                             : ""
                     }
+                HStack(spacing: 0) {
+                    Button {
+                        s.toggleScreenWatch()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: s.screenWatchActive ? "eye.fill" : "eye")
+                            Text(tr("屏幕", en: "Screen", fr: "Écran", es: "Pantalla", pt: "Tela", in: l)).lineLimit(1)
+                        }
+                        .foregroundStyle(s.screenWatchActive ? (s.settings.light ? Color.jade : Color.mintInk) : .primary)
+                        .padding(.leading, 5).padding(.trailing, 3).frame(minHeight: 25)
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(s.changing)
+                        .accessibilityLabel(tr("屏幕观察助手", en: "Screen Watch", fr: "Veille écran", es: "Vigilancia pantalla", pt: "Observação de tela (⌃⌥W)", in: l))
+                        .onHover {
+                            hint = $0
+                                ? "\(tr("屏幕观察", en: "Screen Watch", fr: "Veille écran", es: "Vigilancia", pt: "Observação de tela", in: l)) · \(s.screenWatchPhase.label(in: l)) (⌃⌥W)"
+                                : ""
+                        }
+                    Button {
+                        s.windows?.toggleScreenWatchMenu()
+                    } label: {
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(s.screenWatchActive ? (s.settings.light ? Color.jade : Color.mintInk) : .secondary)
+                            .padding(.horizontal, 4).frame(minHeight: 25)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(s.changing)
+                        .accessibilityLabel(tr("屏幕观察设置", en: "Screen Watch Menu", fr: "Menu veille écran", es: "Menú pantalla", pt: "Configurar alvo e perfil de tela", in: l))
+                }
+                .background(
+                    s.screenWatchActive ? Color.jade.opacity(s.settings.light ? 0.16 : 0.28) : Color.primary.opacity(0.055),
+                    in: RoundedRectangle(cornerRadius: 6)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6).stroke(
+                        s.screenWatchActive ? (s.settings.light ? Color.jade.opacity(0.7) : Color.mintInk.opacity(0.75)) : .clear,
+                        lineWidth: 1)
+                )
                 if s.settings.ragModuleEnabled {
                     HStack(spacing: 0) {
                         Button {
@@ -500,6 +537,12 @@ struct Overlay: View {
                     }
                 }
             if !s.collapsed {
+                if let insight = s.screenInsight {
+                    ScreenInsightCardView(s: s, insight: insight)
+                }
+                if !s.slideTimeline.isEmpty {
+                    SlideTimelineStrip(s: s)
+                }
                 if !s.conceptCards.isEmpty {
                     ConceptCardStrip(s: s)
                 }
@@ -511,9 +554,15 @@ struct Overlay: View {
                                     reply.id)
                                 Divider()
                             }
+                            if s.busy && (!s.streamingAnswer.isEmpty || !s.progress.isEmpty) {
+                                StreamingReplyCardView(s: s)
+                                    .id("live-streaming-reply")
+                            }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.onChange(of: s.replies.last?.id, initial: true) { _, id in
                         if let id { proxy.scrollTo(id, anchor: .top) }
+                    }.onChange(of: s.streamingAnswer) { _, value in
+                        if !value.isEmpty { proxy.scrollTo("live-streaming-reply", anchor: .bottom) }
                     }
                 }
                 if s.settings.asr == .nemo { PreparationView(model: s.preparation, lang: l) }
@@ -538,6 +587,219 @@ struct Overlay: View {
             .onChange(of: s.replies.count) { _, _ in s.collapsed = false }
             .onChange(of: s.notices.last) { _, value in if value != nil { s.collapsed = false } }
 
+    }
+}
+
+struct ScreenInsightCardView: View {
+    @ObservedObject var s: Session
+    let insight: ScreenInsight
+
+    var body: some View {
+        let l = s.lang
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: "rectangle.and.text.magnifyingglass")
+                    .font(.caption)
+                    .foregroundStyle(s.settings.light ? Color.jade : Color.mintInk)
+                Text(insight.headline)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                Text(insight.lod.rawValue.uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 4))
+                Spacer(minLength: 4)
+                Button {
+                    s.researchScreenInsight()
+                } label: {
+                    Label(tr("深挖", en: "Deepen", fr: "Web", es: "Web", pt: "Aprofundar", in: l), systemImage: "globe")
+                        .font(.caption2)
+                }
+                .buttonStyle(.plain)
+                .disabled(s.busy)
+                Button {
+                    s.dismissScreenInsight()
+                } label: {
+                    Image(systemName: "xmark").font(.caption2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("关闭", en: "Dismiss", fr: "Fermer", es: "Cerrar", pt: "Silenciar", in: l))
+            }
+            ForEach(Array(insight.bullets.prefix(3).enumerated()), id: \.offset) { _, bullet in
+                HStack(alignment: .top, spacing: 5) {
+                    Text("•").font(.caption).foregroundStyle(.secondary)
+                    Text(bullet).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.jade.opacity(s.settings.light ? 0.08 : 0.16), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.jade.opacity(0.35)))
+    }
+}
+
+struct SlideTimelineStrip: View {
+    @ObservedObject var s: Session
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(s.slideTimeline) { slide in
+                    Button {
+                        s.askAboutSlide(slide)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(clockText(slide.timestamp))
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                            Text(slide.title)
+                                .font(.caption2.weight(.medium))
+                                .lineLimit(1)
+                                .frame(maxWidth: 150, alignment: .leading)
+                        }
+                        .padding(.horizontal, 7).padding(.vertical, 4)
+                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(s.busy)
+                }
+            }
+        }
+    }
+}
+
+struct StreamingReplyCardView: View {
+    @ObservedObject var s: Session
+
+    var body: some View {
+        let l = s.lang
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(s.streamingQuestion.isEmpty ? tr("正在生成…", en: "Generating...", fr: "Génération…", es: "Generando…", pt: "Gerando resposta…", in: l) : s.streamingQuestion)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                Spacer()
+                Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l)) {
+                    s.cancelQuestion()
+                }
+                .font(.caption2.weight(.medium))
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            }
+            if !s.streamingAnswer.isEmpty {
+                Text(s.streamingAnswer)
+                    .font(.system(size: s.settings.fontSize))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if !s.progress.isEmpty {
+                Text(s.progress)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.jade.opacity(0.32)))
+    }
+}
+
+struct ScreenWatchQuickMenu: View {
+    @ObservedObject var s: Session
+
+    var body: some View {
+        let l = s.lang
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(tr("屏幕视觉助手", en: "Screen Watch", fr: "Veille écran", es: "Vigilancia pantalla", pt: "Assistente Visual de Tela", in: l))
+                    .font(.headline)
+                Spacer()
+                Text(s.screenWatchPhase.label(in: l))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(s.screenWatchActive ? Color.jade : .secondary)
+                Button { s.windows?.closePanelMenu() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.plain)
+            }
+            Divider()
+            Picker(tr("模式", en: "Profile", fr: "Profil", es: "Perfil", pt: "Perfil", in: l), selection: $s.settings.screenWatch.profile) {
+                ForEach(ScreenWatchProfile.allCases, id: \.self) { p in
+                    Text(p.title(in: l)).tag(p)
+                }
+            }
+            Picker(tr("目标", en: "Target", fr: "Cible", es: "Objetivo", pt: "Alvo", in: l), selection: $s.settings.screenWatch.targetKind) {
+                ForEach(ScreenTargetKind.allCases, id: \.self) { k in
+                    Text(k.title(in: l)).tag(k)
+                }
+            }
+            if s.settings.screenWatch.targetKind == .window {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(tr("选择窗口", en: "Window", fr: "Fenêtre", es: "Ventana", pt: "Janela", in: l))
+                            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(tr("刷新", en: "Refresh", fr: "Actualiser", es: "Refrescar", pt: "Atualizar", in: l)) {
+                            Task { await s.refreshShareableWindows() }
+                        }.controlSize(.mini)
+                    }
+                    if s.availableWindows.isEmpty {
+                        Text(tr("未检测到可用窗口", en: "No shareable windows found", fr: "Aucune fenêtre", es: "Sin ventanas", pt: "Nenhuma janela encontrada", in: l))
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 3) {
+                                ForEach(s.availableWindows.prefix(12)) { win in
+                                    let active = s.selectedWindowInfo?.id == win.id
+                                    Button {
+                                        s.selectScreenWindow(win)
+                                    } label: {
+                                        HStack {
+                                            Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                                                .foregroundStyle(active ? Color.jade : .secondary)
+                                            Text(win.displayLabel).font(.caption).lineLimit(1).truncationMode(.tail)
+                                            Spacer()
+                                        }
+                                        .padding(.vertical, 3)
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }.frame(maxHeight: 150)
+                    }
+                }
+            } else if s.settings.screenWatch.targetKind == .region {
+                Button(tr("框选观察区域 (ROI)", en: "Pick Watch Region (ROI)", fr: "Choisir la zone", es: "Elegir área", pt: "Selecionar região (ROI)", in: l)) {
+                    s.windows?.selectScreenWatchRegion()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            Divider()
+            HStack {
+                Button(tr("立即分析", en: "Analyze Now", fr: "Analyser", es: "Analizar", pt: "Analisar agora", in: l)) {
+                    s.analyzeScreenNow()
+                    s.windows?.closePanelMenu()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                Spacer()
+                Button(s.screenWatchActive
+                    ? tr("停止观察", en: "Stop", fr: "Arrêter", es: "Parar", pt: "Parar", in: l)
+                    : tr("开始观察", en: "Start", fr: "Démarrer", es: "Iniciar", pt: "Iniciar", in: l)
+                ) {
+                    s.toggleScreenWatch()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.jade)
+                .controlSize(.small)
+            }
+        }
+        .padding(14)
+        .frame(width: 310)
+        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.black.opacity(0.15)))
+        .foregroundStyle(.black).tint(.black).environment(\.colorScheme, .light)
     }
 }
 

@@ -175,6 +175,12 @@ enum Models {
         return out
     }
     static func list(_ p: Provider, _ settings: Settings, candidate: String? = nil) async throws -> [String] {
+        if p == .codexAppServer {
+            return try await CLIRuntimeManager.shared.codex.listModels(settings: settings).map(\.id)
+        }
+        if p == .piCLI {
+            return try await CLIRuntimeManager.shared.pi.listModels(settings: settings).map(\.id)
+        }
         let base = p.base(settings).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let suffix: String
         switch p {
@@ -292,52 +298,101 @@ enum Models {
         }
         return try nonempty(nil)
     }
-    static func run(_ route: ModelRoute, _ settings: Settings, _ prompt: Prompt, _ jpeg: Data?, webSearch: Bool = false) async throws
-        -> String
-    {
+    static func run(
+        _ route: ModelRoute, _ settings: Settings, _ prompt: Prompt, _ jpeg: Data?,
+        webSearch: Bool = false,
+        options: InferenceRequestOptions = .init(),
+        onDelta: (@MainActor (String) -> Void)? = nil
+    ) async throws -> String {
         let p = route.provider
+        if p == .codexAppServer {
+            return try await CLIRuntimeManager.shared.codex.runTurn(
+                model: route.model.clean,
+                settings: settings,
+                prompt: prompt,
+                jpeg: jpeg,
+                options: options,
+                onDelta: onDelta
+            )
+        }
+        if p == .piCLI {
+            return try await CLIRuntimeManager.shared.pi.runTurn(
+                compositeModel: route.model.clean,
+                settings: settings,
+                prompt: prompt,
+                jpeg: jpeg,
+                options: options,
+                onDelta: onDelta
+            )
+        }
         let base = p.base(settings).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let model = route.model.clean
         let body = requestBody(route, prompt, jpeg, webSearch: webSearch)
         let timeout: Double = webSearch ? 60 : 35
         let path = endpointPath(p, model: model, webSearch: webSearch)
         let result = try await HTTP.json(base + path, body, headers: headers(p), timeout: timeout)
-        return try extractResponse(p, result, webSearch: webSearch)
+        let text = try extractResponse(p, result, webSearch: webSearch)
+        if let onDelta {
+            await onDelta(text)
+        }
+        return text
     }
     static func answer(
         _ settings: Settings, _ prompt: Prompt, _ jpeg: Data?, webSearch: Bool = false,
+        options: InferenceRequestOptions = .init(),
         call: ((ModelRoute, Settings, Prompt, Data?) async throws -> String)? = nil,
+        onDelta: (@MainActor (String) -> Void)? = nil,
+        onReset: (@MainActor () -> Void)? = nil,
         progress: @escaping @MainActor (String) -> Void
     ) async throws -> (String, String) {
         let l = settings.resolvedLanguage
         var errors = [String]()
         for r in settings.routes where r.enabled && !r.model.clean.isEmpty {
             try Task.checkCancellation()
+            if !errors.isEmpty {
+                await onReset?()
+            }
             let name = r.provider.title(in: l) + " · " + r.model
             await progress(
                 (errors.isEmpty
                     ? (webSearch
-                        ? tr("正在联网搜索 ", en: "Searching web via ", fr: "Recherche web via ", es: "Buscando en la web con ", in: l)
-                        : tr("正在请求 ", en: "Requesting ", fr: "Requête vers ", es: "Consultando ", in: l))
-                    : tr("上一个模型失败，切换到 ", en: "Previous model failed, switching to ", fr: "Modèle précédent en échec, bascule vers ", es: "El modelo anterior falló, cambiando a ", in: l))
+                        ? tr("正在联网搜索 ", en: "Searching web via ", fr: "Recherche web via ", es: "Buscando en la web con ", pt: "Pesquisando na web via ", in: l)
+                        : tr("正在请求 ", en: "Requesting ", fr: "Requête vers ", es: "Consultando ", pt: "Consultando ", in: l))
+                    : tr("上一个模型失败，切换到 ", en: "Previous model failed, switching to ", fr: "Modèle précédent en échec, bascule vers ", es: "El modelo anterior falló, cambiando a ", pt: "Modelo anterior falhou, alternando para ", in: l))
                     + name)
             do {
                 let text: String
                 if let call {
                     text = try await call(r, settings, prompt, jpeg)
+                    if let onDelta {
+                        await onDelta(text)
+                    }
                 } else {
-                    text = try await run(r, settings, prompt, jpeg, webSearch: webSearch)
+                    text = try await run(
+                        r, settings, prompt, jpeg,
+                        webSearch: webSearch,
+                        options: options,
+                        onDelta: onDelta
+                    )
                 }
+                try Task.checkCancellation()
                 return (text, name)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let urlError as URLError where urlError.code == .cancelled {
+                throw CancellationError()
             } catch {
+                if Task.isCancelled {
+                    throw CancellationError()
+                }
                 errors.append(name + "  " + error.localizedDescription)
             }
         }
         throw Failure(
             errors.isEmpty
                 ? (webSearch
-                    ? tr("没有配置可以联网的模型。请在「设置 → 回答模型」中启用 DeepSeek、Gemini、OpenAI、Anthropic 或 OpenRouter 模型。", en: "No web-search model configured. Enable a DeepSeek, Gemini, OpenAI, Anthropic, or OpenRouter model in Settings → Models.", fr: "Aucun modèle compatible recherche web configuré. Active un modèle DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter dans Réglages → Modèles.", es: "No hay ningún modelo con búsqueda web configurado. Activa un modelo de DeepSeek, Gemini, OpenAI, Anthropic u OpenRouter en Ajustes → Modelos.", in: l)
-                    : tr("请在设置的「回答模型」中选择并启用模型。", en: "Please select and enable a model in Settings → Models.", fr: "Sélectionne et active un modèle dans Réglages → Modèles.", es: "Selecciona y activa un modelo en Ajustes → Modelos.", in: l))
+                    ? tr("没有配置可以联网的模型。请在「设置 → 回答模型」中启用 DeepSeek、Gemini、OpenAI、Anthropic 或 OpenRouter 模型。", en: "No web-search model configured. Enable a DeepSeek, Gemini, OpenAI, Anthropic, or OpenRouter model in Settings → Models.", fr: "Aucun modèle compatible recherche web configuré. Active un modèle DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter dans Réglages → Modèles.", es: "No hay ningún modelo con búsqueda web configurado. Activa un modelo de DeepSeek, Gemini, OpenAI, Anthropic u OpenRouter en Ajustes → Modelos.", pt: "Nenhum modelo com pesquisa na web configurado. Ative DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter em Ajustes → Modelos.", in: l)
+                    : tr("请在设置的「回答模型」中选择并启用模型。", en: "Please select and enable a model in Settings → Models.", fr: "Sélectionne et active un modèle dans Réglages → Modèles.", es: "Selecciona y activa un modelo en Ajustes → Modelos.", pt: "Selecione e ative um modelo em Ajustes → Modelos.", in: l))
                 : errors.joined(separator: "\n"))
     }
 }

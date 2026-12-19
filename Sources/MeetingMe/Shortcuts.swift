@@ -52,7 +52,7 @@ struct KeyBinding: Codable, Equatable {
 
 enum Shortcut {
     static let actions = Action.meeting + Action.pictures
-    static let ids = Array(1...6) + actions.indices.map { 10 + $0 }
+    static let ids = Array(1...7) + actions.indices.map { 10 + $0 }
     static func title(_ id: Int, in lang: AppLanguage = L10n.current) -> String {
         switch id {
         case 1: return tr("隐藏或恢复窗口", en: "Hide or Show Window", fr: "Masquer ou afficher la fenêtre", es: "Ocultar o mostrar ventana", pt: "Ocultar ou mostrar janela", in: lang)
@@ -61,6 +61,7 @@ enum Shortcut {
         case 4: return tr("限时隐藏", en: "Hide Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", pt: "Ocultar brevemente", in: lang)
         case 5: return tr("按住反转鼠标直通", en: "Hold to Invert Click-Through", fr: "Maintenir pour inverser le clic", es: "Mantener para invertir paso de clic", pt: "Segurar para inverter clique atravessante", in: lang)
         case 6: return tr("切换零焦点模式", en: "Toggle Zero-Focus", fr: "Basculer Zero-Focus", es: "Alternar Zero-Focus", pt: "Alternar Zero-Focus", in: lang)
+        case 7: return tr("切换屏幕观察助手", en: "Toggle Screen Watch", fr: "Basculer la veille d'écran", es: "Alternar vigilancia de pantalla", pt: "Alternar observação de tela", in: lang)
         default: return actions[id - 10].title(in: lang)
         }
     }
@@ -83,6 +84,7 @@ enum Shortcut {
                 name: ["H", "T", "S", "B", "G", "空格"][s.hideKey])
         case 5: return .init(key: kVK_Escape, modifiers: shiftKey, name: "Esc")
         case 6: return .init(key: kVK_ANSI_F, modifiers: standard, name: "F")
+        case 7: return .init(key: kVK_ANSI_W, modifiers: standard, name: "W")
         default:
             let keys = [
                 kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8,

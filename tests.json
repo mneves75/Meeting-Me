@@ -1,124 +1,142 @@
 {
-  "version": "2.3.0",
-  "branch": "feat/presentation-stealth-companion",
-  "baseCommit": "76d79b0",
+  "version": "2.4.0",
+  "branch": "feat/cli-runtimes-screen-watch",
+  "baseCommit": "8cbd003",
   "gates": [
     {
-      "id": "baseline-swift-test",
-      "name": "Baseline upstream swift test suite",
+      "id": "v23-baseline-swift-test",
+      "name": "Baseline v2.3.0 swift test suite",
       "category": "test",
       "status": "pass",
       "command": "swift test",
-      "evidence": "MeetingMeTests: 63 executed, 9 skipped, 0 failures (0.179s); MeetingMeRAGTests: 12 executed, 0 failures (0.446s) on macOS 27.4 arm64 Swift 6.4.4",
-      "updatedAt": "2026-12-19T11:38:00-03:00"
+      "evidence": "v2.3.0 tag 8cbd003: 71 MeetingMeTests + 12 MeetingMeRAGTests passing",
+      "updatedAt": "2026-12-19T12:00:00-03:00"
     },
     {
-      "id": "i18n-ptbr-actions",
-      "name": "pt-BR localization and presentation study actions",
+      "id": "cli-domain-streaming-ui",
+      "name": "Domain Provider cases, Settings backward compat, InferenceRuntime, streaming UI",
       "category": "feature",
       "status": "pass",
-      "command": "swift test --filter PresentationStealthTests",
-      "evidence": "Committed in d231e73; testPortugueseSystemResolutionAndDefaults passed in PresentationStealthTests",
-      "updatedAt": "2026-12-19T11:58:35-03:00"
+      "command": "swift test --filter LiveScreenAndCLITests",
+      "evidence": "Passed in LiveScreenAndCLITests (16 executed, 1 env-gated skipped, 0 failures)",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
-      "id": "zero-focus-panel",
-      "name": "Strict zero-focus NSPanel, FirstMouseHostingView, and clean dock policy",
+      "id": "codex-app-server-client",
+      "name": "CodexAppServerClient JSON-RPC, streaming, codex-auto, approval denial, zero orphans",
       "category": "feature",
       "status": "pass",
-      "command": "swift test --filter PresentationStealthTests",
-      "evidence": "Committed in bb13dea and refined in 91bc511 (applyKeyFocusPolicy orderOut/orderFrontRegardless); testFloatingPanelZeroFocusAndFirstMouse and testZeroFocusShortcutDoesNotCollideWithActions passed",
-      "updatedAt": "2026-12-19T11:58:35-03:00"
+      "command": "swift test --filter LiveScreenAndCLITests",
+      "evidence": "Fragmented streaming, 0600 image cleanup, approval denial=2, willRetry/threadId error filtering, EOF kill, proc_listchildpids descendant kill, cancel during thread/start, crash respawn all passed",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
-      "id": "concept-watcher",
-      "name": "Proactive ConceptWatchGate state machine and overlay cards",
+      "id": "pi-rpc-client",
+      "name": "PiRPCClient JSONL RPC, interleaved events, multi-slash IDs, non-ZDR gate, error surfacing, zero orphans",
       "category": "feature",
       "status": "pass",
-      "command": "swift test --filter PresentationStealthTests",
-      "evidence": "Committed in dbf043b and refined in 91bc511 (.room mode trigger, conceptWatchTaskID guard, shared normalized() caps); testConceptWatchGateThresholdsParsingDedupDismissAndEviction passed",
-      "updatedAt": "2026-12-19T11:58:35-03:00"
+      "command": "swift test --filter LiveScreenAndCLITests",
+      "evidence": "Interleaved thinking_level_changed, multi-slash OpenRouter IDs, default-allow & strict-block non-ZDR, normalized whitespace vision guard, sanitized turn_end errors, abort/new_session cancel, EOF & descendant kill all passed",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
-      "id": "companion-server-integration",
-      "name": "RemoteCompanionServer HTTP/auth/cookie/SSE/limits integration tests",
-      "category": "security",
+      "id": "provider-settings-cli-ui",
+      "name": "ProviderSettings UI for Codex App Server & Pi CLI with badges and runtime options",
+      "category": "feature",
       "status": "pass",
-      "command": "swift test --filter PresentationStealthTests",
-      "evidence": "Committed in d7041ef, 91bc511, 6803456; live NWListener tests verified Bearer/Cookie/query-token-reject/Origin-CSRF/Host-allowlist/400/401/403/404/405/409/413/431/501/logout/dismiss/SSE",
-      "updatedAt": "2026-12-19T11:58:35-03:00"
+      "command": "./init.sh --lint",
+      "evidence": "LINT_OK, CLIRuntimeSettingsCard + localized vision/non-ZDR badges + excluded from Keychain Secrets",
+      "updatedAt": "2026-12-19T12:59:15-03:00"
     },
     {
-      "id": "privacy-hygiene",
-      "name": "Updater repo/default off and Info.plist pt-BR/EN metadata",
-      "category": "security",
+      "id": "screen-perception-engine",
+      "name": "VisualChangeGate, ScreenWatcher (SCStream 1 FPS + Discrete Snapshot), LiveCopilotEngine",
+      "category": "feature",
       "status": "pass",
-      "command": "plutil -lint Resources/Info.plist && swift test",
-      "evidence": "Committed in 454191c; Info.plist lint OK, 2.3.0 build 15, autoCheckUpdates default false, legacy {} Settings decoding verified",
-      "updatedAt": "2026-12-19T11:58:35-03:00"
+      "command": "swift test --filter LiveScreenAndCLITests",
+      "evidence": "Single-cut settle via pendingChange + 500ms heartbeat, failed-baseline cooldown/budget, 1-char token fidelity, SCStreamDelegate, autoPauseWhenHidden bidirectional handling, JSON-wrapped slide follow-ups all passed",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
-      "id": "improve-audit",
-      "name": "Read-only improve skill audit and vetted fixes",
+      "id": "visual-replay-deterministic",
+      "name": "15-frame CGContext + real Apple Vision replay test",
+      "category": "test",
+      "status": "pass",
+      "command": "swift test --filter testDeterministic15FrameVisualReplay",
+      "evidence": "100% static/clock-tick skipped, 3 real analyses (A, B, dense code @ .high LOD), 60s budget cap enforced",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
+    },
+    {
+      "id": "live-cli-probes",
+      "name": "Live probes against real codex app-server (codex-auto) and pi --mode rpc",
+      "category": "e2e",
+      "status": "pass",
+      "command": "MEETING_ME_LIVE_CLI_PROBES=1 swift test --filter testLiveCLIProbesWhenEnabled",
+      "evidence": "Passed in 10.475s (Codex multimodal localImage + Pi opencode-go/deepseek-v4.1-flash streaming, 0 MeetingMe CLI orphans)",
+      "updatedAt": "2026-12-19T12:58:27-03:00"
+    },
+    {
+      "id": "interrogate-adversarial-review",
+      "name": "Adversarial interrogate review (Codex + Claude Fable) + Round 2 Delta Re-Check",
       "category": "review",
       "status": "pass",
-      "command": "read-only subagent improve audit + Round 2 delta re-check",
-      "evidence": "Fixed SEC-01 (conn cap + 10s read deadline), BUG-01 (start cancellation guard), BUG-02 (.room + taskID), BUG-03 (SSE EOF watch + 401 probe), BUG-04 (409 Conflict + disabled UI), BUG-05 (orderOut/orderFrontRegardless), BUG-06 (80ms throttle), TEST-01",
-      "updatedAt": "2026-12-19T11:55:12-03:00"
+      "command": "interrogate (codex_berlin gpt-6.3-astra + claudeAgent_berlin claude-fable-5-2) + Round 2 delta re-check",
+      "evidence": "Round 1 caught 13 proven defects (8 CLI + 5 Screen/Cancel), fixed in e49423b; Round 2 caught 3 concerns (proc_listchildpids PID count bug, pre-return checkCancellation, autoPauseWhenHidden enable-while-hidden), fixed with regression assertions",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
-      "id": "code-review-two-axis",
-      "name": "Two-axis code-review (Standards + Spec) and security audit",
+      "id": "improve-and-code-review",
+      "name": "Two-axis code-review (Standards + Spec) and improve fixes",
       "category": "review",
       "status": "pass",
-      "command": "parallel subagents (Standards, Spec, Security) + Round 2 delta re-check",
-      "evidence": "Round 1 (91bc511) and Round 2 (6803456) addressed all real Standards, Spec, and Security findings",
-      "updatedAt": "2026-12-19T11:55:12-03:00"
+      "command": "parallel Standards + Spec review subagents",
+      "evidence": "Resolved JSON(), JSONObjectExtractor dedup, tr(...) pt-BR symmetry, teardownSync() extraction, dead code removal, SCStreamDelegate, and Companion 409 idle guard",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
-      "id": "release-build-codesign",
-      "name": "Release .app build and strict codesign verification",
+      "id": "companion-browser-e2e-v24",
+      "name": "Real browser E2E of Companion UI v2.4.0 (streaming, Screen Insight, Slide Timeline, XSS)",
+      "category": "e2e",
+      "status": "pass",
+      "command": "agent-browser against MEETING_ME_COMPANION_SMOKE",
+      "evidence": "All 6 checks passed: #token= stripped, xss=null imgCount=0, stream cancel, insight dismiss & analyze now, profile cycle, Tela Auto toggle, JSON slide chip reply, 0 console errors, 0 overflow at 1280x800 and 390x844",
+      "updatedAt": "2026-12-19T12:59:10-03:00"
+    },
+    {
+      "id": "full-swift-test-v24",
+      "name": "Full swift test suite (MeetingMeTests + MeetingMeRAGTests)",
+      "category": "test",
+      "status": "pass",
+      "command": "swift test",
+      "evidence": "MeetingMeTests: 88 executed, 9 skipped, 0 failures; MeetingMeRAGTests: 12 executed, 0 failures; 0 sleep orphans",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
+    },
+    {
+      "id": "release-build-codesign-v24",
+      "name": "Release .app build (v2.4.0 build 16), strict codesign, launch/SIGTERM smoke",
       "category": "build",
       "status": "pass",
       "command": "./init.sh --build && codesign --verify --strict --verbose=2 'dist/Meeting Me.app'",
-      "evidence": "Built dist/Meeting Me.app (12M, v2.3.0 build 15), signed with Developer ID Application: Marcus Neves (Q96FUTC5G8), valid on disk and satisfies Designated Requirement",
-      "updatedAt": "2026-12-19T11:58:50-03:00"
-    },
-    {
-      "id": "companion-browser-e2e",
-      "name": "Real browser verification of Companion UI (desktop 1280x800 & mobile 390x844, auth, XSS, SSE)",
-      "category": "e2e",
-      "status": "pass",
-      "command": "agent-browser against MEETING_ME_COMPANION_SMOKE harness",
-      "evidence": "CHECK 1-5 passed: bad token 401, #token= fragment stripped, XSS escaped (window.__xss undefined), concept dismiss via SSE, ask + code block copy button, desktop & mobile (390x844) zero overflow, 0 browser errors. Fixed Array.from() + hashchange in f822c8a",
-      "updatedAt": "2026-12-19T11:56:35-03:00"
-    },
-    {
-      "id": "app-launch-smoke",
-      "name": "Signed Release app launch and graceful SIGTERM smoke test",
-      "category": "e2e",
-      "status": "pass",
-      "command": "launch dist/Meeting Me.app/Contents/MacOS/MeetingMe, verify alive 3s, SIGTERM",
-      "evidence": "APP_ALIVE pid=78420, exited cleanly on SIGTERM, crash reports before=0 after=0",
-      "updatedAt": "2026-12-19T11:59:10-03:00"
+      "evidence": "Signed with Developer ID Application: Marcus Neves (Q96FUTC5G8), valid on disk, 13M, Info.plist 2.4.0 (16), CLEAN_SIGTERM_EXIT, crash reports 0 -> 0, 0 orphans (will be rebuilt on main after merge)",
+      "updatedAt": "2026-12-19T13:00:15-03:00"
     },
     {
       "id": "interactive-gui-screencapturekit",
-      "name": "Interactive GUI check of macOS 27.4 getDisplayMedia & TCC audio permissions",
+      "name": "Interactive GUI check of macOS 27.4 menu-bar purple indicator & TCC prompts",
       "category": "manual",
       "status": "skipped_requires_interactive_gui",
-      "command": "interactive user check on proprietary presentation website",
-      "evidence": "Requires unlocked interactive macOS GUI session, TCC mic/audio grant, and the target proprietary presentation website",
-      "updatedAt": "2026-12-19T11:59:10-03:00"
+      "command": "interactive user check during Zoom/Meet/proprietary website session",
+      "evidence": "Requires unlocked interactive macOS GUI session with Screen Recording TCC grant and real conferencing/presentation site",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     },
     {
-      "id": "release-merge-tag-clean",
-      "name": "Version bump v2.3.0, docs update, merge to main, tag, push, disk cleanup",
+      "id": "release-merge-tag-clean-v24",
+      "name": "Docs update, merge to main, rebuild on main, tag v2.4.0, push, delete branch, clean caches",
       "category": "release",
       "status": "in_progress",
-      "command": "git merge --no-ff, git tag v2.3.0, git push, ./init.sh --clean",
-      "evidence": "Pending final commit, merge, tag, and cleanup",
-      "updatedAt": "2026-12-19T11:59:10-03:00"
+      "command": "git merge --no-ff, ./init.sh --build, git tag v2.4.0, git push --follow-tags, ./init.sh --clean",
+      "evidence": "Pending final commit, merge, main build, tag, and cleanup",
+      "updatedAt": "2026-12-19T13:01:38-03:00"
     }
   ]
 }

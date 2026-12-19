@@ -143,7 +143,7 @@ struct Preferences: View {
                     }
                     UpdateSettingsSection(s: s)
                     Section(tr("关于", en: "About", fr: "À propos", es: "Acerca de", pt: "Sobre", in: l)) {
-                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.0"
+                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.4.0"
                         LabeledContent("Meeting Me", value: "v\(version)")
                         Text("Meeting Me")
                             .font(.caption)
@@ -1105,6 +1105,50 @@ struct AppearanceSettings: View {
             }
         }
         IconSettings(s: s)
+        Section(tr("屏幕视觉助手（Screen Watch）", en: "Live Screen Copilot (Screen Watch)", fr: "Copilote écran en direct", es: "Copiloto de pantalla en vivo", pt: "Assistente Visual de Tela (Screen Watch)", in: l)) {
+            Picker(tr("捕获目标", en: "Capture Target", fr: "Cible de capture", es: "Objetivo", pt: "Alvo de captura", in: l), selection: $s.settings.screenWatch.targetKind) {
+                ForEach(ScreenTargetKind.allCases, id: \.self) { kind in
+                    Text(kind.title(in: l)).tag(kind)
+                }
+            }
+            Picker(tr("捕获引擎", en: "Capture Engine", fr: "Moteur", es: "Motor", pt: "Motor de captura", in: l), selection: $s.settings.screenWatch.captureMode) {
+                ForEach(ScreenCaptureMode.allCases, id: \.self) { mode in
+                    Text(mode.title(in: l)).tag(mode)
+                }
+            }
+            Picker(tr("辅助模式", en: "Assistant Profile", fr: "Profil", es: "Perfil", pt: "Perfil de assistência", in: l), selection: $s.settings.screenWatch.profile) {
+                ForEach(ScreenWatchProfile.allCases, id: \.self) { profile in
+                    Text(profile.title(in: l)).tag(profile)
+                }
+            }
+            Toggle(
+                tr("隐藏小窗（⌃⌥M）时自动暂停屏幕捕获", en: "Auto-pause capture when overlay is hidden (⌃⌥M)", fr: "Pause auto si masqué (⌃⌥M)", es: "Pausar al ocultar (⌃⌥M)", pt: "Pausar automaticamente ao ocultar painel (⌃⌥M)", in: l),
+                isOn: $s.settings.screenWatch.autoPauseWhenHidden
+            )
+            Toggle(
+                tr("主动观察使用 low 推理强度（省额度/更快）", en: "Use low effort for proactive watch ticks", fr: "Effort faible en veille", es: "Esfuerzo bajo en vigilancia", pt: "Usar esforço 'low' no monitoramento proativo", in: l),
+                isOn: $s.settings.screenWatch.useLowEffortForWatch
+            )
+            Stepper(
+                tr("冷却时间 \(s.settings.screenWatch.cooldownSeconds) 秒", en: "Cooldown \(s.settings.screenWatch.cooldownSeconds)s", fr: "Délai \(s.settings.screenWatch.cooldownSeconds) s", es: "Enfriamiento \(s.settings.screenWatch.cooldownSeconds) s", pt: "Cooldown \(s.settings.screenWatch.cooldownSeconds)s", in: l),
+                value: $s.settings.screenWatch.cooldownSeconds, in: 5...180, step: 5
+            )
+            Stepper(
+                tr("每分钟最多自动分析 \(s.settings.screenWatch.maxAnalysesPerMinute) 次", en: "Max \(s.settings.screenWatch.maxAnalysesPerMinute) auto-analyses/min", fr: "Max \(s.settings.screenWatch.maxAnalysesPerMinute) analyses/min", es: "Máx \(s.settings.screenWatch.maxAnalysesPerMinute) análisis/min", pt: "Máximo \(s.settings.screenWatch.maxAnalysesPerMinute) análises/min", in: l),
+                value: $s.settings.screenWatch.maxAnalysesPerMinute, in: 1...12
+            )
+            Stepper(
+                tr("画面稳定等待 \(String(format: "%.1f", s.settings.screenWatch.dwellSeconds)) 秒", en: "Dwell settle \(String(format: "%.1f", s.settings.screenWatch.dwellSeconds))s", fr: "Stabilité \(String(format: "%.1f", s.settings.screenWatch.dwellSeconds)) s", es: "Estabilidad \(String(format: "%.1f", s.settings.screenWatch.dwellSeconds)) s", pt: "Estabilização (dwell) \(String(format: "%.1f", s.settings.screenWatch.dwellSeconds))s", in: l),
+                value: $s.settings.screenWatch.dwellSeconds, in: 0.3...5.0, step: 0.3
+            )
+            Text(tr(
+                "仅将变化后的关键帧发送给所选视觉模型。按 ⌃⌥W 随时开关；在全屏共享前开启「隐藏时自动暂停」可立即消除 macOS 状态栏紫色捕获指示。",
+                en: "Only changed, settled keyframes are sent to your vision model. Press ⌃⌥W to toggle anytime; auto-pause on hide clears macOS's menu-bar capture indicator immediately.",
+                fr: "Seules les images clés modifiées sont envoyées. ⌃⌥W pour basculer.",
+                es: "Solo se envían fotogramas clave modificados. ⌃⌥W para alternar.",
+                pt: "Apenas keyframes alterados e estabilizados são enviados ao modelo. Atalho global: ⌃⌥W. Pausar ao ocultar remove o indicador roxo da barra de menus do macOS.",
+                in: l)).font(.caption).foregroundStyle(.secondary)
+        }
         Section(tr("自动概念哨兵（Proactive Concept Watch）", en: "Proactive Concept Watch", fr: "Veille de concepts", es: "Vigilancia proactiva de conceptos", pt: "Monitor proativo de conceitos", in: l)) {
             Toggle(
                 tr("开始时默认开启概念哨兵", en: "Enable Concept Watch by default when starting", fr: "Activer la veille de concepts au démarrage", es: "Activar vigilancia de conceptos al iniciar", pt: "Ativar monitor de conceitos ao iniciar apresentação", in: l),

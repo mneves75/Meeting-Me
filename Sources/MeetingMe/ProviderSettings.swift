@@ -96,6 +96,7 @@ struct ReplyLanguagePicker: View {
 // MARK: - Provider Groupings
 
 private enum ProviderGroups {
+    static let localCLI: [Provider] = [.codexAppServer, .piCLI]
     static let native: [Provider] = [.openai, .anthropic, .gemini, .deepseek, .groq, .nvidia]
     static let routers: [Provider] = [.openrouter, .litellm, .sidrune, .nineRouter, .agentRouter, .custom]
 }
@@ -140,7 +141,16 @@ struct ModelSettings: View {
     @ViewBuilder
     private func addModelMenu(lang l: AppLanguage) -> some View {
         Menu {
-            Section(tr("官方原生模型", en: "Official Native Providers", fr: "Fournisseurs natifs", es: "Proveedores nativos", in: l)) {
+            Section(tr("本机 CLI 与订阅", en: "Local CLIs & Subscriptions", fr: "CLI locaux et abonnements", es: "CLI locales y suscripciones", pt: "Assinaturas e CLIs locais", in: l)) {
+                ForEach(ProviderGroups.localCLI, id: \.self) { p in
+                    Button {
+                        pickingProvider = p
+                    } label: {
+                        Text(providerMenuLabel(p, lang: l))
+                    }
+                }
+            }
+            Section(tr("官方原生模型", en: "Official Native Providers", fr: "Fournisseurs natifs", es: "Proveedores nativos", pt: "Provedores nativos oficiais", in: l)) {
                 ForEach(ProviderGroups.native, id: \.self) { p in
                     Button {
                         pickingProvider = p
@@ -341,6 +351,9 @@ struct ModelSettings: View {
                     }
                 }
 
+                // Local CLI runtimes card (Codex App Server & Pi CLI)
+                CLIRuntimeSettingsCard(s: s, lang: l)
+
                 // Auto-summary preference card
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -414,8 +427,21 @@ private struct RouteRowCard: View {
                 HStack(spacing: 6) {
                     Text(route.provider.title(in: lang))
                         .font(.subheadline.weight(.semibold))
+                    if route.provider.isLocalCLI {
+                        BadgePill(
+                            text: route.provider == .codexAppServer ? "Codex" : "Pi RPC",
+                            icon: "terminal",
+                            tint: Color.jade,
+                            filled: true)
+                    }
+                    if route.provider == .piCLI,
+                        let split = PiModelPolicy.splitModelID(route.model),
+                        PiModelPolicy.isNonZDR(provider: split.provider, modelId: split.modelId)
+                    {
+                        BadgePill(text: "non-ZDR", icon: "exclamationmark.triangle.fill", tint: .orange, filled: true)
+                    }
                     if route.provider.supportsWebSearch {
-                        BadgePill(text: tr("联网", en: "Web", fr: "Web", es: "Web", in: lang), icon: "globe", tint: .blue, filled: true)
+                        BadgePill(text: tr("联网", en: "Web", fr: "Web", es: "Web", pt: "Web", in: lang), icon: "globe", tint: .blue, filled: true)
                     }
                     if needsKey {
                         Button(action: onOpenSecrets) {
@@ -473,6 +499,74 @@ private struct RouteRowCard: View {
     }
 }
 
+private struct CLIRuntimeSettingsCard: View {
+    @ObservedObject var s: Session
+    let lang: AppLanguage
+
+    private var codexDetected: String? {
+        CLIExecutableResolver.resolve("codex", override: s.settings.codexBinaryPath)
+    }
+
+    private var piDetected: String? {
+        CLIExecutableResolver.resolve("pi", override: s.settings.piBinaryPath)
+    }
+
+    var body: some View {
+        let codexPath = codexDetected
+        let piPath = piDetected
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: "terminal.fill")
+                    .foregroundStyle(Color.jade)
+                Text(tr("本机 CLI 引擎（Codex / Pi）", en: "Local CLI Runtimes (Codex / Pi)", fr: "Moteurs CLI locaux (Codex / Pi)", es: "Motores CLI locales (Codex / Pi)", pt: "Motores CLI locais (Codex / Pi)", in: lang))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                BadgePill(
+                    text: codexPath != nil ? "codex OK" : tr("未找到 codex", en: "codex missing", fr: "codex absent", es: "falta codex", pt: "codex ausente", in: lang),
+                    tint: codexPath != nil ? Color.jade : .orange,
+                    filled: true
+                )
+                BadgePill(
+                    text: piPath != nil ? "pi OK" : tr("未找到 pi", en: "pi missing", fr: "pi absent", es: "falta pi", pt: "pi ausente", in: lang),
+                    tint: piPath != nil ? Color.jade : .orange,
+                    filled: true
+                )
+            }
+            Divider()
+            HStack(spacing: 16) {
+                Toggle(
+                    tr("自动使用 ~/bin/codex-auto home", en: "Auto-use ~/bin/codex-auto home", fr: "Utiliser ~/bin/codex-auto home", es: "Usar ~/bin/codex-auto home", pt: "Usar ~/bin/codex-auto home automaticamente", in: lang),
+                    isOn: $s.settings.codexUseAutoHome
+                )
+                .font(.caption)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                Spacer()
+                Picker(tr("推理（手动）", en: "Manual effort", fr: "Effort manuel", es: "Esfuerzo manual", pt: "Esforço (manual)", in: lang), selection: $s.settings.codexReasoningEffort) {
+                    Text("low").tag("low")
+                    Text("medium").tag("medium")
+                    Text("high").tag("high")
+                }
+                .labelsHidden()
+                .frame(width: 96)
+                Text(tr("主动观察: \(s.settings.codexWatchEffort)", en: "Watch: \(s.settings.codexWatchEffort)", fr: "Veille: \(s.settings.codexWatchEffort)", es: "Vigilancia: \(s.settings.codexWatchEffort)", pt: "Monitor: \(s.settings.codexWatchEffort)", in: lang))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Toggle(
+                tr("Pi：阻止 non-ZDR 模型（保密模式）", en: "Pi: Block non-ZDR models (confidential mode)", fr: "Pi : Bloquer modèles non-ZDR", es: "Pi: Bloquear modelos non-ZDR", pt: "Pi: Bloquear modelos non-ZDR (modo confidencial)", in: lang),
+                isOn: $s.settings.piStrictPrivacyBlockNonZDR
+            )
+            .font(.caption)
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+        .padding(14)
+        .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 11))
+        .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.primary.opacity(0.08)))
+    }
+}
+
 private struct ModelPickerSheet: View {
     @ObservedObject var s: Session
     let provider: Provider
@@ -482,11 +576,32 @@ private struct ModelPickerSheet: View {
     @State private var manualModel = ""
     @State private var loading = false
     @State private var error = ""
+    @State private var codexHomeLabel = ""
 
     private var filtered: [String] {
         let q = query.clean.lowercased()
-        guard !q.isEmpty else { return models }
-        return models.filter { $0.lowercased().contains(q) }
+        let base: [String]
+        if provider == .piCLI && s.settings.piStrictPrivacyBlockNonZDR {
+            base = models.filter { id in
+                guard let split = PiModelPolicy.splitModelID(id) else { return true }
+                return !PiModelPolicy.isNonZDR(provider: split.provider, modelId: split.modelId)
+            }
+        } else {
+            base = models
+        }
+        guard !q.isEmpty else { return base }
+        return base.filter { $0.lowercased().contains(q) }
+    }
+
+    private func cliMeta(for id: String) -> CLIModelInfo? {
+        switch provider {
+        case .codexAppServer:
+            return CLIRuntimeManager.shared.codex.cachedModelList.first(where: { $0.id == id })
+        case .piCLI:
+            return CLIRuntimeManager.shared.pi.cachedModelList.first(where: { $0.id == id })
+        default:
+            return nil
+        }
     }
 
     private func load() async {
@@ -494,6 +609,10 @@ private struct ModelPickerSheet: View {
         defer { loading = false }
         do {
             models = try await Models.list(provider, s.settings)
+            if provider == .codexAppServer {
+                let home = await Task.detached { CodexHomeResolver.resolve(settings: s.settings).path }.value
+                codexHomeLabel = CodexHomeResolver.displayLabel(home, in: s.lang)
+            }
         } catch {
             self.error = error.localizedDescription
         }
@@ -525,6 +644,70 @@ private struct ModelPickerSheet: View {
                 Button(tr("刷新列表", en: "Refresh", fr: "Actualiser", es: "Actualizar", in: l)) {
                     Task { await load() }
                 }.disabled(loading)
+            }
+
+            if provider == .codexAppServer {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Toggle(
+                            tr("自动使用 ~/bin/codex-auto home", en: "Auto-use ~/bin/codex-auto home", fr: "Auto codex-auto home", es: "Auto codex-auto home", pt: "Usar ~/bin/codex-auto home", in: l),
+                            isOn: $s.settings.codexUseAutoHome
+                        )
+                        .font(.caption)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        Spacer()
+                        if !codexHomeLabel.isEmpty {
+                            BadgePill(text: "CODEX_HOME: \(codexHomeLabel)", icon: "person.badge.key", tint: Color.jade, filled: true)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        TextField(
+                            tr("可选：自定义 codex 路径", en: "Optional: custom codex binary path", fr: "Optionnel : chemin codex", es: "Opcional: ruta codex", pt: "Opcional: caminho do binário codex", in: l),
+                            text: $s.settings.codexBinaryPath
+                        )
+                        .font(.system(.caption, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+                        TextField(
+                            tr("可选：自定义 CODEX_HOME", en: "Optional: custom CODEX_HOME", fr: "Optionnel : CODEX_HOME", es: "Opcional: CODEX_HOME", pt: "Opcional: CODEX_HOME manual", in: l),
+                            text: $s.settings.codexCustomHome
+                        )
+                        .font(.system(.caption, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+                    }
+                }
+                .padding(8)
+                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
+            }
+
+            if provider == .piCLI {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Toggle(
+                            tr("阻止 non-ZDR 模型（默认全部允许）", en: "Block non-ZDR models (all allowed by default)", fr: "Bloquer non-ZDR", es: "Bloquear non-ZDR", pt: "Bloquear modelos non-ZDR (padrão: todos permitidos)", in: l),
+                            isOn: $s.settings.piStrictPrivacyBlockNonZDR
+                        )
+                        .font(.caption)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        Spacer()
+                        Picker(tr("Thinking", en: "Thinking", fr: "Thinking", es: "Thinking", pt: "Thinking", in: l), selection: $s.settings.piThinkingLevel) {
+                            Text("low").tag("low")
+                            Text("medium").tag("medium")
+                            Text("high").tag("high")
+                        }
+                        .labelsHidden()
+                        .frame(width: 90)
+                    }
+                    TextField(
+                        tr("可选：自定义 pi 路径（默认 ~/.bun/bin/pi）", en: "Optional: custom pi binary path (default ~/.bun/bin/pi)", fr: "Optionnel : chemin pi", es: "Opcional: ruta pi", pt: "Opcional: caminho do binário pi (padrão ~/.bun/bin/pi)", in: l),
+                        text: $s.settings.piBinaryPath
+                    )
+                    .font(.system(.caption, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                }
+                .padding(8)
+                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
             }
 
             if provider.hasCustomBaseURL {
@@ -589,14 +772,24 @@ private struct ModelPickerSheet: View {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(filtered, id: \.self) { id in
                             let checked = selected.contains(id)
+                            let meta = cliMeta(for: id)
+                            let nonZDR = meta?.isNonZDR ?? (provider == .piCLI && PiModelPolicy.splitModelID(id).map { PiModelPolicy.isNonZDR(provider: $0.provider, modelId: $0.modelId) } == true)
                             Button {
                                 s.settings.toggleModel(id, for: provider)
                             } label: {
-                                HStack(spacing: 10) {
+                                HStack(spacing: 8) {
                                     Image(systemName: checked ? "checkmark.square.fill" : "square")
                                         .foregroundStyle(checked ? Color.jade : .secondary)
-                                    Text(id).font(.system(.body, design: .monospaced)).lineLimit(1)
+                                    Text(id).font(.system(.body, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                                     Spacer()
+                                    if meta?.supportsVision == true {
+                                        BadgePill(
+                                            text: tr("视觉", en: "vision", fr: "vision", es: "visión", pt: "visão", in: l),
+                                            icon: "eye", tint: .blue, filled: true)
+                                    }
+                                    if nonZDR {
+                                        BadgePill(text: "non-ZDR", icon: "exclamationmark.triangle.fill", tint: .orange, filled: true)
+                                    }
                                 }
                                 .padding(.horizontal, 10).padding(.vertical, 7)
                                 .background(
@@ -745,7 +938,7 @@ struct Secrets: View {
     private var configuredProviders: [Provider] {
         _ = revision
         return Provider.allCases.filter { p in
-            !Vault.read(p.rawValue).isEmpty || (p.hasCustomBaseURL && hasNonDefaultEndpoint(p))
+            !p.isLocalCLI && (!Vault.read(p.rawValue).isEmpty || (p.hasCustomBaseURL && hasNonDefaultEndpoint(p)))
         }
     }
 
@@ -771,7 +964,7 @@ struct Secrets: View {
 
     private var totalConfigured: Int {
         _ = revision
-        let providerKeys = Provider.allCases.filter { !Vault.read($0.rawValue).isEmpty }.count
+        let providerKeys = Provider.allCases.filter { !$0.isLocalCLI && !Vault.read($0.rawValue).isEmpty }.count
         return providerKeys + configuredSTT.count + (hasDeepL ? 1 : 0) + googleAccountCount
     }
 
