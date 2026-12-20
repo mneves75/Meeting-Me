@@ -9,10 +9,13 @@ final class PanelWindowTests: XCTestCase {
     func testPanelBackgroundAlphaLeavesForegroundIntact() throws {
         _ = NSApplication.shared
         var settings = try JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+        // Offscreen rendering can differ from the host's NSWorkspace accessibility preferences.
+        let environment = EnvironmentValues()
         func render(chat: Double? = nil) throws -> NSBitmapImageRep {
             let surface = Color.red.frame(width: 12, height: 12)
                 .modifier(PanelSurface(settings: settings, backgroundOpacity: chat))
                 .frame(width: 100, height: 80)
+                .environment(\.self, environment)
             let renderer = ImageRenderer(content: surface)
             renderer.scale = 2
             return NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
@@ -20,7 +23,7 @@ final class PanelWindowTests: XCTestCase {
         func alpha(_ image: NSBitmapImageRep, _ x: Int, _ y: Int) throws -> CGFloat {
             try XCTUnwrap(image.colorAt(x: x, y: y)).alphaComponent
         }
-        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let reduced = environment.accessibilityReduceTransparency
         XCTAssertEqual(try alpha(render(), 100, 80), reduced ? 1 : 0.84, accuracy: 0.01)
         for light in [false, true] {
             settings.light = light
