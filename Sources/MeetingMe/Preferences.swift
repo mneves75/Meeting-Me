@@ -1070,13 +1070,8 @@ struct IconSettings: View {
             ) {
                 ForEach(DockIcon.cleanCases, id: \.self) { Text($0.title(in: l)).tag($0) }
             }
-            Text(tr(
-                "提示：在 macOS 15+ 中，浏览器 ScreenCaptureKit 全屏共享可能忽略 sharingType = .none。共享屏幕时建议仅共享标签页/窗口，或按 ⌃⌥M 隐藏小窗并使用 Companion。",
-                en: "Note: On macOS 15+, browser ScreenCaptureKit full-display sharing may ignore sharingType = .none. Prefer sharing a single tab/window, or hide the overlay (⌃⌥M) and use the LAN Companion.",
-                fr: "Note : sur macOS 15+, le partage d'écran complet via ScreenCaptureKit peut ignorer sharingType = .none. Privilégie le partage d'onglet/fenêtre ou masque le panneau (⌃⌥M) avec le Companion.",
-                es: "Nota: en macOS 15+, compartir pantalla completa con ScreenCaptureKit puede ignorar sharingType = .none. Comparte solo pestaña/ventana u oculta el panel (⌃⌥M) usando el Companion.",
-                pt: "Aviso honesto: no macOS 15+, o compartilhamento de tela inteira via ScreenCaptureKit (Chrome/Safari) pode ignorar sharingType = .none. Ao compartilhar tela, prefira compartilhar só a aba/janela ou oculte o painel (⌃⌥M) e use o Companion no celular.",
-                in: l)).font(.caption).foregroundStyle(.orange)
+            Text(Shortcut.sharingAdvice(s.settings, in: l))
+                .font(.caption).foregroundStyle(.orange)
         }
     }
 }

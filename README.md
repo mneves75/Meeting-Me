@@ -1,5 +1,9 @@
 # Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.7.1`)
 
+**Compartilhamento de tela · main.** Com o app visível, pressione **⌃⌥M** (ou o atalho configurado) e confira se as janelas sumiram antes de compartilhar. O Companion não pode restaurá-las. Encerre o compartilhamento antes de usar o atalho novamente. Prefira compartilhar apenas outra janela ou aba. O modo discreto e a transparência não impedem capturas.
+
+**Screen sharing · main.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
+
 **v2.7.1 · PT-BR.** Em 0%, o fundo e a borda desaparecem nos painéis de reunião, legendas e chat. Reduzir Transparência mantém o fundo opaco. Ocultar o ícone do Dock no modo discreto vale para todas as janelas. O macOS controla a lista de Forçar Encerrar.
 
 **v2.7.1 · EN.** At 0%, meeting, caption and chat panels have a clear background and no border. Reduce Transparency keeps the background opaque. The Stealth Dock preference applies across all windows. macOS controls the Force Quit list.
@@ -89,7 +93,7 @@ Meeting Me delivers stealth window protection, Apple Silicon GPU transcription, 
 
 | What matters to you | Meeting Me 2.0 ✨ | [Cluely Pricing](https://cluely.com/pricing) |
 | --- | --- | --- |
-| 🕵️ Stealth mode & window protection | **100% free & built-in!** Screen-capture protection (`sharingType = .none`), brief hiding, click-through & hold-to-interact, Dock icon disguise, custom global hotkeys | Expensive — stealth mode (**Pro + Undetectability**) costs **$249.99** |
+| 🕵️ Stealth mode & window protection | **100% free & built-in!** Local hide and restore, brief hiding, click-through & hold-to-interact, optional Dock icon, custom global hotkeys | Expensive — stealth mode (**Pro + Undetectability**) costs **$249.99** |
 | 📚 Local Micro-RAG knowledge base | **Built-in & optional!** Index entire local folders (PDF/DOCX/MD/Code) + past meetings via local GGUF, Ollama, or online APIs with 3-tier reranking and per-call toggle | Starter limits attached files & context |
 | ⏱️ Long meetings & non-stop Q&A | **Free with zero local quotas or minute caps** | Starter caps AI replies & notes; unlimited requires pricey subscriptions |
 | 🧠 Model freedom & cost | **Total freedom:** run 100% offline for free, or bring your own API keys across **12 AI providers** & **14 STT engines** | Locked into recurring hosted plans |
@@ -191,7 +195,7 @@ Review past calls or import local audio/video files in **History**. Click any ti
 
 ### 06 · 🕵️ Free Stealth Mode, Panel Customization & GitHub Auto-Updater
 
-- **Hardened Stealth Mode (100% Free):** Enforces `sharingType = .none` across the main window, floating meeting panel, captions bar, protected popovers (`RAGQuickMenu`, `ModelQuickMenu`, `PanelMenu`), file pickers, sheets, and region capture overlays — continuously reapplied across Space, display, wake, and activation events. Includes **Dock icon disguise** (Normal & Stealth icons configured independently), menu bar hiding, **click-through** + **hold-to-interact**, **brief hide**, panic hide hotkey, and silent auto-stop.
+- **Stealth mode** applies the legacy AppKit sharing preference to the dashboard, meeting panel, captions, Floating Chat and popovers. macOS can still capture any visible content. Use the local hide shortcut before sharing. The timed hide action automatically restores the window.
 - **Fully Customizable Floating Overlays:** Fine-tune Dark/Light theme, opacity (`60%–100%`), **separate Meeting & Captions font sizes and transcript/translation line counts**, a shared **continuous translation flow** toggle (joining translated sentences inline with spacing instead of forced line breaks), speaker-clutter-free overlays, and minimum panel width.
 - **Built-In GitHub Auto-Updater *(New in v2.0)*:** Check for the latest GitHub Release manually or quietly on launch in **Settings → General**, with one-click download, **SHA-256 + `CFBundleIdentifier` + `codesign --verify --deep --strict`** validation, rollback-safe atomic `.app` swap, and automatic relaunch.
 

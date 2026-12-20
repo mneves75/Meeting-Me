@@ -55,7 +55,10 @@ enum Shortcut {
     static let ids = Array(1...7) + actions.indices.map { 10 + $0 }
     static func title(_ id: Int, in lang: AppLanguage = L10n.current) -> String {
         switch id {
-        case 1: return tr("隐藏或恢复窗口", en: "Hide or Show Window", fr: "Masquer ou afficher la fenêtre", es: "Ocultar o mostrar ventana", pt: "Ocultar ou mostrar janela", in: lang)
+        case 1:
+            return tr(
+                "共享前隐藏或共享后恢复", en: "Hide for Sharing or Restore", fr: "Masquer pour le partage ou réafficher",
+                es: "Ocultar para compartir o restaurar", pt: "Ocultar para compartilhar ou restaurar", in: lang)
         case 2: return tr("切换鼠标直通", en: "Toggle Click-Through", fr: "Basculer le clic traversant", es: "Alternar paso de clic", pt: "Alternar clique atravessante", in: lang)
         case 3: return tr("框选并立即发送", en: "Capture Region & Send", fr: "Capturer une zone et envoyer", es: "Capturar área y enviar", pt: "Capturar área e enviar", in: lang)
         case 4: return tr("限时隐藏", en: "Hide Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", pt: "Ocultar brevemente", in: lang)
@@ -64,6 +67,30 @@ enum Shortcut {
         case 7: return tr("切换屏幕观察助手", en: "Toggle Screen Watch", fr: "Basculer la veille d'écran", es: "Alternar vigilancia de pantalla", pt: "Alternar observação de tela", in: lang)
         default: return actions[id - 10].title(in: lang)
         }
+    }
+    static func sharingAdvice(_ settings: Settings, in lang: AppLanguage) -> String {
+        let shortcut = binding(1, settings)
+        guard shortcut.enabled else {
+            return tr(
+                "共享前请先设置隐藏快捷键。", en: "Assign a hide shortcut before sharing.",
+                fr: "Définissez un raccourci pour masquer les fenêtres avant le partage.",
+                es: "Configura un atajo para ocultar las ventanas antes de compartir.",
+                pt: "Configure um atalho para ocultar as janelas antes de compartilhar.", in: lang)
+        }
+        let key = shortcut.label(in: lang)
+        return tr(
+            "隐身模式下窗口仍可能被捕获。共享前按 \(key) 并确认窗口已隐藏。停止共享后再按同一快捷键恢复。",
+            en: "Even in Stealth, visible windows can be captured. "
+                + "Before sharing, press \(key) and check they disappear. Press again after sharing.",
+            fr: "Même en mode discret, les fenêtres visibles peuvent être capturées. "
+                + "Avant de partager, appuyez sur \(key) et vérifiez qu’elles disparaissent. "
+                + "Réutilisez ce raccourci après le partage.",
+            es: "Las ventanas visibles pueden capturarse incluso en modo oculto. "
+                + "Pulsa \(key) y comprueba que desaparezcan antes de compartir. Usa el mismo atajo al terminar.",
+            pt: "Janelas visíveis podem aparecer até no modo discreto. "
+                + "Pressione \(key) e confirme que sumiram antes de compartilhar. "
+                + "Use o mesmo atalho após encerrar o compartilhamento.",
+            in: lang)
     }
     static func binding(_ id: Int, _ s: Settings) -> KeyBinding {
         if let custom = s.bindings[String(id)] { return custom }
@@ -188,12 +215,16 @@ enum Shortcut {
         guard editing == nil else { return }
         let reserved = systemKeys()
         var errors = [Int: String]()
+        // The same local key must remain available even if recording ends while hidden.
+        let keepRestoreKey = session.windows?.sharingLocked == true && refs[1] != nil
         for id in Array(refs.keys)
         where (!session.recording && id != 1) || refs[id]?.key != Shortcut.binding(id, session.settings) {
+            if id == 1 && keepRestoreKey { continue }
             remove(id)
         }
         let l = session.lang
         for id in Shortcut.ids {
+            if id == 1 && keepRestoreKey { continue }
             let active = id == 1 || session.recording
             let key = Shortcut.binding(id, session.settings)
             guard key.enabled, active || checkAll else { continue }

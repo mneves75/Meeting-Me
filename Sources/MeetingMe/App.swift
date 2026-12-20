@@ -101,7 +101,11 @@ final class FloatingPanel: NSPanel {
     private let regionSelection = RegionSelectionGate()
     private var passItem: NSMenuItem?
     var panelDisplay: UInt32 { current.screen?.displayID ?? CGMainDisplayID() }
-    private var hidden = false
+    private enum Visibility { case visible, hidden, sharingLock }
+    private var visibility = Visibility.visible
+    private var hideKeyDown = false
+    private var hidden: Bool { visibility != .visible }
+    var sharingLocked: Bool { visibility == .sharingLock }
     var isOverlayHidden: Bool { hidden }
     var isMeetingOverlayHidden: Bool { hidden || chatMode }
     private var subtitles: FloatingPanel!
@@ -214,7 +218,9 @@ final class FloatingPanel: NSPanel {
                 })
         }
         protection = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor in if self?.session.settings.stealth == true { self?.protect() } }
+            Task { @MainActor in
+                if let self, self.sharingLocked || self.session.settings.stealth { self.protect() }
+            }
         }
         if let protection { RunLoop.main.add(protection, forMode: .common) }
     }
@@ -251,7 +257,7 @@ final class FloatingPanel: NSPanel {
     }
     private func syncActivationPolicy() {
         // Dock membership is app-wide, including while a keyboard editor has focus.
-        let hideDock = session.settings.stealth && session.settings.hideDockIcon
+        let hideDock = sharingLocked || (session.settings.stealth && session.settings.hideDockIcon)
         let desired: NSApplication.ActivationPolicy = hideDock ? .accessory : .regular
         if NSApp.activationPolicy() != desired {
             NSApp.setActivationPolicy(desired)
@@ -265,7 +271,7 @@ final class FloatingPanel: NSPanel {
     }
     func privacy() {
         let on = session.settings.stealth
-        status.isVisible = !on
+        status.isVisible = !on && !sharingLocked
         updateIcon()
         applyWindowMetadata()
         main.collectionBehavior = on ? [.transient, .ignoresCycle] : []
@@ -273,15 +279,30 @@ final class FloatingPanel: NSPanel {
         syncActivationPolicy()
         protect()
     }
+    private func orderOutWindows() {
+        if let picker = NSApp.modalWindow as? NSSavePanel { picker.cancel(nil) }
+        for window in NSApp.windows where (window.isVisible || window.isMiniaturized) && window.sheetParent == nil {
+            if NSStringFromClass(type(of: window)).contains("StatusBar") { continue }
+            window.orderOut(nil)
+        }
+    }
+
     private func protect() {
+        if sharingLocked {
+            orderOutWindows()
+            return
+        }
         let stealth = session.settings.stealth
         let allowKey = !session.settings.zeroFocus
         if status != nil && status.isVisible == stealth { status.isVisible = !stealth }
         // Reapply even if AppKit still reports .none. Activation, display and
         // Space transitions can invalidate the compositor's previous setting.
         for window in NSApp.windows {
-            // Chat is a regular keyboard editor, independent of meeting window sharing settings.
-            if window === chatPanel || NSStringFromClass(type(of: window)).contains("StatusBar") { continue }
+            if window === chatPanel {
+                window.sharingType = stealth ? .none : .readOnly
+                continue
+            }
+            if NSStringFromClass(type(of: window)).contains("StatusBar") { continue }
             if stealth || window === panelMenu || selection.contains(where: { $0 === window }) {
                 window.sharingType = .none
                 if stealth {
@@ -346,10 +367,11 @@ final class FloatingPanel: NSPanel {
         }
     }
     @objc func showChat() {
+        guard !sharingLocked else { return }
         closePanelMenu()
         invalidateReveal()
         if session.preview { Task { await session.stop() } }
-        hidden = false
+        visibility = .visible
         chatMode = true
         panel.orderOut(nil)
         subtitles.orderOut(nil)
@@ -362,6 +384,7 @@ final class FloatingPanel: NSPanel {
             window.setFrameAutosaveName("MeetingMeChat")
         }
         clampWindowOnScreen(window, minWidth: window.minSize.width)
+        window.sharingType = session.settings.stealth ? .none : .readOnly
         window.orderFrontRegardless()
         main.orderOut(nil)
         session.publishCompanionState()
@@ -372,13 +395,14 @@ final class FloatingPanel: NSPanel {
     }
 
     @objc func showMain() {
+        guard !sharingLocked else { return }
         if chatMode && session.recording {
             session.handleOverlayVisibilityChanged(hidden: false)
         }
         chatMode = false
         chatPanel?.orderOut(nil)
         closePanelMenu()
-        invalidateReveal(); hidden = false
+        invalidateReveal(); visibility = .visible
         if !session.recording { panel.orderOut(nil); subtitles.orderOut(nil) }
         if main.isMiniaturized { main.deminiaturize(nil) }
         clampWindowOnScreen(main, minWidth: main.minSize.width, preferredScreen: main.screen ?? NSScreen.main)
@@ -391,18 +415,19 @@ final class FloatingPanel: NSPanel {
         let stayHidden = hidden || (autoStopped && session.settings.stealth)
         invalidateReveal(); panel.orderOut(nil); subtitles.orderOut(nil)
         if stayHidden {
-            if !main.isVisible { hidden = true }
+            if !main.isVisible && !sharingLocked { visibility = .hidden }
             protect()
         } else {
             showMain()
         }
     }
     @objc func showOverlay() {
+        guard !sharingLocked else { return }
         closePanelMenu()
         guard session.recording else { showMain(); return }
         chatMode = false
         chatPanel?.orderOut(nil)
-        invalidateReveal(); hidden = false
+        invalidateReveal(); visibility = .visible
         let target = current
         let other: FloatingPanel = session.settings.subtitles ? panel : subtitles
         let preferredScreen = (other.isVisible ? other.screen : nil) ?? target.screen ?? main.screen ?? NSScreen.main
@@ -427,37 +452,31 @@ final class FloatingPanel: NSPanel {
         showOverlay()
     }
     @objc func toggleHidden() {
+        guard !sharingLocked else { return }
+        toggleVisibility(localShortcut: false)
+    }
+
+    private func toggleVisibility(localShortcut: Bool) {
         closePanelMenu()
-        let wasTemporary = temporary != nil
         invalidateReveal()
-        if wasTemporary {
-            hidden = true
-            main.orderOut(nil)
-            session.handleOverlayVisibilityChanged(hidden: true)
-            session.publishCompanionState()
+        if hidden {
+            if sharingLocked {
+                visibility = .visible
+                privacy()
+                registerShortcuts()
+            }
+            if chatMode { showChat() } else if session.recording { showOverlay() } else { showMain() }
+            NSApp.modalWindow?.makeKeyAndOrderFront(nil)
             return
         }
-        if chatMode {
-            if hidden {
-                showChat()
-            } else {
-                hidden = true
-                chatPanel?.orderOut(nil)
-                session.publishCompanionState()
-            }
-            return
-        }
-        if hidden || (!current.isVisible && !main.isVisible) {
-            if session.recording { showOverlay() } else { showMain() }
-        } else {
-            hidden = true; cancelSelection()
-            panel.orderOut(nil); subtitles.orderOut(nil); main.orderOut(nil)
-            for window in NSApp.windows
-            where window.isVisible && window.canBecomeKey && window.sheetParent == nil {
-                window.orderOut(nil)
-            }
-            session.handleOverlayVisibilityChanged(hidden: true)
-        }
+
+        // Set this before cancelling the picker, whose dismissal can otherwise restore the overlay.
+        visibility = localShortcut ? .sharingLock : .hidden
+        endHold()
+        cancelSelection()
+        orderOutWindows()
+        if sharingLocked { privacy() }
+        session.handleOverlayVisibilityChanged(hidden: true)
         session.publishCompanionState()
     }
     @objc func hideBriefly() {
@@ -478,6 +497,7 @@ final class FloatingPanel: NSPanel {
         }
     }
     @objc func restorePrivacy() {
+        guard !sharingLocked else { return }
         closePanelMenu()
         // Remap only windows that are already visible. Never reveal a hidden panel.
         let visible = [main, panel, subtitles].compactMap { $0 }.filter { $0.isVisible }
@@ -583,6 +603,7 @@ final class FloatingPanel: NSPanel {
         presentProtectedPopover(kind: .screenWatch, anchor: current, content: ScreenWatchQuickMenu(s: session))
     }
     private func presentProtectedPopover<Content: View>(kind: PanelPopover, anchor: NSWindow, content: Content) {
+        guard !sharingLocked else { return }
         let body = FirstMouseHostingView(rootView: content)
         let menu = FloatingPanel(
             contentRect: NSRect(origin: .zero, size: body.fittingSize),
@@ -648,6 +669,7 @@ final class FloatingPanel: NSPanel {
     }
     @objc func exitPassThrough() { setPassThrough(false) }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !sharingLocked else { return false }
         if session.recording {
             showOverlay()
             if !session.passThrough && !session.settings.zeroFocus {
@@ -780,6 +802,7 @@ final class FloatingPanel: NSPanel {
         updatePassItem()
     }
     @objc func about() {
+        guard !sharingLocked else { return }
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "Meeting Me",
             .credits: NSAttributedString(string: "Meeting Me"),
@@ -792,9 +815,14 @@ final class FloatingPanel: NSPanel {
         updatePassItem()
     }
     func shortcut(_ id: Int, down: Bool = true) {
+        if id == 1 {
+            let pressed = down && !hideKeyDown
+            hideKeyDown = down
+            if pressed { toggleVisibility(localShortcut: true) }
+            return
+        }
         if !down { if id == 5 { endHold() }; return }
-        if id == 1 { toggleHidden(); return }
-        guard !chatMode else { return }
+        guard !sharingLocked, !chatMode else { return }
         guard session.recording, !session.changing else { return }
         if id == 2 { togglePass(); return }
         if id == 5 { beginHold(); return }

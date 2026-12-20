@@ -13,14 +13,7 @@ struct PrivacySwitch: View {
             Label(tr("正常模式", en: "Normal", fr: "Normal", es: "Normal", in: l), systemImage: "eye").tag(false)
             Label(tr("隐身模式", en: "Stealth", fr: "Discret", es: "Oculto", in: l), systemImage: "eye.slash").tag(true)
         }.pickerStyle(.segmented).labelsHidden().frame(width: 220)
-            .help(
-                tr(
-                    "隐身模式会更改图标。窗口仍可能出现在屏幕共享中。",
-                    en: "Stealth changes icons. Shared screens can still show this window.",
-                    fr: "Le mode discret change les icônes. Cette fenêtre peut rester visible lors du partage.",
-                    es: "El modo oculto cambia los iconos. La ventana puede verse al compartir pantalla.",
-                    pt: "O modo discreto altera os ícones. Esta janela pode aparecer ao compartilhar a tela.",
-                    in: l))
+            .help(Shortcut.sharingAdvice(s.settings, in: l))
     }
 }
 struct Alerts: View {

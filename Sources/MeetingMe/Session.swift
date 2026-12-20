@@ -1051,6 +1051,7 @@ enum Page: Hashable { case home, documents, settings, history }
                             guard !self.busy else { return .conflict("busy") }
                             self.ask(.summary)
                         case .toggleHidden:
+                            guard self.windows?.sharingLocked != true else { return .conflict("sharing_locked") }
                             self.windows?.toggleHidden()
                         case .toggleWeb:
                             guard self.recording else { return .conflict("not_recording") }

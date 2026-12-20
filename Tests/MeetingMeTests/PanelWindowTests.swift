@@ -97,6 +97,82 @@ final class PanelWindowTests: XCTestCase {
         XCTAssertEqual(app.activationPolicy(), .regular)
     }
 
+    func testLocalHideShortcutKeepsSharingPrivateUntilLocalRestore() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"],
+            Store.root.path == URL(fileURLWithPath: dir).appendingPathComponent("sandbox").path
+        else { throw XCTSkip("Set MEETING_ME_PREVIEW to an empty temporary directory") }
+        let app = NSApplication.shared
+        let originalPolicy = app.activationPolicy()
+        let originalMenu = app.mainMenu
+        let windows = Windows()
+        let session = windows.session
+        let original = session.settings
+        defer {
+            session.recording = false
+            session.settings = original
+            app.mainMenu = originalMenu
+            app.setActivationPolicy(originalPolicy)
+        }
+        session.settings.stealth = false
+        session.settings.hideDockIcon = false
+        session.settings.subtitles = false
+        windows.configureWindows()
+        windows.showMain()
+        windows.showChat()
+        let chat = try visiblePanel()
+        var cancelled = false
+        windows.pickChatRegion(onSelect: { _ in XCTFail("Unexpected capture") }, onCancel: { cancelled = true })
+        windows.shortcut(1)
+        windows.shortcut(1)  // A repeated key-down must not reveal the chat.
+        windows.shortcut(1, down: false)
+        XCTAssertTrue(cancelled)
+        XCTAssertFalse(chat.isVisible)
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        XCTAssertFalse(windows.applicationShouldHandleReopen(app, hasVisibleWindows: false))
+        windows.showMain()
+        windows.showChat()
+        windows.toggleHidden()
+        XCTAssertTrue(windows.isOverlayHidden)
+        XCTAssertFalse(app.windows.contains { $0.isVisible && ($0 is FloatingPanel || $0.canBecomeMain) })
+        windows.shortcut(1)
+        windows.shortcut(1, down: false)
+        XCTAssertTrue(chat.isVisible)
+        XCTAssertTrue(chat.canBecomeKey)
+        XCTAssertEqual(app.activationPolicy(), .regular)
+
+        session.settings.stealth = true
+        XCTAssertEqual(chat.sharingType, .none)
+        session.settings.stealth = false
+        XCTAssertEqual(chat.sharingType, .readOnly)
+        session.recording = true
+        windows.closeChat()
+        let meeting = try visiblePanel()
+        windows.shortcut(1)
+        windows.shortcut(1, down: false)
+        XCTAssertFalse(meeting.isVisible)
+        session.settings.subtitles = true
+        windows.switchOverlay()
+        XCTAssertFalse(app.windows.contains { $0 is FloatingPanel && $0.isVisible })
+        windows.shortcut(1)
+        windows.shortcut(1, down: false)
+        let captions = try visiblePanel()
+        XCTAssertFalse(captions === meeting)
+        windows.hideBriefly()
+        windows.shortcut(1)
+        windows.shortcut(1, down: false)
+        windows.showOverlay()
+        XCTAssertFalse(captions.isVisible)
+        session.recording = false
+        windows.finishedMeeting()
+        XCTAssertTrue(windows.isOverlayHidden)
+        XCTAssertFalse(app.windows.contains { $0.isVisible && $0.canBecomeMain })
+        windows.shortcut(1)
+        windows.shortcut(1, down: false)
+        XCTAssertTrue(app.windows.contains { $0.isVisible && $0.canBecomeMain })
+        XCTAssertEqual(app.activationPolicy(), .regular)
+        windows.toggleHidden()
+    }
+
     private func visiblePanel() throws -> FloatingPanel {
         let panel = try XCTUnwrap(NSApp.windows.compactMap { $0 as? FloatingPanel }.first { $0.isVisible })
         XCTAssertFalse(panel.hasShadow)
