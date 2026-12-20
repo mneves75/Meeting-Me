@@ -9,7 +9,7 @@
       "category": "test",
       "status": "pass",
       "command": "swift test --filter ChatTests",
-      "evidence": "13 tests executed, 2 optional skipped, 0 failures. Multi-image clipboard paste, route selection, explicit RAG/transcript context badges and reset, transcript caps, compact auto-expansion, real ScreenCaptureKit window capture, and local OpenAI-compatible HTTP mock with 2 images passed; live Codex test (MEETING_ME_CHAT_LIVE=1) passed separately in 8.26s.",
+      "evidence": "14 tests executed, 2 optional skipped, 0 failures. Multi-image clipboard paste/order, route selection, explicit RAG/transcript context badges and reset, transcript meeting binding, pending-capture cancellation, transcript caps, compact auto-expansion, real ScreenCaptureKit window capture, and local OpenAI-compatible HTTP mock with 2 images passed; live Codex test (MEETING_ME_CHAT_LIVE=1) passed separately in 9.35s.",
       "updatedAt": "2026-12-20T11:22:55-03:00"
     },
     {
@@ -18,7 +18,7 @@
       "category": "test",
       "status": "pass",
       "command": "swift test",
-      "evidence": "MeetingMeTests: 111 executed, 11 optional skipped, 0 failures; MeetingMeRAGTests: 12 passed, 0 failures.",
+      "evidence": "MeetingMeTests: 112 executed, 11 optional skipped, 0 failures; MeetingMeRAGTests: 12 passed, 0 failures.",
       "updatedAt": "2026-12-20T11:22:55-03:00"
     },
     {
@@ -27,7 +27,7 @@
       "category": "test",
       "status": "pass",
       "command": "MEETING_ME_PREVIEW=$PWD/.scratch/chat-preview-v270 MEETING_ME_CHAT_PREVIEW=$PWD/.scratch/chat-preview-v270/chat.png swift test --filter ChatTests/testSyntheticMeetingInChat",
-      "evidence": "Passed in 1.65s. OCR found header/recording labels, clicking Explicar conceito filled the preset prompt, End meeting stopped recording and retained DEMO-REPLY; idle/active screenshots inspected.",
+      "evidence": "Passed in 1.61s. OCR found header/recording labels, clicking Explicar conceito filled the preset prompt, End meeting stopped recording and retained DEMO-REPLY, and the compact bar showed Gravando, stop, RAG and Transcrição; idle/active/compact screenshots inspected.",
       "updatedAt": "2026-12-20T11:18:24-03:00"
     },
     {
@@ -36,7 +36,7 @@
       "category": "review",
       "status": "pass",
       "command": "cccc --lang swift --table Sources/MeetingMe/Chat.swift Sources/MeetingMe/ChatContext.swift Sources/MeetingMe/ChatContextViews.swift Sources/MeetingMe/ChatPanel.swift Sources/MeetingMe/Conversation.swift Sources/MeetingMe/Network.swift Sources/MeetingMe/ScreenShot.swift Sources/MeetingMe/CodexAppServerClient.swift Sources/MeetingMe/PiRPCClient.swift Sources/MeetingMe/RAGBridge.swift",
-      "evidence": "Added tests target functions with cognitive >5: readSelection 18, Chat.send closure 7, transcriptExcerpts 13, ChatWindowSizer.apply 7, ChatEditor.updateNSView 6, ScreenShot.encodeJPEG 7, Models.requestBody 12, Pi runTurn closure 9. cccc emitted 2 parser warnings (Network.swift, CodexAppServerClient.swift); no tests added for low-complexity functions.",
+      "evidence": "Added tests target functions with cognitive >5: readSelection 18, Chat.send closure 7, transcriptExcerpts 13, captureImage closure 6, ChatWindowSizer.apply 7, ChatEditor.updateNSView 6, ScreenShot.encodeJPEG 7, Models.requestBody 12, Pi runTurn closure 9. cccc emitted 2 parser warnings (Network.swift, CodexAppServerClient.swift); no tests added for low-complexity functions.",
       "updatedAt": "2026-12-20T11:22:55-03:00"
     },
     {

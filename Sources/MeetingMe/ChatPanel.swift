@@ -306,6 +306,16 @@ struct ChatPanel: View {
             var reference = ChatReferenceContext()
             let storedName = chat.ragProjectName
             if request.includeTranscript {
+                guard let expected = request.transcriptMeetingID, session.meeting?.id == expected else {
+                    throw Failure(
+                        tr(
+                            "转录上下文已切换会议，请为当前会议重新启用转录。",
+                            en: "Transcript context changed meetings. Enable Transcript again for the current meeting.",
+                            fr: "Le contexte de transcription a changé de réunion. Réactive Transcription pour la réunion actuelle.",
+                            es: "El contexto de transcripción cambió de reunión. Activa Transcripción de nuevo para la reunión actual.",
+                            pt: "O contexto de transcrição mudou de reunião. Ative Transcrição novamente para a reunião atual.",
+                            in: settings.resolvedLanguage))
+                }
                 reference.transcriptExcerpts = ChatContextBuilder.transcriptExcerpts(from: session.lines)
             }
             if let projectID = request.ragProjectID {
@@ -320,7 +330,7 @@ struct ChatPanel: View {
     }
 
     private var compactBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Image(systemName: "bubble.left.and.text.bubble.right")
                 .font(.body)
                 .foregroundStyle(.secondary)
@@ -349,32 +359,99 @@ struct ChatPanel: View {
                             es: "Imágenes adjuntas; expande para verlas o quitarlas.",
                             pt: "Imagens anexadas; expanda para ver ou remover.", in: lang))
             }
+            if let session, session.recording {
+                HStack(spacing: 4) {
+                    Image(systemName: "record.circle.fill")
+                        .foregroundStyle(.red)
+                        .accessibilityHidden(true)
+                    Text(
+                        tr(
+                            "正在录制", en: "Recording", fr: "Enregistrement", es: "Grabando",
+                            pt: "Gravando", in: lang)
+                    ).font(.caption.weight(.semibold)).lineLimit(1).fixedSize()
+                    Button {
+                        Task { await session.stop() }
+                    } label: {
+                        Image(systemName: "stop.circle.fill")
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption.weight(.semibold))
+                    .fixedSize()
+                    .disabled(session.changing)
+                    .help(
+                        tr(
+                            "结束会议", en: "End meeting", fr: "Terminer la réunion", es: "Finalizar reunión",
+                            pt: "Encerrar reunião", in: lang))
+                    .accessibilityLabel(
+                        tr(
+                            "结束会议", en: "End meeting", fr: "Terminer la réunion", es: "Finalizar reunión",
+                            pt: "Encerrar reunião", in: lang))
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }
+            if chat.ragProjectID != nil {
+                Label("RAG", systemImage: "books.vertical")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.jade)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+                    .background(Color.jade.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+                    .help(
+                        tr(
+                            "此消息的 RAG 上下文已启用。", en: "RAG context is active for this message only.",
+                            fr: "Contexte RAG actif pour ce message uniquement.",
+                            es: "Contexto RAG activo solo para este mensaje.",
+                            pt: "Contexto RAG ativo apenas para esta mensagem.", in: lang))
+                    .accessibilityLabel("RAG")
+            }
+            if chat.includeTranscript {
+                Label(
+                    tr("转录", en: "Transcript", fr: "Transcription", es: "Transcripción", pt: "Transcrição", in: lang),
+                    systemImage: "captions.bubble"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.jade)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                .background(Color.jade.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+                .help(
+                    tr(
+                        "此消息的转录节选上下文已启用。", en: "Transcript excerpts are active for this message only.",
+                        fr: "Extraits de transcription actifs pour ce message uniquement.",
+                        es: "Fragmentos de transcripción activos solo para este mensaje.",
+                        pt: "Trechos de transcrição ativos apenas para esta mensagem.", in: lang))
+            }
             Button {
                 chat.send(settings: settings, context: contextLoader)
             } label: {
-                Label(
-                    tr("发送", en: "Send", fr: "Envoyer", es: "Enviar", pt: "Enviar", in: lang),
-                    systemImage: "arrow.up.circle.fill")
+                Image(systemName: "arrow.up.circle.fill")
             }
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(!chat.canSend)
+            .help(tr("发送", en: "Send", fr: "Envoyer", es: "Enviar", pt: "Enviar", in: lang))
+            .accessibilityLabel(tr("发送", en: "Send", fr: "Envoyer", es: "Enviar", pt: "Enviar", in: lang))
             Button {
                 chat.compact = false
             } label: {
-                Label(
-                    tr("展开聊天", en: "Expand chat", fr: "Développer le chat", es: "Expandir chat", pt: "Expandir chat", in: lang),
-                    systemImage: "rectangle.expand.vertical")
+                Image(systemName: "rectangle.expand.vertical")
             }
+            .help(tr("展开聊天", en: "Expand chat", fr: "Développer le chat", es: "Expandir chat", pt: "Expandir chat", in: lang))
+            .accessibilityLabel(tr("展开聊天", en: "Expand chat", fr: "Développer le chat", es: "Expandir chat", pt: "Expandir chat", in: lang))
             Button {
                 close()
             } label: {
-                Label(
-                    tr("关闭聊天", en: "Close chat", fr: "Fermer le chat", es: "Cerrar chat", pt: "Fechar chat", in: lang),
-                    systemImage: "xmark")
+                Image(systemName: "xmark")
             }
+            .help(tr("关闭聊天", en: "Close chat", fr: "Fermer le chat", es: "Cerrar chat", pt: "Fechar chat", in: lang))
+            .accessibilityLabel(tr("关闭聊天", en: "Close chat", fr: "Fermer le chat", es: "Cerrar chat", pt: "Fechar chat", in: lang))
         }
         .buttonStyle(HoverButton())
-        .labelStyle(.iconOnly)
     }
 }
 

@@ -106,19 +106,22 @@ import XCTest
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let first = NSPasteboardItem()
-        first.setData(try redPNG(), forType: .png)
+        first.setData(try png(red: 1, green: 0, blue: 0, wide: 512, high: 64), forType: .png)
         let second = NSPasteboardItem()
-        second.setData(try bluePNG(), forType: .png)
+        second.setData(try png(red: 0, green: 0, blue: 1, wide: 64, high: 512), forType: .png)
         board.clearContents()
         XCTAssertTrue(board.writeObjects([first, second]))
         XCTAssertTrue(editor.readSelection(from: board, type: .png))
         try await waitUntil { !chat.preparing }
         XCTAssertEqual(chat.images.count, 2)
         XCTAssertEqual(chat.images.map(\.origin), [.pasted, .pasted])
+        XCTAssertGreaterThan(chat.images[0].preview.width, chat.images[0].preview.height)
+        XCTAssertLessThan(chat.images[1].preview.width, chat.images[1].preview.height)
         chat.draft = "Compare both images"
         let projectID = UUID()
+        let meetingID = UUID()
         chat.selectRAGProject(id: projectID, name: "Internal docs")
-        chat.includeTranscript = true
+        chat.setTranscriptContext(true, meetingID: meetingID)
         var capturedRequest: Chat.ContextRequest?
         let context: Chat.ContextLoader = { request in
             capturedRequest = request
@@ -142,10 +145,15 @@ import XCTest
         XCTAssertEqual(capturedRequest?.question, "Compare both images")
         XCTAssertEqual(capturedRequest?.ragProjectID, projectID)
         XCTAssertEqual(capturedRequest?.includeTranscript, true)
+        XCTAssertEqual(capturedRequest?.transcriptMeetingID, meetingID)
         XCTAssertEqual(capturedRoute?.id, route.id)
         XCTAssertEqual(capturedRoute?.provider, .openai)
         XCTAssertEqual(capturedRoute?.model, "gpt-4o-mini")
         XCTAssertEqual(capturedImages.count, 2)
+        let firstJPEG = try XCTUnwrap(NSBitmapImageRep(data: capturedImages[0]))
+        let secondJPEG = try XCTUnwrap(NSBitmapImageRep(data: capturedImages[1]))
+        XCTAssertGreaterThan(firstJPEG.pixelsWide, firstJPEG.pixelsHigh)
+        XCTAssertLessThan(secondJPEG.pixelsWide, secondJPEG.pixelsHigh)
         let prompt = try XCTUnwrap(capturedPrompt)
         XCTAssertTrue(prompt.user.contains("Compare both images"))
         XCTAssertTrue(prompt.user.contains("\"rag_project\":\"Internal docs\""))
@@ -159,8 +167,41 @@ import XCTest
         XCTAssertTrue(chat.images.isEmpty)
         XCTAssertTrue(chat.draft.isEmpty)
         XCTAssertFalse(chat.includeTranscript)
+        XCTAssertNil(chat.transcriptMeetingID)
         XCTAssertNil(chat.ragProjectID)
         XCTAssertTrue(chat.ragProjectName.isEmpty)
+        chat.setTranscriptContext(true, meetingID: meetingID)
+        XCTAssertTrue(chat.includeTranscript)
+        chat.validateTranscriptContext(meetingID: UUID())
+        XCTAssertFalse(chat.includeTranscript)
+        XCTAssertNil(chat.transcriptMeetingID)
+    }
+
+    func testPendingCaptureCancelledByClear() async throws {
+        _ = NSApplication.shared
+        let chat = Chat()
+        let started = expectation(description: "Capture started")
+        var resume: CheckedContinuation<Data, Error>?
+        chat.captureImage(origin: .region, lang: .en) {
+            try await withCheckedThrowingContinuation { continuation in
+                resume = continuation
+                started.fulfill()
+            }
+        }
+        await fulfillment(of: [started], timeout: 2)
+        XCTAssertTrue(chat.preparing)
+        XCTAssertFalse(chat.canSend)
+        chat.draft = "NEW CONVERSATION"
+        chat.clear()
+        XCTAssertFalse(chat.preparing)
+        XCTAssertTrue(chat.images.isEmpty)
+        XCTAssertFalse(chat.canSend)
+        let continuation = try XCTUnwrap(resume)
+        continuation.resume(returning: try redPNG())
+        try await Task.sleep(for: .milliseconds(120))
+        XCTAssertTrue(chat.images.isEmpty)
+        XCTAssertTrue(chat.history.isEmpty)
+        XCTAssertTrue(chat.draft.isEmpty)
     }
 
     func testTranscriptExcerptLimitsAndOrdering() throws {
@@ -545,6 +586,24 @@ import XCTest
         XCTAssertNil(stopped["Encerrar reunião"])
         XCTAssertNotNil(ocrFrame(containing: "Chat flutuante", in: stopped), "Observed labels: \(stopped.keys)")
         XCTAssertEqual(chat.history.last?.answer, "DEMO-REPLY")
+
+        // Compact bar keeps recording and active context indicators visible.
+        let demoMeeting = Meeting(title: "Demo")
+        session.meeting = demoMeeting
+        session.lines = [Line(time: 2, speaker: "Demo", text: "SECOND-MEETING")]
+        session.recording = true
+        chat.selectRAGProject(id: UUID(), name: "Docs")
+        chat.setTranscriptContext(true, meetingID: demoMeeting.id)
+        chat.compact = true
+        try await Task.sleep(for: .milliseconds(220))
+        XCTAssertEqual(panel.frame.height, 66, accuracy: 2)
+        let compact = try ocrLabels(content, prefix: previewPath.map { $0 + ".context" }, recording: true)
+        XCTAssertNotNil(ocrFrame(containing: "Gravando", in: compact), "Observed: \(compact.keys)")
+        XCTAssertNotNil(ocrFrame(containing: "RAG", in: compact), "Observed: \(compact.keys)")
+        XCTAssertNotNil(ocrFrame(containing: "Transcrição", in: compact), "Observed: \(compact.keys)")
+        chat.compact = false
+        session.recording = false
+        session.meeting = nil
     }
 
     func testLocalCompatibleProviderEndToEnd() async throws {

@@ -12,7 +12,7 @@ Distribution uses [GitHub Releases](https://github.com/mneves75/Meeting-Me/relea
 - [x] Up to 4 pasted images, previews, removal, and validation
 - [x] Explicit opt-in region/window capture, local RAG project retrieval, and recent transcript excerpts with badges and post-send reset
 - [x] Prompt presets and compact collapsible bar that expands during streaming
-- [x] Tests: `swift test` 111 executed / 11 optional skipped / 0 failures; `MeetingMeRAGTests` 12 passed; focused `ChatTests` 13 executed / 2 optional skipped; live Codex, synthetic UI/preset, local HTTP mock, and ScreenCaptureKit window capture passed
+- [x] Tests: `swift test` 112 executed / 11 optional skipped / 0 failures; `MeetingMeRAGTests` 12 passed; focused `ChatTests` 14 executed / 2 optional skipped; live Codex, synthetic UI/preset/compact indicators, local HTTP mock, and ScreenCaptureKit window capture passed
 - [x] `./init.sh --tla` 5 TLA+ models passed
 - [x] Docs, changelog, version bump to `2.7.0` build `20`, and test manifest updated
 

@@ -577,9 +577,19 @@ import MeetingMeRAG
     // MARK: - Live Meeting Retrieval & Sandbox Test
 
     func retrieveForChat(question: String, projectID: UUID, settings: Settings) async throws -> RAGRetrievalResult {
+        guard settings.ragEmbeddingModel.backend.isLocal else {
+            throw Failure(tr(
+                "O RAG do chat usa apenas embeddings locais (Local GGUF ou Ollama). Escolha um modelo local em Configurações → Documentos.",
+                en: "Chat RAG uses only local embeddings (Local GGUF or Ollama). Choose a local embedding model in Settings → Documents.",
+                fr: "Le RAG du chat utilise uniquement des embeddings locaux (Local GGUF ou Ollama). Choisis un modèle local dans Réglages → Documents.",
+                es: "El RAG del chat usa solo embeddings locales (Local GGUF u Ollama). Elige un modelo local en Ajustes → Documentos.",
+                pt: "O RAG do chat usa apenas embeddings locais (Local GGUF ou Ollama). Escolha um modelo local em Configurações → Documentos.",
+                in: settings.resolvedLanguage))
+        }
         var scoped = settings
         scoped.ragSelectedProjectID = projectID
         scoped.ragIncludePastMeetings = false
+        scoped.ragRerank.mode = .builtIn
         return try await retrieveForMeeting(
             question: question, recentLines: [], activeMeetingID: nil, settings: scoped)
     }

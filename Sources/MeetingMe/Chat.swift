@@ -43,6 +43,12 @@ struct ChatImage: Identifiable {
         let question: String
         let ragProjectID: UUID?
         let includeTranscript: Bool
+        let transcriptMeetingID: UUID?
+    }
+
+    private struct AttachmentSlot {
+        let id: UUID
+        var image: ChatImage?
     }
 
     static let model = "gpt-6.3-astra"
@@ -71,20 +77,22 @@ struct ChatImage: Identifiable {
 
     private(set) var conversationID = UUID()
     var draft = ""
-    private(set) var images: [ChatImage] = []
     private(set) var history: [Exchange] = []
     private(set) var partial = ""
     private(set) var error: String?
     var selectedRouteID = Chat.defaultRouteID
     var includeTranscript = false
+    private(set) var transcriptMeetingID: UUID?
     var ragProjectID: UUID?
     var ragProjectName = ""
     var compact = false
-    private var preparations = [UUID: Task<Void, Never>]()
+    private var slots = [AttachmentSlot]()
+    private var attachmentTasks = [UUID: Task<Void, Never>]()
     private var request: Task<Void, Never>?
     private var activeID: UUID?
 
-    var preparing: Bool { !preparations.isEmpty }
+    var images: [ChatImage] { slots.compactMap(\.image) }
+    var preparing: Bool { !attachmentTasks.isEmpty }
     var sending: Bool { request != nil }
     var canSend: Bool { !sending && !preparing && (!images.isEmpty || !draft.clean.isEmpty) }
 
@@ -99,42 +107,122 @@ struct ChatImage: Identifiable {
         error = nil
     }
 
-    func attach(_ data: Data, origin: ChatImageOrigin = .pasted, lang: AppLanguage) {
+    func setTranscriptContext(_ enabled: Bool, meetingID: UUID?) {
         guard !sending else { return }
-        guard images.count + preparations.count < Self.maxImages else {
-            error = tr(
-                "每条消息最多可添加 4 张图片。", en: "Up to 4 images per message.",
-                fr: "Jusqu’à 4 images par message.", es: "Hasta 4 imágenes por mensaje.",
-                pt: "Até 4 imagens por mensagem.", in: lang)
-            return
+        if enabled, let meetingID {
+            includeTranscript = true
+            transcriptMeetingID = meetingID
+        } else {
+            includeTranscript = false
+            transcriptMeetingID = nil
         }
+        error = nil
+    }
+
+    func validateTranscriptContext(meetingID: UUID?) {
+        guard includeTranscript, transcriptMeetingID != meetingID else { return }
+        includeTranscript = false
+        transcriptMeetingID = nil
+    }
+
+    private func maxImagesMessage(_ lang: AppLanguage) -> String {
+        tr(
+            "每条消息最多可添加 4 张图片。", en: "Up to 4 images per message.",
+            fr: "Jusqu’à 4 images par message.", es: "Hasta 4 imágenes por mensaje.",
+            pt: "Até 4 imagens por mensagem.", in: lang)
+    }
+
+    private func invalidImageMessage(_ lang: AppLanguage) -> String {
+        tr(
+            "请粘贴有效图片（最多 64 MB）。", en: "Paste a valid image up to 64 MB.",
+            fr: "Collez une image valide de 64 Mo maximum.", es: "Pega una imagen válida de hasta 64 MB.",
+            pt: "Cole uma imagem válida de até 64 MB.", in: lang)
+    }
+
+    private func beginAttachmentSlot(lang: AppLanguage) -> Bool {
+        guard !sending else { return false }
+        guard slots.count < Self.maxImages else {
+            error = maxImagesMessage(lang)
+            return false
+        }
+        return true
+    }
+
+    func attach(_ data: Data, origin: ChatImageOrigin = .pasted, lang: AppLanguage) {
+        guard beginAttachmentSlot(lang: lang) else { return }
         let id = UUID()
-        preparations[id] = Task { [weak self] in
+        slots.append(AttachmentSlot(id: id, image: nil))
+        attachmentTasks[id] = Task { [weak self] in
             let result = await ChatImage.prepare(data, origin: origin)
-            guard let self, self.preparations[id] != nil, !Task.isCancelled else { return }
-            self.preparations[id] = nil
-            guard let result else {
-                self.error = tr(
-                    "请粘贴有效图片（最多 64 MB）。", en: "Paste a valid image up to 64 MB.",
-                    fr: "Collez une image valide de 64 Mo maximum.", es: "Pega una imagen válida de hasta 64 MB.",
-                    pt: "Cole uma imagem válida de até 64 MB.", in: lang)
-                return
+            guard let self, self.attachmentTasks[id] != nil, !Task.isCancelled else { return }
+            self.attachmentTasks[id] = nil
+            if let result {
+                self.completeSlot(id, image: result)
+            } else {
+                self.failSlot(id, message: self.invalidImageMessage(lang))
             }
-            guard self.images.count < Self.maxImages else { return }
-            self.images.append(result)
-            self.error = nil
         }
     }
 
+    func captureImage(
+        origin: ChatImageOrigin,
+        lang: AppLanguage,
+        _ capture: @escaping @MainActor () async throws -> Data
+    ) {
+        guard beginAttachmentSlot(lang: lang) else { return }
+        let id = UUID()
+        slots.append(AttachmentSlot(id: id, image: nil))
+        let fallback = tr(
+            "无法截取所选内容。", en: "Could not capture the selected content.",
+            fr: "Impossible de capturer le contenu sélectionné.", es: "No se pudo capturar el contenido seleccionado.",
+            pt: "Não foi possível capturar o conteúdo selecionado.", in: lang)
+        attachmentTasks[id] = Task { [weak self] in
+            do {
+                let data = try await capture()
+                try Task.checkCancellation()
+                let prepared = await ChatImage.prepare(data, origin: origin)
+                guard let self, self.attachmentTasks[id] != nil, !Task.isCancelled else { return }
+                self.attachmentTasks[id] = nil
+                if let prepared {
+                    self.completeSlot(id, image: prepared)
+                } else {
+                    self.failSlot(id, message: self.invalidImageMessage(lang))
+                }
+            } catch {
+                guard let self, self.attachmentTasks[id] != nil, !Task.isCancelled else { return }
+                self.attachmentTasks[id] = nil
+                self.failSlot(
+                    id, message: CLIErrorSanitizer.sanitize(error.localizedDescription, fallback: fallback))
+            }
+        }
+    }
+
+    private func completeSlot(_ id: UUID, image: ChatImage) {
+        guard let index = slots.firstIndex(where: { $0.id == id }) else { return }
+        slots[index].image = image
+        error = nil
+    }
+
+    private func failSlot(_ id: UUID, message: String) {
+        guard let index = slots.firstIndex(where: { $0.id == id }) else { return }
+        slots.remove(at: index)
+        error = message
+    }
+
     func removeImage(at index: Int) {
-        guard images.indices.contains(index) else { return }
-        images.remove(at: index)
+        let loaded = slots.indices.filter { slots[$0].image != nil }
+        guard loaded.indices.contains(index) else { return }
+        let slotIndex = loaded[index]
+        let id = slots[slotIndex].id
+        attachmentTasks[id]?.cancel()
+        attachmentTasks[id] = nil
+        slots.remove(at: slotIndex)
         error = nil
     }
 
     func removeImage() {
-        cancelPreparations()
-        images.removeAll()
+        cancelAttachmentTasks()
+        slots.removeAll()
         error = nil
     }
 
@@ -148,9 +236,9 @@ struct ChatImage: Identifiable {
         error = message
     }
 
-    private func cancelPreparations() {
-        for task in preparations.values { task.cancel() }
-        preparations.removeAll()
+    private func cancelAttachmentTasks() {
+        for task in attachmentTasks.values { task.cancel() }
+        attachmentTasks.removeAll()
     }
 
     func cancel() {
@@ -162,12 +250,13 @@ struct ChatImage: Identifiable {
 
     func clear() {
         cancel()
-        cancelPreparations()
-        images.removeAll()
+        cancelAttachmentTasks()
+        slots.removeAll()
         conversationID = UUID()
         history.removeAll()
         draft = ""
         includeTranscript = false
+        transcriptMeetingID = nil
         ragProjectID = nil
         ragProjectName = ""
         error = nil
@@ -228,6 +317,7 @@ struct ChatImage: Identifiable {
         let attachments = images
         let jpegs = attachments.map(\.jpeg)
         let transcriptRequested = includeTranscript
+        let transcriptMeeting = transcriptMeetingID
         let ragID = ragProjectID
         let lang = settings.resolvedLanguage
         let display = displayQuestion(question, lang: lang)
@@ -249,7 +339,8 @@ struct ChatImage: Identifiable {
             do {
                 try Task.checkCancellation()
                 let requestContext = ContextRequest(
-                    question: display, ragProjectID: ragID, includeTranscript: transcriptRequested)
+                    question: display, ragProjectID: ragID, includeTranscript: transcriptRequested,
+                    transcriptMeetingID: transcriptMeeting)
                 let reference = try await context?(requestContext) ?? ChatReferenceContext()
                 try Task.checkCancellation()
                 guard activeID == id else { return }
@@ -276,8 +367,9 @@ struct ChatImage: Identifiable {
                         contextBadges: contextBadges,
                         answer: answer))
                 draft = ""
-                images = []
+                slots.removeAll()
                 includeTranscript = false
+                transcriptMeetingID = nil
                 ragProjectID = nil
                 ragProjectName = ""
             } catch {
