@@ -13,6 +13,15 @@
       "updatedAt": "2026-12-20T08:56:08-03:00"
     },
     {
+      "id": "swift-tests-v26",
+      "name": "Swift suite with live chat enabled",
+      "category": "test",
+      "status": "pass",
+      "command": "MEETING_ME_CHAT_LIVE=1 swift test",
+      "evidence": "105 passed, 9 optional tests skipped, 0 failures. Includes 12 MeetingMeRAG tests.",
+      "updatedAt": "2026-12-20T08:56:08-03:00"
+    },
+    {
       "id": "aec3-deps-ci",
       "name": "Updated Native/aec3/Cargo.lock, rebuilt xcframework, added .github/workflows/ci.yml",
       "category": "infra",

@@ -4,7 +4,7 @@ Originating fork: `mneves75/Meeting-Me` (forked from `Zonghang-FU/Meeting-Me` `v
 
 ## Floating Chat (v2.6.0)
 
-The chat editor accepts keyboard focus on click. It uses the shared floating panel setup with a separate background opacity control (72% by default). Reduce Transparency forces an opaque background. The panel is enumerable and can appear in screen shares. Floating order only places it above ordinary windows.
+The chat editor accepts keyboard focus on the first click and keeps its normal window title and sharing behavior. The meeting window mode does not conceal chat. It uses the shared floating panel setup with a separate background opacity control (72% by default). Reduce Transparency forces an opaque background. The panel is enumerable and can appear in screen shares. Floating order only places it above ordinary windows.
 
 Opening chat replaces the meeting panel and follows the existing screen watch auto-pause preference. Recording continues. Closing returns to the meeting overlay during a recording or to the main window when idle.
 

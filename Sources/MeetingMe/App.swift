@@ -69,7 +69,8 @@ final class FloatingPanel: NSPanel {
     private var passItem: NSMenuItem?
     var panelDisplay: UInt32 { current.screen?.displayID ?? CGMainDisplayID() }
     private var hidden = false
-    var isOverlayHidden: Bool { hidden || chatMode }
+    var isOverlayHidden: Bool { hidden }
+    var isMeetingOverlayHidden: Bool { hidden || chatMode }
     private var subtitles: FloatingPanel!
     private var temporary: Task<Void, Never>?
     private var displayEpoch = UUID()
@@ -201,7 +202,8 @@ final class FloatingPanel: NSPanel {
         }
     }
     private func syncActivationPolicy() {
-        let hideDock = session.settings.stealth && session.settings.hideDockIcon && !(main?.isVisible ?? false)
+        let hideDock = !chatMode && session.settings.stealth && session.settings.hideDockIcon
+            && !(main?.isVisible ?? false)
         let desired: NSApplication.ActivationPolicy = hideDock ? .accessory : .regular
         if NSApp.activationPolicy() != desired {
             NSApp.setActivationPolicy(desired)
@@ -230,7 +232,8 @@ final class FloatingPanel: NSPanel {
         // Reapply even if AppKit still reports .none. Activation, display and
         // Space transitions can invalidate the compositor's previous setting.
         for window in NSApp.windows {
-            if NSStringFromClass(type(of: window)).contains("StatusBar") { continue }
+            // Chat is a regular keyboard editor, independent of meeting window sharing settings.
+            if window === chatPanel || NSStringFromClass(type(of: window)).contains("StatusBar") { continue }
             if stealth || window === panelMenu || selection.contains(where: { $0 === window }) {
                 window.sharingType = .none
                 if stealth {
@@ -247,7 +250,7 @@ final class FloatingPanel: NSPanel {
                     sheet.isExcludedFromWindowsMenu = true
                     sheet.collectionBehavior.insert([.transient, .ignoresCycle])
                 }
-            } else if window === main || window === panel || window === subtitles || window === chatPanel {
+            } else if window === main || window === panel || window === subtitles {
                 window.sharingType = .readOnly
             }
         }
@@ -302,10 +305,7 @@ final class FloatingPanel: NSPanel {
         chatMode = true
         panel.orderOut(nil)
         subtitles.orderOut(nil)
-        if session.recording {
-            session.handleOverlayVisibilityChanged(hidden: true)
-            session.publishCompanionState()
-        }
+        if session.recording { session.handleOverlayVisibilityChanged(hidden: true) }
         let window = chatPanel ?? FloatingPanel.chatWindow()
         if chatPanel == nil {
             chatPanel = window
@@ -314,8 +314,10 @@ final class FloatingPanel: NSPanel {
             window.setFrameAutosaveName("MeetingMeChat")
         }
         clampWindowOnScreen(window, minWidth: window.minSize.width)
+        syncActivationPolicy()
         window.orderFrontRegardless()
         main.orderOut(nil)
+        session.publishCompanionState()
     }
 
     func closeChat() {
@@ -335,6 +337,7 @@ final class FloatingPanel: NSPanel {
         clampWindowOnScreen(main, minWidth: main.minSize.width, preferredScreen: main.screen ?? NSScreen.main)
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         protect(); main.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); protect()
+        session.publishCompanionState()
     }
     func finishedMeeting(autoStopped: Bool = false) {
         closePanelMenu()
@@ -397,6 +400,7 @@ final class FloatingPanel: NSPanel {
             } else {
                 hidden = true
                 chatPanel?.orderOut(nil)
+                session.publishCompanionState()
             }
             return
         }
@@ -816,7 +820,7 @@ final class FloatingPanel: NSPanel {
     func cancelSelection() {
         guard !selection.isEmpty else { return }
         selection.forEach { $0.orderOut(nil) }; selection.removeAll()
-        if session.recording && !isOverlayHidden { protect(); current.orderFrontRegardless() }
+        if session.recording && !isMeetingOverlayHidden { protect(); current.orderFrontRegardless() }
         protect()
     }
     func selectRegion() {

@@ -195,7 +195,7 @@ enum Page: Hashable { case home, documents, settings, history }
             if screenWatchActive != screenWatchLifecycle.watchActive {
                 if screenWatchActive {
                     let effect = screenWatchLifecycle.enableWatch(
-                        overlayHidden: windows?.isOverlayHidden == true,
+                        overlayHidden: windows?.isMeetingOverlayHidden == true,
                         autoPause: settings.screenWatch.autoPauseWhenHidden
                     )
                     applyScreenWatchLifecycleEffect(effect)
@@ -610,7 +610,7 @@ enum Page: Hashable { case home, documents, settings, history }
         }
         visualGate.reset()
         let effect = screenWatchLifecycle.enableWatch(
-            overlayHidden: windows?.isOverlayHidden == true,
+            overlayHidden: windows?.isMeetingOverlayHidden == true,
             autoPause: settings.screenWatch.autoPauseWhenHidden
         )
         screenWatchActive = screenWatchLifecycle.watchActive

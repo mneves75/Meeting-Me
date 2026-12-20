@@ -164,7 +164,26 @@ import XCTest
         }
         let editor = try XCTUnwrap(findEditor(content))
         XCTAssertGreaterThan(editor.bounds.width, 150)
-        XCTAssertTrue(panel.makeFirstResponder(editor))
+        let viewport = try XCTUnwrap(editor.enclosingScrollView?.contentView)
+        XCTAssertGreaterThan(viewport.bounds.height, 50)
+        XCTAssertGreaterThanOrEqual(editor.bounds.height, viewport.bounds.height)
+        for fraction in [0.2, 0.5, 0.8] {
+            let point = NSPoint(x: viewport.bounds.midX, y: viewport.bounds.height * fraction)
+            let location = viewport.convert(point, to: nil)
+            XCTAssertTrue(content.hitTest(location) === editor, "Editor misses click at \(fraction)")
+        }
+        let point = NSPoint(x: viewport.bounds.midX, y: viewport.bounds.midY)
+        func mouse(_ type: NSEvent.EventType) throws -> NSEvent {
+            try XCTUnwrap(
+                NSEvent.mouseEvent(
+                    with: type, location: viewport.convert(point, to: nil), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        panel.makeFirstResponder(nil)
+        NSApp.postEvent(try mouse(.leftMouseUp), atStart: true)
+        panel.sendEvent(try mouse(.leftMouseDown))
+        XCTAssertTrue(panel.firstResponder === editor)
         XCTAssertTrue(panel.isVisible)
         let windows = try XCTUnwrap(NSWindow.windowNumbers(options: []))
         let chatOrder = try XCTUnwrap(windows.firstIndex(of: NSNumber(value: panel.windowNumber)))

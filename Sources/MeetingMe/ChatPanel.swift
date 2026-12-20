@@ -16,6 +16,9 @@ final class ChatTextView: NSTextView {
         NSPasteboard.PasteboardType($0.identifier)
     }
 
+    override var needsPanelToBecomeKey: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
         Self.images + [.string]
     }

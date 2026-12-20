@@ -13,6 +13,7 @@ Build 18 for macOS 15+ on Apple silicon.
 
 - Added Floating Chat for pasted text and images without starting a meeting. It uses Codex with `gpt-6.3-astra` and medium effort, streams replies and retains drafts after cancellation or failure.
 - Shared the macOS floating window setup across chat, meeting and subtitles. Chat has an independent background opacity slider and respects Reduce Transparency.
+- Fixed first-click editing in the chat panel and refreshed Companion visibility when switching modes.
 - Removed a second Codex home lookup from model settings and corrected concurrency warnings in Companion callbacks.
 
 ## [2.5.0] - 2026-12-19
