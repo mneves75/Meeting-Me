@@ -118,7 +118,6 @@ struct ChatPanel: View {
     @State private var opacity = 0.72
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     private var lang: AppLanguage { settings.resolvedLanguage }
-    private var backgroundOpacity: Double { reduceTransparency ? 1 : opacity }
     private var compactVisible: Bool { chat.compact && !chat.sending && chat.error == nil }
     private var ragAllowed: Bool { settings.ragModuleEnabled && settings.ragEmbeddingModel.backend == .localGGUF }
 
@@ -130,7 +129,7 @@ struct ChatPanel: View {
                 expandedBody
             }
         }
-        .modifier(PanelSurface(settings: settings, backgroundOpacity: backgroundOpacity))
+        .modifier(PanelSurface(settings: settings, backgroundOpacity: opacity))
         .background(ChatWindowSizer(compact: compactVisible))
         .onAppear { validateContextState() }
         .onChange(of: ragAllowed) { _, _ in validateContextState() }
@@ -165,7 +164,7 @@ struct ChatPanel: View {
                 .font(.headline).labelStyle(.titleAndIcon).overlay { DragRegion() }
             DragRegion().frame(minWidth: 16).frame(height: 24)
             if !reduceTransparency {
-                Slider(value: $opacity, in: 0...1) {
+                Slider(value: $opacity, in: 0...1, step: 0.01) {
                     Text(
                         tr(
                             "背景不透明度", en: "Background opacity", fr: "Opacité du fond", es: "Opacidad del fondo",

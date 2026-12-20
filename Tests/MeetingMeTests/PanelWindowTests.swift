@@ -1,0 +1,105 @@
+import AppKit
+import SwiftUI
+import XCTest
+
+@testable import MeetingMe
+
+@MainActor
+final class PanelWindowTests: XCTestCase {
+    func testPanelBackgroundAlphaLeavesForegroundIntact() throws {
+        _ = NSApplication.shared
+        var settings = try JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+        func render(chat: Double? = nil) throws -> NSBitmapImageRep {
+            let surface = Color.red.frame(width: 12, height: 12)
+                .modifier(PanelSurface(settings: settings, backgroundOpacity: chat))
+                .frame(width: 100, height: 80)
+            let renderer = ImageRenderer(content: surface)
+            renderer.scale = 2
+            return NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        }
+        func alpha(_ image: NSBitmapImageRep, _ x: Int, _ y: Int) throws -> CGFloat {
+            try XCTUnwrap(image.colorAt(x: x, y: y)).alphaComponent
+        }
+        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        XCTAssertEqual(try alpha(render(), 100, 80), reduced ? 1 : 0.84, accuracy: 0.01)
+        for light in [false, true] {
+            settings.light = light
+            settings.opacity = 0.84
+            let chat = try render(chat: 0)
+            settings.opacity = 0
+            for image in [chat, try render()] {
+                if !reduced { XCTAssertEqual(try alpha(image, 0, 80), 0) }
+                XCTAssertEqual(try alpha(image, 100, 80), reduced ? 1 : 0)
+                XCTAssertEqual(try alpha(image, 100, 36), 1)
+            }
+        }
+    }
+
+    func testActivationAndPanelChromeAcrossWindowTransitions() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"],
+            Store.root.path == URL(fileURLWithPath: dir).appendingPathComponent("sandbox").path
+        else { throw XCTSkip("Set MEETING_ME_PREVIEW to an empty temporary directory") }
+        let app = NSApplication.shared
+        let originalPolicy = app.activationPolicy()
+        let originalMenu = app.mainMenu
+        let windows = Windows()
+        let session = windows.session
+        let original = session.settings
+        defer {
+            session.recording = false
+            session.settings = original
+            app.mainMenu = originalMenu
+            app.setActivationPolicy(originalPolicy)
+        }
+        session.settings.stealth = true
+        session.settings.hideDockIcon = true
+        session.settings.zeroFocus = true
+        session.settings.opacity = 0
+        session.settings.subtitles = false
+        windows.configureWindows()
+        windows.showMain()
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        windows.showChat()
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        let chat = try visiblePanel()
+        XCTAssertTrue(chat.canBecomeKey)
+        windows.toggleHidden()
+        XCTAssertFalse(chat.isVisible)
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        windows.toggleHidden()
+        XCTAssertTrue(chat.isVisible)
+        windows.closeChat()
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        session.recording = true
+        windows.showOverlay()
+        let meeting = try visiblePanel()
+        XCTAssertFalse(meeting.canBecomeKey)
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        session.settings.subtitles = true
+        windows.switchOverlay()
+        let captions = try visiblePanel()
+        XCTAssertFalse(captions === meeting)
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        windows.showChat()
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        windows.closeChat()
+        XCTAssertTrue(captions.isVisible)
+        windows.toggleHidden()
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        session.settings.hideDockIcon = false
+        XCTAssertEqual(app.activationPolicy(), .regular)
+        session.settings.hideDockIcon = true
+        XCTAssertEqual(app.activationPolicy(), .accessory)
+        session.settings.stealth = false
+        XCTAssertEqual(app.activationPolicy(), .regular)
+    }
+
+    private func visiblePanel() throws -> FloatingPanel {
+        let panel = try XCTUnwrap(NSApp.windows.compactMap { $0 as? FloatingPanel }.first { $0.isVisible })
+        XCTAssertFalse(panel.hasShadow)
+        XCTAssertFalse(panel.isOpaque)
+        XCTAssertEqual(panel.backgroundColor.alphaComponent, 0)
+        XCTAssertEqual(panel.alphaValue, 1)
+        return panel
+    }
+}

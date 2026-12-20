@@ -29,6 +29,7 @@ final class FloatingPanel: NSPanel {
         isReleasedWhenClosed = false
         isOpaque = false
         backgroundColor = .clear
+        hasShadow = false
         level = .floating
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true
@@ -125,8 +126,16 @@ final class FloatingPanel: NSPanel {
                 return
             }
         #endif
+        configureWindows()
+        registerShortcuts()
+        showMain()
+        observeWindowChanges()
+        scheduleLaunchTasks()
+    }
+
+    func configureWindows() {
         session.windows = self
-        NSApp.setActivationPolicy(.regular)
+        syncActivationPolicy()
         main = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 980, height: 700),
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered,
@@ -137,7 +146,7 @@ final class FloatingPanel: NSPanel {
         main.minSize = NSSize(width: 850, height: 610); main.center(); main.setFrameAutosaveName("MeetingMeMain")
         panel = FloatingPanel(width: 680, height: 450, title: "Meeting Me")
         panel.allowsKeyFocus = !session.settings.zeroFocus
-        panel.isMovableByWindowBackground = false; panel.hasShadow = true; panel.isExcludedFromWindowsMenu = true
+        panel.isMovableByWindowBackground = false; panel.isExcludedFromWindowsMenu = true
         panel.collectionBehavior.formUnion([.ignoresCycle, .transient])
         panel.host(Overlay(s: session))
         panel.minSize = NSSize(width: 620, height: 330); panel.center();
@@ -148,6 +157,11 @@ final class FloatingPanel: NSPanel {
         subtitles.host(SubtitleOverlay(s: session))
         subtitles.minSize = NSSize(width: 330, height: 90); subtitles.center();
         subtitles.setFrameAutosaveName("MeetingMeSubtitles")
+        makeMenu()
+        privacy()
+    }
+
+    private func observeWindowChanges() {
         for name in [NSWindow.didResizeNotification, NSWindow.didMoveNotification] {
             watchers.append(
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
@@ -169,7 +183,6 @@ final class FloatingPanel: NSPanel {
                     self?.endHold(); self?.closePanelMenu()
                 }
             })
-        makeMenu(); registerShortcuts(); privacy(); showMain()
         for name in [
             NSApplication.didBecomeActiveNotification, NSApplication.didChangeScreenParametersNotification,
             NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification,
@@ -204,6 +217,9 @@ final class FloatingPanel: NSPanel {
             Task { @MainActor in if self?.session.settings.stealth == true { self?.protect() } }
         }
         if let protection { RunLoop.main.add(protection, forMode: .common) }
+    }
+
+    private func scheduleLaunchTasks() {
         #if DEBUG
             let isAutomatedCapture =
                 ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"] != nil
@@ -234,8 +250,8 @@ final class FloatingPanel: NSPanel {
         }
     }
     private func syncActivationPolicy() {
-        let hideDock = !chatMode && session.settings.stealth && session.settings.hideDockIcon
-            && !(main?.isVisible ?? false)
+        // Dock membership is app-wide, including while a keyboard editor has focus.
+        let hideDock = session.settings.stealth && session.settings.hideDockIcon
         let desired: NSApplication.ActivationPolicy = hideDock ? .accessory : .regular
         if NSApp.activationPolicy() != desired {
             NSApp.setActivationPolicy(desired)
@@ -346,7 +362,6 @@ final class FloatingPanel: NSPanel {
             window.setFrameAutosaveName("MeetingMeChat")
         }
         clampWindowOnScreen(window, minWidth: window.minSize.width)
-        syncActivationPolicy()
         window.orderFrontRegardless()
         main.orderOut(nil)
         session.publishCompanionState()
@@ -367,7 +382,6 @@ final class FloatingPanel: NSPanel {
         if !session.recording { panel.orderOut(nil); subtitles.orderOut(nil) }
         if main.isMiniaturized { main.deminiaturize(nil) }
         clampWindowOnScreen(main, minWidth: main.minSize.width, preferredScreen: main.screen ?? NSScreen.main)
-        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         protect(); main.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); protect()
         session.publishCompanionState()
     }
@@ -378,7 +392,6 @@ final class FloatingPanel: NSPanel {
         invalidateReveal(); panel.orderOut(nil); subtitles.orderOut(nil)
         if stayHidden {
             if !main.isVisible { hidden = true }
-            syncActivationPolicy()
             protect()
         } else {
             showMain()
@@ -401,7 +414,6 @@ final class FloatingPanel: NSPanel {
         protect()
         other.orderOut(nil)
         main.orderOut(nil)
-        syncActivationPolicy()
         session.handleOverlayVisibilityChanged(hidden: false)
         session.publishCompanionState()
     }
@@ -421,7 +433,6 @@ final class FloatingPanel: NSPanel {
         if wasTemporary {
             hidden = true
             main.orderOut(nil)
-            syncActivationPolicy()
             session.handleOverlayVisibilityChanged(hidden: true)
             session.publishCompanionState()
             return
@@ -445,7 +456,6 @@ final class FloatingPanel: NSPanel {
             where window.isVisible && window.canBecomeKey && window.sheetParent == nil {
                 window.orderOut(nil)
             }
-            syncActivationPolicy()
             session.handleOverlayVisibilityChanged(hidden: true)
         }
         session.publishCompanionState()
@@ -1187,7 +1197,7 @@ final class FloatingPanel: NSPanel {
             setPassThrough(true)
             try? await Task.sleep(for: .milliseconds(550)); save(panel.contentView!, "light")
             let protected =
-                panel.sharingType == .none && main.sharingType == .none && NSApp.activationPolicy() == .regular
+                panel.sharingType == .none && main.sharingType == .none && NSApp.activationPolicy() == .accessory
                 && !status.isVisible
             func probe(_ mode: String, _ target: NSWindow? = nil) async {
                 // Probe only this synthetic test window. Never capture a display or another app.

@@ -1053,6 +1053,14 @@ struct IconSettings: View {
                 tr("隐身模式下隐藏 Dock 图标", en: "Hide Dock Icon in Stealth Mode", fr: "Masquer l'icône du Dock en mode discret", es: "Ocultar icono del Dock en modo oculto", pt: "Ocultar ícone do Dock no modo oculto", in: l),
                 isOn: $s.settings.hideDockIcon
             )
+            .help(
+                tr(
+                    "此设置适用于所有窗口。强制退出列表由 macOS 管理。",
+                    en: "Applies to all windows. macOS controls the Force Quit list.",
+                    fr: "Ce réglage concerne toutes les fenêtres. macOS gère la liste Forcer à quitter.",
+                    es: "Se aplica a todas las ventanas. macOS controla la lista Forzar salida.",
+                    pt: "Vale para todas as janelas. O macOS controla a lista de Forçar Encerrar.",
+                    in: l))
             Picker(
                 tr("普通模式图标", en: "Normal Mode Icon", fr: "Icône mode normal", es: "Icono modo normal", pt: "Ícone no modo normal", in: l),
                 selection: Binding(
@@ -1310,6 +1318,7 @@ struct Accounts: View {
 enum PanelSettingsScope { case meeting, subtitles }
 
 struct PanelSharedControls: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ObservedObject var s: Session
     var body: some View {
         let l = s.lang
@@ -1334,8 +1343,15 @@ struct PanelSharedControls: View {
             Text(tr("浅色", en: "Light", fr: "Clair", es: "Claro", in: l)).tag(true)
         }.pickerStyle(.segmented)
         Toggle(tr("线上会议显示麦克风转录", en: "Show mic transcript in online meetings", fr: "Afficher la transcription du micro en ligne", es: "Mostrar transcripción del mic en línea", in: l), isOn: $s.settings.showMic)
-        Slider(value: $s.settings.opacity, in: 0...1) {
-            Text(tr("背景不透明度 \(Int(s.settings.opacity*100))%", en: "Background Opacity \(Int(s.settings.opacity*100))%", fr: "Opacité du fond \(Int(s.settings.opacity*100)) %", es: "Opacidad de fondo \(Int(s.settings.opacity*100)) %", in: l))
+        if !reduceTransparency {
+            Slider(value: $s.settings.opacity, in: 0...1, step: 0.01) {
+                let percent = Int((s.settings.opacity * 100).rounded())
+                Text(
+                    tr(
+                        "背景不透明度 \(percent)%", en: "Background Opacity \(percent)%",
+                        fr: "Opacité du fond \(percent) %", es: "Opacidad de fondo \(percent)%",
+                        pt: "Opacidade do fundo \(percent)%", in: l))
+            }
         }
     }
 }

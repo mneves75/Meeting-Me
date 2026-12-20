@@ -167,13 +167,17 @@ struct HoverButton: ButtonStyle {
 struct PanelSurface: ViewModifier {
     let settings: Settings
     var backgroundOpacity: Double? = nil
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     func body(content: Content) -> some View {
+        let opacity = reduceTransparency ? 1 : (backgroundOpacity ?? settings.opacity)
+        let shape = RoundedRectangle(cornerRadius: 17)
+        let fill = settings.light ? Color.white : Color(red: 0.055, green: 0.079, blue: 0.105)
         content.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(
-                (settings.light ? Color.white : Color(red: 0.055, green: 0.079, blue: 0.105)).opacity(
-                    backgroundOpacity ?? settings.opacity), in: RoundedRectangle(cornerRadius: 17)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 17).stroke(Color.primary.opacity(0.19)))
+            .background(fill.opacity(opacity), in: shape)
+            .overlay {
+                if opacity > 0 { shape.stroke(Color.primary.opacity(0.19)) }
+            }
             .foregroundStyle(settings.light ? Color.black : .white).tint(settings.light ? Color.black : .white)
             .environment(\.colorScheme, settings.light ? .light : .dark)
     }
