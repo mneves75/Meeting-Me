@@ -1,8 +1,17 @@
 {
-  "version": "2.7.0",
+  "version": "2.7.1",
   "branch": "main",
-  "baseCommit": "d76018bc83504753862fe588bfe37a213f4caf93",
+  "baseCommit": "f401aa09a72d9784b8db16ab92afc72f36da3949",
   "gates": [
+    {
+      "id": "panel-windows-v271",
+      "name": "AppKit activation, panel shadows, border and content alpha",
+      "category": "test",
+      "status": "pass",
+      "command": "MEETING_ME_PREVIEW=$(mktemp -d) swift test --filter PanelWindowTests",
+      "evidence": "Two tests passed on macOS 27.4. Edge alpha 41/255 to 0/255, foreground 255/255. Force Quit list not verified.",
+      "updatedAt": "2026-12-20T13:20:09-03:00"
+    },
     {
       "id": "floating-chat-v27",
       "name": "Floating Chat v2.7.0: route selector, multi-image, explicit context, presets, compact bar",

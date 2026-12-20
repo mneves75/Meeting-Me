@@ -1,6 +1,10 @@
-# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.7.0`)
+# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.7.1`)
 
-## Floating Chat / Chat flutuante (v2.7.0 · build 20)
+**v2.7.1 · PT-BR.** Em 0%, o fundo e a borda desaparecem nos painéis de reunião, legendas e chat. Reduzir Transparência mantém o fundo opaco. Ocultar o ícone do Dock no modo discreto vale para todas as janelas. O macOS controla a lista de Forçar Encerrar.
+
+**v2.7.1 · EN.** At 0%, meeting, caption and chat panels have a clear background and no border. Reduce Transparency keeps the background opaque. The Stealth Dock preference applies across all windows. macOS controls the Force Quit list.
+
+## Floating Chat / Chat flutuante (v2.7.1 · build 21)
 
 **PT-BR.** Abra **Chat flutuante** na barra lateral ou no menu do Meeting Me. O modelo padrão é **Codex App Server · `gpt-6.3-astra` · `medium`**; o seletor no rodapé permite trocar para qualquer rota habilitada em **Configurações → Modelos** (CLI local, Ollama/endpoint compatível, OpenAI, Anthropic, Gemini etc.). Digite ou cole texto e **até 4 imagens** com **⌘V** (cada uma vira JPEG de até 1600 px), confira as miniaturas e envie com **⌘↩**. Os atalhos **Explicar conceito**, **Resumir slide** e **Traduzir para PT-BR** preenchem o prompt. O botão de recolher transforma o painel em uma barra de uma linha; ela se expande automaticamente enquanto uma resposta chega em streaming e volta a recolher ao terminar.
 
@@ -16,7 +20,7 @@
 
 [Security, data handling and reporting](SECURITY.md) · [Privacy checks and limitations](docs/CHAT_PRIVACY_AUDIT.md)
 
-> **Fork summary (`v2.7.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V25_REPORT.md](docs/HILLCLIMB_V25_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
+> **Fork summary (`v2.7.1`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V25_REPORT.md](docs/HILLCLIMB_V25_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
 >
 > - **Floating Chat context controls (`v2.7.0`):** Multi-provider model selector with the Codex `gpt-6.3-astra`/`medium` default, up to 4 pasted images, manual region/window capture, opt-in local RAG project and recent transcript excerpts with visible badges, quick prompt presets, and a compact single-row bar that auto-expands during streaming.
 >
@@ -211,7 +215,7 @@ Requires **macOS 15.0+ (Sequoia)** on **Apple Silicon**. *(Built-in Apple Speech
 
 ### Option 1 · Download Prebuilt App *(Recommended — No Xcode needed)*
 
-1. Download [`MeetingMe-v2.7.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.7.0).
+1. Download [`MeetingMe-v2.7.1-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.7.1).
 2. Verify the ZIP against the accompanying `.sha256` file.
 3. Extract the ZIP, move `Meeting Me.app` to `/Applications` and open it.
 

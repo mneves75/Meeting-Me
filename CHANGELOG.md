@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-20
+
+Build 21 for macOS 15+ on Apple silicon.
+
+### Fixed
+- Keep the Dock preference consistent across launch, dashboard, meeting, captions, chat and hidden states. The app starts as a native agent and uses accessory mode when both Stealth and Hide Dock Icon are enabled. macOS controls Force Quit visibility.
+- Remove the residual border at 0% background opacity and disable native shadows on all three floating panels. Text and controls keep their opacity. Reduce Transparency forces an opaque background without changing saved settings.
+
 ## [2.7.0] - 2026-12-20
 
 Build 20 for macOS 15+ on Apple silicon.
