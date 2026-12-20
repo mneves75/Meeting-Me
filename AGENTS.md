@@ -13,6 +13,12 @@ Use `./init.sh`:
 
 Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (not `Native/aec3/target`).
 
+## Floating Chat and distribution (v2.6.0)
+
+- `Chat.swift` owns an in-memory conversation separate from meeting storage. `ChatPanel.swift` hosts a paste-aware AppKit editor inside `FloatingPanel`. Preserve explicit submission, cancellation, background-only opacity and the focus distinction from the meeting overlay.
+- Run `swift test --filter ChatTests`. Opt into the synthetic real-model test with `MEETING_ME_CHAT_LIVE=1` and an authenticated Codex CLI.
+- Use `-R mneves75/Meeting-Me` for GitHub releases and CI. The app updater selects the arm64 ZIP and SHA-256 from the fork. Keep the bundle version, Codex client metadata, updater and preferences fallbacks, docs and test manifest aligned.
+
 ## Architecture & Key Files
 
 - `Sources/MeetingMe/App.swift`: `FloatingPanel` (`allowsKeyFocus`, `canBecomeMain = false`), `FirstMouseHostingView` (`acceptsFirstMouse = true`), `Windows` lifecycle, Dock policy (`syncActivationPolicy()`), `sharingType = .none` loop, global Carbon shortcut dispatch (incl. ID `6` `⌃⌥F` and ID `7` `⌃⌥W`), `ScreenWatchQuickMenu` popover & region picker, shared `teardownSync()`, `#if DEBUG` `MEETING_ME_COMPANION_SMOKE` harness.

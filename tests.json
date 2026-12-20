@@ -1,8 +1,17 @@
 {
-  "version": "2.5.0",
-  "branch": "feat/v25-everystate-hillclimb-companion",
-  "baseCommit": "547f9d13",
+  "version": "2.6.0",
+  "branch": "main",
+  "baseCommit": "818a442",
   "gates": [
+    {
+      "id": "floating-chat-v26",
+      "name": "Floating Chat on macOS",
+      "category": "test",
+      "status": "pass",
+      "command": "MEETING_ME_CHAT_LIVE=1 swift test --filter ChatTests",
+      "evidence": "5 tests passed. Synthetic image and text follow-up via Codex, paste handling, retry, cancellation and panel ordering.",
+      "updatedAt": "2026-12-20T08:56:08-03:00"
+    },
     {
       "id": "aec3-deps-ci",
       "name": "Updated Native/aec3/Cargo.lock, rebuilt xcframework, added .github/workflows/ci.yml",

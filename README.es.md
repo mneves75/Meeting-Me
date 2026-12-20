@@ -15,7 +15,7 @@ Traducción local casi humana · Transcripción GPU en vivo · Micro-RAG local �
 ![MLX](docs/images/badges/mlx.svg)
 ![Free](docs/images/badges/free.svg)
 ![Keychain](docs/images/badges/keychain.svg)
-[![Download](docs/images/badges/download.svg)](https://github.com/Zonghang-FU/Meeting-Me/releases/latest)
+[![Download](docs/images/badges/download.svg)](https://github.com/mneves75/Meeting-Me/releases/latest)
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Français](README.fr.md) · Español · [✨ Funciones](#recorrido-completo-de-funciones) · [🚀 Inicio rápido](#inicio-rápido) · [📖 Guía completa](GUIDE.es.md)
 
@@ -24,6 +24,14 @@ Traducción local casi humana · Transcripción GPU en vivo · Micro-RAG local �
 <img src="docs/images/panel.png" width="700" alt="Panel flotante de Meeting Me en modo oculto mostrando transcripción bilingüe, botón RAG activado, respuesta con código Python y citas RAG">
 
 </div>
+
+## Chat flotante · v2.6.0
+
+Abre **Chat flotante** en la barra lateral o el menú de Meeting Me. Haz clic en el editor, pega texto o una imagen con **⌘V**, revisa la vista previa y envía con **⌘↩**. Si envías solo una imagen, el modelo la explica.
+
+Requiere iniciar sesión en Codex CLI con acceso a `gpt-6.3-astra` (`medium`).
+
+Arrastra el título y ajusta la opacidad del fondo. Cerrar conserva el chat en memoria. Nuevo chat lo borra. No hace falta iniciar una reunión. Las grabaciones en curso continúan y la ventana puede verse al compartir pantalla.
 
 Sigue una reunión de dos horas en otro idioma con subtítulos fluidos, retrocede si te pierdes una frase y pulsa un atajo cuando te toque hablar: Meeting Me entiende toda la conversación, consulta bajo demanda tu **base de conocimiento Micro-RAG local (documentos + reuniones pasadas)** y redacta una respuesta natural lista para decir en voz alta 💬 Al colgar, el audio por pistas, la transcripción horodatada y el resumen se quedan en tu Mac.
 
@@ -156,9 +164,9 @@ Requiere un Mac **Apple Silicon** con **macOS 15.0+ (Sequoia)**. *(Apple Speech 
 
 ### Opción 1 · Descargar app precompilada *(sin Xcode)*
 
-1. Descarga `Meeting-Me-v2.2.1-macOS-arm64.dmg` (o `.zip`) desde [**GitHub Releases**](https://github.com/Zonghang-FU/Meeting-Me/releases/latest).
-2. Arrastra `Meeting Me.app` a `/Applications`.
-3. Abre Meeting Me desde Aplicaciones. La versión 2.2.1 está firmada con Developer ID y notarizada por Apple.
+1. Descarga [`MeetingMe-v2.6.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.0).
+2. Comprueba el ZIP con el archivo `.sha256` adjunto.
+3. Descomprime el ZIP, mueve `Meeting Me.app` a `/Applications` y abre la aplicación.
 
 ### Opción 2 · Compilar desde el código fuente
 

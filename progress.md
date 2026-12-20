@@ -1,11 +1,8 @@
-# Progress — Meeting-Me `v2.5.0` (Everystate TLA+, Hillclimb Companion, `StdioJSONLTransport`, Zero-CLS Bilingual UI)
+# Meeting Me v2.6.0 · build 18
 
-- **Repo:** `mneves75/Meeting-Me`
-- **Local path:** `/Users/mneves/dev/Meeting-Me`
-- **Base commit:** `547f9d13` (`v2.4.0`)
-- **Branch:** `feat/v25-everystate-hillclimb-companion`
-- **Target version:** `v2.5.0` (build `17`)
-- **Report:** [docs/HILLCLIMB_V25_REPORT.md](docs/HILLCLIMB_V25_REPORT.md)
+The floating chat works without a meeting and shares the existing AppKit panel and Codex runtime. See [usage](README.md), [runtime](docs/LIVE_SCREEN_CLI_SPEC.md), [window behavior](docs/PRESENTATION_MODE_SPEC.md) and [test records](tests.json).
+
+Distribution uses [GitHub Releases](https://github.com/mneves75/Meeting-Me/releases) and the in-app updater. The release ZIP targets Apple silicon. CI runs on macOS 26.
 
 ## Wave 3 Milestones (`v2.5.0`)
 
@@ -17,7 +14,7 @@
 - [x] Step 6: Add `InvariantPropertyTests.swift` (seeded 500-step property checks + `everystate conform -trace`), speed up `LiveScreenAndCLITests` & `MeetingMeRAGTests` (`109` tests in `~2.1s`)
 - [x] Step 7: Fix all 9 concrete defects from Codex `gpt-6.3-astra` `interrogate` + verify browser flows (`EXPIRED_QR`, `RACE_ABCDE`, `LOGOUT_WIPE`, `CLS = 0`)
 - [x] Step 8: Bump `v2.5.0` (build `17`), update `docs/HILLCLIMB_V25_REPORT.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `tests.json`, `progress.md`
-- [ ] Step 9: Commit, push branch, merge `--no-ff` to `main`, build & sign `dist/Meeting Me.app`, smoke test, tag `v2.5.0`, publish GitHub Release `v2.5.0`, verify live release API, delete feature branch, `./init.sh --clean`
+- [x] Step 9: Commit, push branch, merge `--no-ff` to `main`, build & sign `dist/Meeting Me.app`, smoke test, tag `v2.5.0`, publish GitHub Release `v2.5.0`, verify live release API, delete feature branch, `./init.sh --clean`
 
 ## Remaining Manual Verification
 

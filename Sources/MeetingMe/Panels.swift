@@ -166,11 +166,12 @@ struct HoverButton: ButtonStyle {
 }
 struct PanelSurface: ViewModifier {
     let settings: Settings
+    var backgroundOpacity: Double? = nil
     func body(content: Content) -> some View {
         content.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(
                 (settings.light ? Color.white : Color(red: 0.055, green: 0.079, blue: 0.105)).opacity(
-                    settings.opacity), in: RoundedRectangle(cornerRadius: 17)
+                    backgroundOpacity ?? settings.opacity), in: RoundedRectangle(cornerRadius: 17)
             )
             .overlay(RoundedRectangle(cornerRadius: 17).stroke(Color.primary.opacity(0.19)))
             .foregroundStyle(settings.light ? Color.black : .white).tint(settings.light ? Color.black : .white)

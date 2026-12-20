@@ -610,7 +610,7 @@ private struct ModelPickerSheet: View {
         do {
             models = try await Models.list(provider, s.settings)
             if provider == .codexAppServer {
-                let home = await Task.detached { CodexHomeResolver.resolve(settings: s.settings).path }.value
+                let home = CLIRuntimeManager.shared.codex.currentCodexHome
                 codexHomeLabel = CodexHomeResolver.displayLabel(home, in: s.lang)
             }
         } catch {

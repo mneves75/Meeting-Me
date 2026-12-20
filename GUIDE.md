@@ -2,6 +2,14 @@
 
 简体中文 · [English](GUIDE.en.md) · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [← 返回 README](README.zh-CN.md)
 
+## 浮动聊天 · v2.6.0
+
+在侧栏或 Meeting Me 菜单打开**浮动聊天**。点击输入框，按 **⌘V** 粘贴文字或一张图片，确认预览后按 **⌘↩** 发送。仅发送图片即可请求解释。
+
+请登录 Codex CLI，确保可使用 `gpt-6.3-astra` (`medium`).
+
+拖动标题可移动面板，用滑块调节背景透明度。关闭面板会保留内存中的对话，点击“新聊天”可清空。无需开始会议。已有录音会继续，共享屏幕时窗口可能可见。
+
 原生 macOS 会议助手。使用 SwiftUI、AppKit、Core Audio、Speech、Translation、Core ML、WebRTC AEC3 和 ScreenCaptureKit 构建。最低部署版本为 **macOS 15.0 (Sequoia)**（Apple Silicon）；**macOS 26.0+** 原生启用 Apple Speech (`SpeechAnalyzer`) 与无界面 Apple 离线翻译，**macOS 26.4+** 自动启用低延迟翻译策略。
 
 ## 启动和构建

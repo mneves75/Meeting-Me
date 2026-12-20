@@ -21,6 +21,20 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 final class FloatingPanel: NSPanel {
+    convenience init(width: CGFloat, height: CGFloat, title: String) {
+        self.init(
+            contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+            styleMask: [.borderless, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
+        self.title = title
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        level = .floating
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = true
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    }
+
     var allowsKeyFocus: Bool = true
     override var canBecomeKey: Bool { allowsKeyFocus }
     override var canBecomeMain: Bool { false }
@@ -39,6 +53,9 @@ final class FloatingPanel: NSPanel {
 @MainActor final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let session = Session()
     private var main: NSWindow!, panel: FloatingPanel!, status: NSStatusItem!
+    private let chat = Chat()
+    private var chatPanel: FloatingPanel?
+    private var chatMode = false
     private var protection: Timer?
     let keys = HotKeys()
     private var holdOriginal: Bool?
@@ -52,7 +69,7 @@ final class FloatingPanel: NSPanel {
     private var passItem: NSMenuItem?
     var panelDisplay: UInt32 { current.screen?.displayID ?? CGMainDisplayID() }
     private var hidden = false
-    var isOverlayHidden: Bool { hidden }
+    var isOverlayHidden: Bool { hidden || chatMode }
     private var subtitles: FloatingPanel!
     private var temporary: Task<Void, Never>?
     private var displayEpoch = UUID()
@@ -85,24 +102,14 @@ final class FloatingPanel: NSPanel {
         main.isReleasedWhenClosed = false; main.delegate = self
         main.contentView = NSHostingView(rootView: Dashboard(s: session))
         main.minSize = NSSize(width: 850, height: 610); main.center(); main.setFrameAutosaveName("MeetingMeMain")
-        panel = FloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 450),
-            styleMask: [.borderless, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Meeting Me"; panel.isReleasedWhenClosed = false; panel.isOpaque = false;
-        panel.backgroundColor = .clear
-        panel.level = .floating; panel.hidesOnDeactivate = false; panel.becomesKeyOnlyIfNeeded = true
+        panel = FloatingPanel(width: 680, height: 450, title: "Meeting Me")
         panel.allowsKeyFocus = !session.settings.zeroFocus
         panel.isMovableByWindowBackground = false; panel.hasShadow = true; panel.isExcludedFromWindowsMenu = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
+        panel.collectionBehavior.formUnion([.ignoresCycle, .transient])
         panel.host(Overlay(s: session))
         panel.minSize = NSSize(width: 620, height: 330); panel.center();
         panel.setFrameAutosaveName("MeetingMePanel")
-        subtitles = FloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 190),
-            styleMask: [.borderless, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
-        subtitles.title = L10n.subtitlesWindowTitle(in: session.lang); subtitles.isReleasedWhenClosed = false; subtitles.isOpaque = false
-        subtitles.backgroundColor = .clear; subtitles.level = .floating; subtitles.hidesOnDeactivate = false;
-        subtitles.becomesKeyOnlyIfNeeded = true
+        subtitles = FloatingPanel(width: 760, height: 190, title: L10n.subtitlesWindowTitle(in: session.lang))
         subtitles.allowsKeyFocus = !session.settings.zeroFocus
         subtitles.collectionBehavior = panel.collectionBehavior; subtitles.isExcludedFromWindowsMenu = true
         subtitles.host(SubtitleOverlay(s: session))
@@ -240,7 +247,7 @@ final class FloatingPanel: NSPanel {
                     sheet.isExcludedFromWindowsMenu = true
                     sheet.collectionBehavior.insert([.transient, .ignoresCycle])
                 }
-            } else if window === main || window === panel || window === subtitles {
+            } else if window === main || window === panel || window === subtitles || window === chatPanel {
                 window.sharingType = .readOnly
             }
         }
@@ -287,7 +294,40 @@ final class FloatingPanel: NSPanel {
             window.setFrame(clamped, display: true)
         }
     }
+    @objc func showChat() {
+        closePanelMenu()
+        invalidateReveal()
+        if session.preview { Task { await session.stop() } }
+        hidden = false
+        chatMode = true
+        panel.orderOut(nil)
+        subtitles.orderOut(nil)
+        if session.recording {
+            session.handleOverlayVisibilityChanged(hidden: true)
+            session.publishCompanionState()
+        }
+        let window = chatPanel ?? FloatingPanel.chatWindow()
+        if chatPanel == nil {
+            chatPanel = window
+            window.host(SessionChat(chat: chat, session: session))
+            window.center()
+            window.setFrameAutosaveName("MeetingMeChat")
+        }
+        clampWindowOnScreen(window, minWidth: window.minSize.width)
+        window.orderFrontRegardless()
+        main.orderOut(nil)
+    }
+
+    func closeChat() {
+        if session.recording { showOverlay() } else { showMain() }
+    }
+
     @objc func showMain() {
+        if chatMode && session.recording {
+            session.handleOverlayVisibilityChanged(hidden: false)
+        }
+        chatMode = false
+        chatPanel?.orderOut(nil)
         closePanelMenu()
         invalidateReveal(); hidden = false
         if !session.recording { panel.orderOut(nil); subtitles.orderOut(nil) }
@@ -298,6 +338,7 @@ final class FloatingPanel: NSPanel {
     }
     func finishedMeeting(autoStopped: Bool = false) {
         closePanelMenu()
+        if chatMode { return }
         let stayHidden = hidden || (autoStopped && session.settings.stealth)
         invalidateReveal(); panel.orderOut(nil); subtitles.orderOut(nil)
         if stayHidden {
@@ -311,6 +352,8 @@ final class FloatingPanel: NSPanel {
     @objc func showOverlay() {
         closePanelMenu()
         guard session.recording else { showMain(); return }
+        chatMode = false
+        chatPanel?.orderOut(nil)
         invalidateReveal(); hidden = false
         let target = current
         let other: FloatingPanel = session.settings.subtitles ? panel : subtitles
@@ -330,7 +373,7 @@ final class FloatingPanel: NSPanel {
     func switchOverlay() {
         closePanelMenu()
         guard session.recording else { return }
-        guard !hidden, temporary == nil, selection.isEmpty else {
+        guard !hidden, !chatMode, temporary == nil, selection.isEmpty else {
             panel.orderOut(nil); subtitles.orderOut(nil)
             return
         }
@@ -346,6 +389,15 @@ final class FloatingPanel: NSPanel {
             syncActivationPolicy()
             session.handleOverlayVisibilityChanged(hidden: true)
             session.publishCompanionState()
+            return
+        }
+        if chatMode {
+            if hidden {
+                showChat()
+            } else {
+                hidden = true
+                chatPanel?.orderOut(nil)
+            }
             return
         }
         if hidden || (!current.isVisible && !main.isVisible) {
@@ -582,6 +634,7 @@ final class FloatingPanel: NSPanel {
         }
     }
     private func teardownSync() {
+        chat.clear()
         session.stopScreenWatch()
         session.stopCompanionSync()
         CLIRuntimeManager.shared.shutdownAllSync()
@@ -653,6 +706,7 @@ final class FloatingPanel: NSPanel {
         menu.addItem(withTitle: meetingTitle, action: nil, keyEquivalent: "").submenu = windowMenu
         for (title, action) in [
             (tr("打开主界面", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", in: l), #selector(showMain)),
+            (Chat.title(l), #selector(showChat)),
             (tr("回到会议小窗", en: "Return to Meeting Panel", fr: "Revenir à la fenêtre flottante", es: "Volver al panel de reunión", in: l), #selector(showOverlay)),
             (tr("切换鼠标直通", en: "Toggle Click-Through", fr: "Basculer le clic traversant", es: "Alternar paso de clic", in: l), #selector(togglePass)),
             (tr("重新应用窗口保护", en: "Reapply Window Protection", fr: "Réappliquer la protection de fenêtre", es: "Reaplicar protección de ventana", in: l), #selector(restorePrivacy)),
@@ -663,6 +717,7 @@ final class FloatingPanel: NSPanel {
         let quick = NSMenu()
         for (title, action) in [
             (tr("打开主界面", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", in: l), #selector(showMain)),
+            (Chat.title(l), #selector(showChat)),
             (tr("回到会议小窗", en: "Return to Meeting Panel", fr: "Revenir à la fenêtre flottante", es: "Volver al panel de reunión", in: l), #selector(showOverlay)),
             (tr("隐藏或恢复窗口", en: "Hide or Show Window", fr: "Masquer ou afficher la fenêtre", es: "Ocultar o mostrar ventana", in: l), #selector(toggleHidden)),
         ] {
@@ -693,6 +748,7 @@ final class FloatingPanel: NSPanel {
     func shortcut(_ id: Int, down: Bool = true) {
         if !down { if id == 5 { endHold() }; return }
         if id == 1 { toggleHidden(); return }
+        guard !chatMode else { return }
         guard session.recording, !session.changing else { return }
         if id == 2 { togglePass(); return }
         if id == 5 { beginHold(); return }
@@ -760,7 +816,7 @@ final class FloatingPanel: NSPanel {
     func cancelSelection() {
         guard !selection.isEmpty else { return }
         selection.forEach { $0.orderOut(nil) }; selection.removeAll()
-        if session.recording && !hidden { protect(); current.orderFrontRegardless() }
+        if session.recording && !isOverlayHidden { protect(); current.orderFrontRegardless() }
         protect()
     }
     func selectRegion() {

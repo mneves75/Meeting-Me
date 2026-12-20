@@ -13,12 +13,14 @@ struct PrivacySwitch: View {
             Label(tr("正常模式", en: "Normal", fr: "Normal", es: "Normal", in: l), systemImage: "eye").tag(false)
             Label(tr("隐身模式", en: "Stealth", fr: "Discret", es: "Oculto", in: l), systemImage: "eye.slash").tag(true)
         }.pickerStyle(.segmented).labelsHidden().frame(width: 220)
-            .help(tr(
-                "隐身会切换 Dock 图标、隐藏菜单栏图标并请求系统限制窗口共享。部分共享工具仍可见。",
-                en: "Stealth switches the Dock icon, hides the menu bar icon, and asks macOS to exclude windows from sharing. Some capture tools may still see them.",
-                fr: "Le mode discret change l'icône du Dock, masque l'icône de barre des menus et demande à macOS d'exclure les fenêtres du partage. Certains outils peuvent encore les voir.",
-                es: "El modo oculto cambia el icono del Dock, oculta el icono de la barra de menús y solicita a macOS excluir ventanas al compartir. Algunas herramientas aún podrían verlas.",
-                in: l))
+            .help(
+                tr(
+                    "隐身模式会更改图标。窗口仍可能出现在屏幕共享中。",
+                    en: "Stealth changes icons. Shared screens can still show this window.",
+                    fr: "Le mode discret change les icônes. Cette fenêtre peut rester visible lors du partage.",
+                    es: "El modo oculto cambia los iconos. La ventana puede verse al compartir pantalla.",
+                    pt: "O modo discreto altera os ícones. Esta janela pode aparecer ao compartilhar a tela.",
+                    in: l))
     }
 }
 struct Alerts: View {
@@ -73,6 +75,14 @@ struct Dashboard: View {
                     Text("Meeting Me").font(.system(size: 19, weight: .bold))
                 }.padding(.bottom, 24)
                 nav(.home, tr("会议", en: "Meeting", fr: "Réunion", es: "Reunión", in: l), "waveform")
+                Button {
+                    s.windows?.showChat()
+                } label: {
+                    Label(Chat.title(l), systemImage: "bubble.left.and.text.bubble.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(11).contentShape(Rectangle())
+                }.buttonStyle(.plain)
                 nav(.history, tr("会议记录", en: "History", fr: "Historique", es: "Historial", in: l), "clock.arrow.circlepath")
                 if s.settings.showsDocumentsTab {
                     nav(.documents, tr("文档", en: "Documents", fr: "Documents", es: "Documentos", in: l), "doc.text.magnifyingglass")

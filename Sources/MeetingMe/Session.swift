@@ -1013,7 +1013,7 @@ enum Page: Hashable { case home, documents, settings, history }
         companion.setHandlers(
             CompanionHandlers(
                 onAsk: { [weak self] payload in
-                    await MainActor.run {
+                    await MainActor.run { [weak self] in
                         guard let self else { return .conflict("unavailable") }
                         guard self.recording else { return .conflict("not_recording") }
                         guard !self.busy else { return .conflict("busy") }
@@ -1027,7 +1027,7 @@ enum Page: Hashable { case home, documents, settings, history }
                     }
                 },
                 onAction: { [weak self] action in
-                    await MainActor.run {
+                    await MainActor.run { [weak self] in
                         guard let self else { return .conflict("unavailable") }
                         switch action {
                         case .explainConcept:
@@ -1078,12 +1078,12 @@ enum Page: Hashable { case home, documents, settings, history }
                     }
                 },
                 onDismissConcept: { [weak self] id in
-                    await MainActor.run {
+                    await MainActor.run { [weak self] in
                         self?.dismissConcept(id)
                     }
                 },
                 onDismissScreenInsight: { [weak self] in
-                    await MainActor.run {
+                    await MainActor.run { [weak self] in
                         self?.dismissScreenInsight()
                     }
                 }

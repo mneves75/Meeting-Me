@@ -236,7 +236,7 @@ final class CodexAppServerClient: @unchecked Sendable {
             onExit: { [weak self] msg in self?.failActiveTurnOnExit(msg) }
         )
         do {
-            _ = try await sendRPC(method: "initialize", params: ["clientInfo": ["name": "meeting-me", "version": "2.5.0"]])
+            _ = try await sendRPC(method: "initialize", params: ["clientInfo": ["name": "meeting-me", "version": "2.6.0"]])
             transport.sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": JSON()])
             transport.markReady()
         } catch {

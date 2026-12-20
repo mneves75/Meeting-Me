@@ -2,6 +2,14 @@
 
 [简体中文](GUIDE.md) · English · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [← Back to README](README.md)
 
+## Floating Chat · v2.6.0
+
+Open **Floating Chat** in the sidebar or Meeting Me menu. Click the editor, paste text or one image with **⌘V**, review the preview and send with **⌘↩**. An image alone asks for an explanation.
+
+Requires an authenticated Codex CLI with access to `gpt-6.3-astra` (`medium`).
+
+Drag the title and adjust background opacity with the slider. Closing keeps the chat in memory. New chat clears it. No meeting is required. Existing recordings continue. The panel can appear in screen shares.
+
 Native macOS meeting assistant built with SwiftUI, AppKit, Core Audio, Speech, Translation, Core ML, WebRTC AEC3, and ScreenCaptureKit. Minimum deployment target is **macOS 15.0 (Sequoia)** on **Apple Silicon**; **macOS 26.0+** natively unlocks Apple Speech (`SpeechAnalyzer`) and headless Apple Offline Translation, and **macOS 26.4+** automatically uses the low-latency translation strategy.
 
 ## Launch & Build

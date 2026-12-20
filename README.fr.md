@@ -15,7 +15,7 @@ Traduction locale quasi-humaine · Transcription GPU en direct · Micro-RAG loca
 ![MLX](docs/images/badges/mlx.svg)
 ![Free](docs/images/badges/free.svg)
 ![Keychain](docs/images/badges/keychain.svg)
-[![Download](docs/images/badges/download.svg)](https://github.com/Zonghang-FU/Meeting-Me/releases/latest)
+[![Download](docs/images/badges/download.svg)](https://github.com/mneves75/Meeting-Me/releases/latest)
 
 [English](README.md) · [简体中文](README.zh-CN.md) · Français · [Español](README.es.md) · [✨ Fonctionnalités](#tour-complet-des-fonctionnalités) · [🚀 Démarrage rapide](#démarrage-rapide) · [📖 Guide complet](GUIDE.fr.md)
 
@@ -24,6 +24,14 @@ Traduction locale quasi-humaine · Transcription GPU en direct · Micro-RAG loca
 <img src="docs/images/panel.png" width="700" alt="Fenêtre flottante Meeting Me en mode discret affichant la transcription bilingue, le bouton RAG activé, une réponse Python et les citations RAG">
 
 </div>
+
+## Chat flottant · v2.6.0
+
+Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Cliquez dans le champ, collez du texte ou une image avec **⌘V**, vérifiez l’aperçu et envoyez avec **⌘↩**. Une image seule demande une explication.
+
+Une connexion à Codex CLI est requise avec accès à `gpt-6.3-astra` (`medium`).
+
+Déplacez le panneau par son titre et réglez l’opacité du fond. Fermer conserve la conversation en mémoire. Nouveau chat l’efface. Aucune réunion requise. Un enregistrement en cours continue et la fenêtre peut apparaître lors du partage d’écran.
 
 Suivez une réunion de deux heures en langue étrangère avec des sous-titres fluides, remontez dans la discussion si vous manquez une phrase et appuyez sur un raccourci quand vient votre tour de parler : Meeting Me exploite le fil complet de l’appel, interroge à la demande votre **base de connaissances Micro-RAG locale (documents + réunions passées)** et rédige une réponse naturelle prête à être prononcée 💬 En fin d’appel, l’audio multipiste, la transcription horodatée et le compte rendu restent sur votre Mac.
 
@@ -156,9 +164,9 @@ Nécessite un Mac **Apple Silicon** sous **macOS 15.0+ (Sequoia)**. *(Apple Spee
 
 ### Option 1 · Télécharger l’app prête à l’emploi *(sans Xcode)*
 
-1. Téléchargez `Meeting-Me-v2.2.1-macOS-arm64.dmg` (ou `.zip`) depuis [**GitHub Releases**](https://github.com/Zonghang-FU/Meeting-Me/releases/latest).
-2. Glissez `Meeting Me.app` dans `/Applications`.
-3. Ouvrez Meeting Me depuis Applications. La version 2.2.1 est signée avec Developer ID et notariée par Apple.
+1. Téléchargez [`MeetingMe-v2.6.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.0).
+2. Vérifiez le ZIP avec le fichier `.sha256` fourni.
+3. Décompressez le ZIP, déplacez `Meeting Me.app` dans `/Applications` et ouvrez l’application.
 
 ### Option 2 · Compiler depuis les sources
 

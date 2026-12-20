@@ -2,6 +2,14 @@
 
 [简体中文](GUIDE.md) · [English](GUIDE.en.md) · Français · [Español](GUIDE.es.md) · [← Retour au README](README.fr.md)
 
+## Chat flottant · v2.6.0
+
+Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Cliquez dans le champ, collez du texte ou une image avec **⌘V**, vérifiez l’aperçu et envoyez avec **⌘↩**. Une image seule demande une explication.
+
+Une connexion à Codex CLI est requise avec accès à `gpt-6.3-astra` (`medium`).
+
+Déplacez le panneau par son titre et réglez l’opacité du fond. Fermer conserve la conversation en mémoire. Nouveau chat l’efface. Aucune réunion requise. Un enregistrement en cours continue et la fenêtre peut apparaître lors du partage d’écran.
+
 Assistant de réunion natif pour macOS conçu avec SwiftUI, AppKit, Core Audio, Speech, Translation, Core ML, WebRTC AEC3 et ScreenCaptureKit. Système minimal requis : **macOS 15.0 (Sequoia)** sur **Apple Silicon** ; **macOS 26.0+** active nativement Apple Speech (`SpeechAnalyzer`) et la traduction hors ligne Apple sans interface, et **macOS 26.4+** active automatiquement la stratégie basse latence.
 
 ## Lancement et compilation

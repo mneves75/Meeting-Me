@@ -1,10 +1,20 @@
-# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.5.0`)
+# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.6.0`)
 
-> **Fork summary (`v2.5.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V25_REPORT.md](docs/HILLCLIMB_V25_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
+## Floating Chat / Chat flutuante (v2.6.0 · build 18)
+
+**PT-BR.** Na barra lateral ou no menu do Meeting Me, abra **Chat flutuante**. Clique no campo e cole texto ou uma imagem com **⌘V**. Confira a prévia e clique em **Enviar** ou use **⌘↩**. Uma imagem sem texto pede uma explicação. Arraste pelo título e ajuste a opacidade no controle superior. O botão de nova conversa limpa o histórico e cancela o envio. Fechar o painel mantém a conversa em memória.
+
+**EN.** Open **Floating Chat** from the sidebar or Meeting Me menu. Click the editor and paste text or one image with **⌘V**. Check the preview and press **⌘↩** or **Send**. An image alone requests an explanation. Drag the title to move the panel and adjust the background with the slider. New chat clears the conversation and cancels pending work. Closing the panel retains the chat in memory.
+
+The mode works without a meeting. It uses the configured Codex CLI and requires access to `gpt-6.3-astra` at `medium` effort. It sends the current attachment (JPEG up to 1600 px), current question and recent chat text (up to 10 complete exchanges within 48,000 UTF-8 bytes). It does not attach meeting transcripts or save chats in meeting archives. Existing recordings continue during chat. This mode requires an authenticated Codex account and sends content to the model provider. Typing can change focus. The floating panel sits above normal windows and can appear in screen shares. Reduce Transparency overrides the slider.
+
+[Security, data handling and reporting](SECURITY.md)
+
+> **Fork summary (`v2.6.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V25_REPORT.md](docs/HILLCLIMB_V25_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
 >
 > - **Formal Verification & Architecture (`v2.5.0`):** Shared `StdioJSONLTransport` (`CodexAppServerClient` & `PiRPCClient`, generation-scoped cleanup + `setpgid` process-group termination), explicit `ScreenWatchLifecycleState`, and 5 TLA+ models in `specs/tla/` exhaustively verified with `everystate 0.4.13` (`./init.sh --tla`) plus live `everystate conform -trace` tests in `InvariantPropertyTests.swift`.
 > - **Hillclimb Companion v2.5 (`-95.62%` cold / `-98.94%` warm bytes, `CLS = 0.00000`):** Native `libz` gzip compression, representation-specific strong ETags (`304 Not Modified`, `p50 = 0.40 ms`), incremental SSE `delta` frames (`-99.31%` over 20 streaming ticks), automatic `pt-BR`/`en-US` detection + instant `PT/EN` toggle, native `<dialog>` auth modal, linearizable SSE resync queue, `light-dark()` theming, `content-visibility: auto` below the fold, IME-safe Enter submit, and strict `textContent` DOM rendering.
-> - **CI & Updated Deps (`v2.5.0`):** `.github/workflows/ci.yml` (`macos-15`, SPM cache, `everystate`, lint, parallel `swift test`) and updated `Native/aec3/Cargo.lock` (`MeetingMeAEC3.xcframework` rebuilt).
+> - **CI & dependencies:** `.github/workflows/ci.yml` (`macos-26`, SPM cache, `everystate`, lint, parallel `swift test`) and updated `Native/aec3/Cargo.lock` (`MeetingMeAEC3.xcframework` rebuilt).
 > - **Local CLI Runtimes:** First-class **Codex App Server** (`codex app-server --listen stdio://` with `~/bin/codex-auto home`, ephemeral read-only sandbox, `0600` temp image cleanup, unconditional approval denial) and **Pi CLI** (`pi --mode rpc`, sandboxed flags, multi-slash OpenRouter IDs, `non-ZDR` badges with opt-in confidentiality block), both with real-time token streaming and cancel support.
 > - **Live Screen Copilot (`v2.4.0`, `⌃⌥W`):** Event-driven `ScreenCaptureKit` watcher (**Window**, **Region/ROI**, or **Display**) using **`SCStream` 1 FPS + `dirtyRects` + 500ms settle heartbeat** (default) or optional **Discrete Snapshot 2.5s**, Apple Vision `VisualChangeGate` (dwell stabilization, cooldown, rolling 60s budget cap, flick-back dedup with 1-char token fidelity, adaptive `.low`/`.high` LOD), 3 switchable profiles (`Apresentação / Estudo`, `Assistente Geral de Tela`, `Revisão / Código`), rolling 10-keyframe RAM **Slide Timeline**, and **auto-pause on overlay hide (`⌃⌥M`)**.
 > - **Native `pt-BR` & Presentation Study Actions:** `Explicar conceito`, `Pesquisar na web` (one-shot forced web search), and `Explicar slide` (`⌃⌥E`).
@@ -33,7 +43,7 @@ Near-human local live translation · Real-time GPU transcription · Local Micro-
 ![MLX](docs/images/badges/mlx.svg)
 ![Free](docs/images/badges/free.svg)
 ![Keychain](docs/images/badges/keychain.svg)
-[![Download](docs/images/badges/download.svg)](https://github.com/Zonghang-FU/Meeting-Me/releases/latest)
+[![Download](docs/images/badges/download.svg)](https://github.com/mneves75/Meeting-Me/releases/latest)
 
 English · [简体中文](README.zh-CN.md) · [Français](README.fr.md) · [Español](README.es.md) · [✨ Features](#complete-feature-tour) · [🚀 Get Started](#get-started) · [📖 Complete Guide](GUIDE.en.md)
 
@@ -193,9 +203,9 @@ Requires **macOS 15.0+ (Sequoia)** on **Apple Silicon**. *(Built-in Apple Speech
 
 ### Option 1 · Download Prebuilt App *(Recommended — No Xcode needed)*
 
-1. Download `Meeting-Me-v2.2.1-macOS-arm64.dmg` (or `.zip`) from [**GitHub Releases**](https://github.com/Zonghang-FU/Meeting-Me/releases/latest).
-2. Open the DMG and drag `Meeting Me.app` into `/Applications`.
-3. Open Meeting Me from Applications. Version 2.2.1 is signed with Developer ID and notarized by Apple.
+1. Download [`MeetingMe-v2.6.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.0).
+2. Verify the ZIP against the accompanying `.sha256` file.
+3. Extract the ZIP, move `Meeting Me.app` to `/Applications` and open it.
 
 > Future updates can be installed directly from **Settings → General → Check for Updates** once the app is inside `/Applications`.
 

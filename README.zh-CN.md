@@ -15,7 +15,7 @@
 ![MLX](docs/images/badges/mlx.svg)
 ![Free](docs/images/badges/free.svg)
 ![Keychain](docs/images/badges/keychain.svg)
-[![Download](docs/images/badges/download.svg)](https://github.com/Zonghang-FU/Meeting-Me/releases/latest)
+[![Download](docs/images/badges/download.svg)](https://github.com/mneves75/Meeting-Me/releases/latest)
 
 [English](README.md) · 简体中文 · [Français](README.fr.md) · [Español](README.es.md) · [✨ 功能详解](#完整功能介绍) · [🚀 快速开始](#快速开始) · [📖 完整指南](GUIDE.md)
 
@@ -24,6 +24,14 @@
 <img src="docs/images/panel.png" width="700" alt="Meeting Me 悬浮会议小窗（英文界面预览），展示隐身模式、双语实时字幕、RAG 开关、代码回答与知识库引用">
 
 </div>
+
+## 浮动聊天 · v2.6.0
+
+在侧栏或 Meeting Me 菜单打开**浮动聊天**。点击输入框，按 **⌘V** 粘贴文字或一张图片，确认预览后按 **⌘↩** 发送。仅发送图片即可请求解释。
+
+请登录 Codex CLI，确保可使用 `gpt-6.3-astra` (`medium`).
+
+拖动标题可移动面板，用滑块调节背景透明度。关闭面板会保留内存中的对话，点击“新聊天”可清空。无需开始会议。已有录音会继续，共享屏幕时窗口可能可见。
 
 开一场两小时的全英文会议？边听边看顺滑的双语字幕，走神漏听随时往回翻！轮到你发言时，轻按快捷键，AI 自动结合完整会议上下文，并在你开启 **`📚 RAG`** 时检索你的**本地项目文档与历史会议知识库**，帮你组织好“直接能说出口”的自然回答 💬 散会之后，分轨录音、带时间戳的全文转录和结构化纪要全部稳稳留在你自己的 Mac 里。
 
@@ -175,9 +183,9 @@
 
 ### 方式一 · 直接下载免编译版 *（推荐，无需 Xcode）*
 
-1. 前往 [**GitHub Releases**](https://github.com/Zonghang-FU/Meeting-Me/releases/latest) 下载 `Meeting-Me-v2.2.1-macOS-arm64.dmg`（或 `.zip`）。
-2. 双击打开 DMG 镜像，将 `Meeting Me.app` 拖入 `/Applications`（应用程序）即可安装。
-3. 从「应用程序」打开 Meeting Me。2.2.1 版已使用 Developer ID 签名并通过 Apple 公证。
+1. 下载 [`MeetingMe-v2.6.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.0).
+2. 使用随附的 `.sha256` 文件核对 ZIP。
+3. 解压 ZIP，把 `Meeting Me.app` 移至 `/Applications` 并打开。
 
 > 移入 `/Applications` 后，后续版本可直接在 **「设置 → 通用 → 检查更新」** 中一键自动更新并重启。
 

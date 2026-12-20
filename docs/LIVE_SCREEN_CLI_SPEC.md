@@ -1,5 +1,11 @@
 # Live Screen Copilot & Local CLI Runtimes Specification (`v2.4.0`)
 
+## Floating Chat extension (v2.6.0)
+
+`Chat.send` uses the shared Codex client directly with `gpt-6.3-astra` and `medium` effort. It does not start recording, invoke RAG or attach meeting data. Only the current image is sent. The previous ten complete text exchanges fit within a 48,000-byte UTF-8 budget. Replacing a draft image cancels the previous conversion. Cancellation or a provider failure keeps the draft, and stale replies cannot advance the conversation.
+
+The chat accepts one pasted image up to 64 MiB, converts it to JPEG up to 1,600 px on the long edge, and retains a preview up to 240 px. The existing ephemeral Codex turn creates a temporary file and removes it at the end of the request. Provider processing is subject to the account's policies.
+
 ## 1. Goals
 
 Add two zero-API-key local CLI runtimes and an event-driven multimodal screen copilot to **Meeting Me** (`macOS 15+`, tested on macOS `27.4` arm64, Swift `6.4.4`):

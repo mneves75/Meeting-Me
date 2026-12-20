@@ -3,6 +3,18 @@
 All notable changes to this fork (`mneves75/Meeting-Me`) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.6.0] - 2026-12-20
+
+Build 18 for macOS 15+ on Apple silicon.
+
+- Updated the GitHub Actions runner to macOS 26 with Swift 6.2+ and everystate. Split the document search result view to keep it buildable on Xcode 26.
+
+- Added Floating Chat for pasted text and images without starting a meeting. It uses Codex with `gpt-6.3-astra` and medium effort, streams replies and retains drafts after cancellation or failure.
+- Shared the macOS floating window setup across chat, meeting and subtitles. Chat has an independent background opacity slider and respects Reduce Transparency.
+- Removed a second Codex home lookup from model settings and corrected concurrency warnings in Companion callbacks.
+
 ## [2.5.0] - 2026-12-19
 
 ### Added

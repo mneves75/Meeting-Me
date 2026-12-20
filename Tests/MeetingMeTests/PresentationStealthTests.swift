@@ -64,7 +64,7 @@ final class PresentationStealthTests: XCTestCase {
         XCTAssertEqual(legacyDecoded.normalIcon.title(in: .ptBR), "Launch")
     }
 
-    func testUpdaterTargetsForkAndV230() {
+    @MainActor func testUpdaterTargetsForkAndV230() {
         XCTAssertEqual(AppUpdater.repo, "mneves75/Meeting-Me")
         XCTAssertEqual(AppUpdater.compareVersions("2.3.0", "2.2.1"), .orderedDescending)
     }
