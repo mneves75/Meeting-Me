@@ -2,13 +2,15 @@
 
 Originating fork: `mneves75/Meeting-Me` (forked from `Zonghang-FU/Meeting-Me` `v2.2.1`, MIT).
 
-## Floating Chat (v2.6.1)
+## Floating Chat (v2.7.0)
 
 The chat editor accepts keyboard focus on the first click and keeps its normal window title and sharing behavior. The meeting window mode does not conceal chat. It uses the shared floating panel setup with a separate background opacity control (72% by default). Reduce Transparency forces an opaque background. The panel is enumerable and can appear in screen shares. Floating order only places it above ordinary windows.
 
 Opening chat replaces the meeting panel and follows the existing screen watch auto-pause preference. Recording continues. Closing returns to the meeting overlay during a recording or to the main window when idle.
 
 A recording indicator and End meeting action stay above the conversation during recording. End meeting invokes the existing session stop procedure and keeps chat open. New chat clears editor undo and redo history even with an empty draft.
+
+The footer route picker lists the default Codex route (`gpt-6.3-astra`, medium) plus enabled routes from Settings → Models. Up to 4 pasted/captured images are shown as removable thumbnails in paste order. Context controls (manual region/window capture, one local RAG project with Local GGUF embeddings/built-in reranking only, recent transcript excerpts bound to the current meeting UUID) are explicit per-message opt-ins with visible badges and clear after success; no meeting data is attached by default. The collapse button switches to a 66-pt single-row bar that keeps recording/stop and active RAG/transcript indicators visible; the panel expands while a reply streams and shrinks back after completion (errors remain expanded). Manual window capture uses a chat-local window list and `SCContentFilter(desktopIndependentWindow:)` without mutating Screen Watch; region capture reuses the existing region picker. Chat itself never guarantees invisibility.
 
 ## Problem Statement
 

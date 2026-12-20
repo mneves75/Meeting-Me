@@ -13,7 +13,21 @@ struct Turn: Codable {
 struct Message {
     let assistant: Bool
     let text: String
-    var image: Data?
+    var images: [Data]
+    var image: Data? {
+        get { images.first }
+        set { images = newValue.map { [$0] } ?? [] }
+    }
+    init(assistant: Bool, text: String, image: Data? = nil) {
+        self.assistant = assistant
+        self.text = text
+        self.images = image.map { [$0] } ?? []
+    }
+    init(assistant: Bool, text: String, images: [Data]) {
+        self.assistant = assistant
+        self.text = text
+        self.images = images
+    }
 }
 struct Prompt {
     let system: String
@@ -159,66 +173,84 @@ struct Prompt {
         user = try Self.json(body)
         turn = Turn(content: user, changes: changes, removed: removed, contextHash: contextHash)
     }
-    func messages(_ jpeg: Data?) -> [Message] { prior + [Message(assistant: false, text: user, image: jpeg)] }
+    func messages(_ jpeg: Data?) -> [Message] {
+        messages(images: jpeg.map { [$0] } ?? [])
+    }
+    func messages(images: [Data]) -> [Message] {
+        prior + [Message(assistant: false, text: user, images: images)]
+    }
     func gemini(_ jpeg: Data?) -> [JSON] {
-        messages(jpeg).map { m in
+        gemini(images: jpeg.map { [$0] } ?? [])
+    }
+    func gemini(images: [Data]) -> [JSON] {
+        messages(images: images).map { m in
             var parts: [JSON] = [["text": m.text]]
-            if let image = m.image {
+            for image in m.images {
                 parts.append(["inlineData": ["mimeType": "image/jpeg", "data": image.base64EncodedString()]])
             }
             return ["role": m.assistant ? "model" : "user", "parts": parts]
         }
     }
     func openAI(_ jpeg: Data?) -> [JSON] {
+        openAI(images: jpeg.map { [$0] } ?? [])
+    }
+    func openAI(images: [Data]) -> [JSON] {
         [["role": "system", "content": system]]
-            + messages(jpeg).map { m in
+            + messages(images: images).map { m in
                 var content: Any = m.text
-                if let image = m.image {
-                    let blocks: [JSON] = [
-                        ["type": "text", "text": m.text],
-                        [
+                if !m.images.isEmpty {
+                    var blocks: [JSON] = [["type": "text", "text": m.text]]
+                    for image in m.images {
+                        blocks.append([
                             "type": "image_url",
                             "image_url": ["url": "data:image/jpeg;base64," + image.base64EncodedString()],
-                        ],
-                    ]
+                        ])
+                    }
                     content = blocks
                 }
                 return ["role": m.assistant ? "assistant" : "user", "content": content]
             }
     }
     func openAIResponses(_ jpeg: Data?) -> [JSON] {
-        messages(jpeg).map { m in
+        openAIResponses(images: jpeg.map { [$0] } ?? [])
+    }
+    func openAIResponses(images: [Data]) -> [JSON] {
+        messages(images: images).map { m in
             if m.assistant {
                 return ["role": "assistant", "content": m.text]
             }
-            if let image = m.image {
-                let blocks: [JSON] = [
-                    ["type": "input_text", "text": m.text],
-                    [
+            if !m.images.isEmpty {
+                var blocks: [JSON] = [["type": "input_text", "text": m.text]]
+                for image in m.images {
+                    blocks.append([
                         "type": "input_image",
                         "image_url": "data:image/jpeg;base64," + image.base64EncodedString(),
-                    ],
-                ]
+                    ])
+                }
                 return ["role": "user", "content": blocks]
             }
             return ["role": "user", "content": [["type": "input_text", "text": m.text]]]
         }
     }
     func anthropic(_ jpeg: Data?) -> [JSON] {
-        messages(jpeg).map { m in
+        anthropic(images: jpeg.map { [$0] } ?? [])
+    }
+    func anthropic(images: [Data]) -> [JSON] {
+        messages(images: images).map { m in
             var content: Any = m.text
-            if let image = m.image {
-                let blocks: [JSON] = [
-                    [
+            if !m.images.isEmpty {
+                var blocks: [JSON] = []
+                for image in m.images {
+                    blocks.append([
                         "type": "image",
                         "source": [
                             "type": "base64",
                             "media_type": "image/jpeg",
                             "data": image.base64EncodedString(),
                         ],
-                    ],
-                    ["type": "text", "text": m.text],
-                ]
+                    ])
+                }
+                blocks.append(["type": "text", "text": m.text])
                 content = blocks
             }
             return ["role": m.assistant ? "assistant" : "user", "content": content]

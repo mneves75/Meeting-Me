@@ -92,6 +92,19 @@ final class PiRPCClient: @unchecked Sendable {
         options: InferenceRequestOptions = .init(),
         onDelta: (@MainActor (String) -> Void)? = nil
     ) async throws -> String {
+        try await runTurn(
+            compositeModel: compositeModel, settings: settings, prompt: prompt, images: jpeg.map { [$0] } ?? [],
+            options: options, onDelta: onDelta)
+    }
+
+    func runTurn(
+        compositeModel: String,
+        settings: Settings,
+        prompt: Prompt,
+        images: [Data],
+        options: InferenceRequestOptions = .init(),
+        onDelta: (@MainActor (String) -> Void)? = nil
+    ) async throws -> String {
         try await requestGate.run {
             try Task.checkCancellation()
             guard let split = PiModelPolicy.splitModelID(compositeModel) else {
@@ -109,8 +122,9 @@ final class PiRPCClient: @unchecked Sendable {
                     )
                 )
             }
+            let attachments = images.filter { !$0.isEmpty }
             let normalizedComposite = PiModelPolicy.normalizedComposite(compositeModel)
-            if let jpeg, !jpeg.isEmpty,
+            if !attachments.isEmpty,
                 let meta = self.lock.withLock({ self.cachedModels.first(where: { $0.id == normalizedComposite }) }),
                 !meta.supportsVision
             {
@@ -134,8 +148,10 @@ final class PiRPCClient: @unchecked Sendable {
             }
 
             var promptPayload: JSON = ["message": self.renderPrompt(prompt)]
-            if let jpeg, !jpeg.isEmpty {
-                promptPayload["images"] = [["type": "image", "mimeType": "image/jpeg", "data": jpeg.base64EncodedString()]]
+            if !attachments.isEmpty {
+                promptPayload["images"] = attachments.map {
+                    ["type": "image", "mimeType": "image/jpeg", "data": $0.base64EncodedString()]
+                }
             }
 
             let turn = ActiveTurn()

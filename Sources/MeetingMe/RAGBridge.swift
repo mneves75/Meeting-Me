@@ -576,6 +576,24 @@ import MeetingMeRAG
 
     // MARK: - Live Meeting Retrieval & Sandbox Test
 
+    func retrieveForChat(question: String, projectID: UUID, settings: Settings) async throws -> RAGRetrievalResult {
+        guard settings.ragEmbeddingModel.backend == .localGGUF else {
+            throw Failure(tr(
+                "聊天 RAG 仅使用本地 GGUF 嵌入（内置 llama-server）。请在「设置 → 文档」中选择本地嵌入模型。",
+                en: "Chat RAG uses only Local GGUF embeddings (built-in llama-server). Choose a Local GGUF embedding model in Settings → Documents.",
+                fr: "Le RAG du chat utilise uniquement les embeddings Local GGUF (llama-server intégré). Choisis un modèle d'embedding Local GGUF dans Réglages → Documents.",
+                es: "El RAG del chat usa solo embeddings Local GGUF (llama-server integrado). Elige un modelo de embedding Local GGUF en Ajustes → Documentos.",
+                pt: "O RAG do chat usa apenas embeddings Local GGUF (llama-server embutido). Escolha um modelo de embedding Local GGUF em Configurações → Documentos.",
+                in: settings.resolvedLanguage))
+        }
+        var scoped = settings
+        scoped.ragSelectedProjectID = projectID
+        scoped.ragIncludePastMeetings = false
+        scoped.ragRerank.mode = .builtIn
+        return try await retrieveForMeeting(
+            question: question, recentLines: [], activeMeetingID: nil, settings: scoped)
+    }
+
     func retrieveForMeeting(
         question: String,
         recentLines: [Line],

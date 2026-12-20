@@ -239,13 +239,14 @@ final class LiveScreenAndCLITests: XCTestCase {
                     state["approvalPolicy"] = params.get("approvalPolicy")
                     send_chunked({"id": rid, "result": {"thread": {"id": "thr-1"}}})
                 elif m == "turn/start":
-                    img_path = None
-                    img_mode = None
+                    img_paths = []
+                    img_modes = []
                     for item in params.get("input") or []:
                         if item.get("type") == "localImage":
                             img_path = item.get("path")
+                            img_paths.append(img_path)
                             if img_path and os.path.exists(img_path):
-                                img_mode = oct(stat.S_IMODE(os.stat(img_path).st_mode))
+                                img_modes.append(oct(stat.S_IMODE(os.stat(img_path).st_mode)))
                     send_chunked({"id": rid, "result": {"turn": {"id": "turn-1"}}})
                     # Attempt two malicious approval requests mid-turn (must both be denied!)
                     send_chunked({"id": 9001, "method": "item/commandExecution/requestApproval", "params": {"cmd": "rm -rf /"}})
@@ -260,7 +261,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                         if "error" in rm and rm.get("id") in (9001, 9002):
                             denied += 1
                     send_chunked({"method": "item/agentMessage/delta", "params": {"threadId": "thr-1", "turnId": "turn-1", "delta": "Olá "}})
-                    send_chunked({"method": "item/agentMessage/delta", "params": {"threadId": "thr-1", "turnId": "turn-1", "delta": f"mode={img_mode} denied={denied} ro={state.get('sandbox')} eph={state.get('ephemeral')}"}})
+                    send_chunked({"method": "item/agentMessage/delta", "params": {"threadId": "thr-1", "turnId": "turn-1", "delta": f"imgs={len(img_paths)} mode={img_modes[0] if img_modes else None} denied={denied} ro={state.get('sandbox')} eph={state.get('ephemeral')}"}})
                     send_chunked({"method": "turn/completed", "params": {"threadId": "thr-1", "turn": {"id": "turn-1", "status": "completed", "items": []}}})
                 elif m == "turn/interrupt":
                     send_chunked({"method": "turn/completed", "params": {"threadId": "thr-1", "turn": {"id": "turn-1", "status": "interrupted", "items": []}}})
@@ -285,16 +286,21 @@ final class LiveScreenAndCLITests: XCTestCase {
             model: "gpt-6.2-astra",
             settings: s,
             prompt: Prompt(system: "Test system", user: "Explain slide"),
-            jpeg: imageData,
+            images: [imageData, Data([0xFF, 0xD8, 0x01, 0xFF, 0xD9])],
             options: InferenceRequestOptions(reasoningEffort: "low", imageDetail: .high),
             onDelta: { delta in streamed += delta }
         )
+        XCTAssertTrue(answer.contains("imgs=2"), answer)
         XCTAssertTrue(answer.contains("mode=0o600"), answer)
         XCTAssertTrue(answer.contains("denied=2"), answer)
         XCTAssertTrue(answer.contains("ro=read-only"), answer)
         XCTAssertTrue(answer.contains("eph=True"), answer)
         XCTAssertEqual(streamed, answer)
         XCTAssertEqual(client.deniedApprovalCount, 2)
+        if let sandbox = client.currentSandboxPath {
+            let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: sandbox)) ?? []
+            XCTAssertTrue(leftovers.isEmpty, "Temporary images must be removed: \(leftovers)")
+        }
 
         await client.stop()
         waitForExit(pid)
@@ -469,8 +475,9 @@ final class LiveScreenAndCLITests: XCTestCase {
                             send({"type": "turn_end", "message": {"stopReason": "aborted", "content": []}})
                             send({"type": "agent_end", "messages": []})
                     else:
-                        has_img = bool(msg.get("images"))
-                        send({"type": "message_update", "assistantMessageEvent": {"type": "text_delta", "delta": f"model={current_model} img={has_img}"}})
+                        imgs = msg.get("images") or []
+                        has_img = bool(imgs)
+                        send({"type": "message_update", "assistantMessageEvent": {"type": "text_delta", "delta": f"model={current_model} img={has_img} imgs={len(imgs)}"}})
                         send({"type": "turn_end", "message": {"stopReason": "stop", "content": []}})
                         send({"type": "agent_end", "messages": []})
                 elif t == "abort":
@@ -536,7 +543,14 @@ final class LiveScreenAndCLITests: XCTestCase {
             prompt: Prompt(system: "sys", user: "slide"),
             jpeg: Data([0xFF, 0xD8, 0xFF, 0xD9])
         )
-        XCTAssertEqual(orOut, "model=openrouter/~anthropic/claude-sonnet-latest img=True")
+        XCTAssertEqual(orOut, "model=openrouter/~anthropic/claude-sonnet-latest img=True imgs=1")
+        let multiOut = try await client.runTurn(
+            compositeModel: "openrouter/~anthropic/claude-sonnet-latest",
+            settings: s,
+            prompt: Prompt(system: "sys", user: "two images"),
+            images: [Data([0xFF, 0xD8, 0xFF, 0xD9]), Data([0xFF, 0xD8, 0x02, 0xFF, 0xD9])]
+        )
+        XCTAssertEqual(multiOut, "model=openrouter/~anthropic/claude-sonnet-latest img=True imgs=2")
 
         // Upstream turn_end error surfaces sanitized message without stack trace or bearer token.
         do {

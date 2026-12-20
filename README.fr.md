@@ -25,15 +25,13 @@ Traduction locale quasi-humaine · Transcription GPU en direct · Micro-RAG loca
 
 </div>
 
-## Chat flottant · v2.6.1
+## Chat flottant · v2.7.0 (build 20)
 
-Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Cliquez dans le champ, collez du texte ou une image avec **⌘V**, vérifiez l’aperçu et envoyez avec **⌘↩**. Une image seule demande une explication.
+Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Le modèle par défaut est **Codex App Server · `gpt-6.3-astra` · `medium`** ; le sélecteur en bas bascule vers toute route activée dans **Réglages → Modèles** (CLI local, Ollama/point de terminaison compatible OpenAI, OpenAI, Anthropic, Gemini, etc.). Saisissez ou collez du texte et **jusqu’à 4 images** avec **⌘V** (chacune devient un JPEG jusqu’à 1600 px), vérifiez les vignettes puis envoyez avec **⌘↩**. Les raccourcis **Expliquer le concept**, **Résumer la diapositive** et **Traduire en PT-BR** remplissent le prompt. Le bouton de repli transforme le panneau en barre compacte sur une ligne ; elle s’étend automatiquement pendant le streaming de la réponse puis se replie à la fin.
 
-Une connexion à Codex CLI est requise avec accès à `gpt-6.3-astra` (`medium`).
+**Contexte explicite :** aucune donnée de réunion n’est jointe par défaut. Les boutons **Zone**, **Fenêtre**, **RAG** et **Transcription** ajoutent un contexte uniquement pour le message en cours, avec des badges visibles : capture manuelle d’une zone ou d’une fenêtre, un projet RAG local indexé (le chat utilise uniquement des embeddings Local GGUF et le rerank intégré), ou jusqu’aux 24 dernières lignes de transcription (8 000 caractères max.). Ces choix sont effacés après un envoi réussi ; les captures et documents ne partent vers le fournisseur choisi que si vous les sélectionnez. Le chat conserve jusqu’à 10 échanges complets dans 48 000 octets UTF-8, n’est pas enregistré dans les archives de réunion et exige un fournisseur authentifié. La fenêtre peut apparaître lors d’un partage d’écran ; aucune invisibilité garantie.
 
-Pendant l’enregistrement, cliquez sur **Terminer la réunion** pour l’arrêter sans fermer le chat. Nouveau chat efface aussi l’historique des annulations. Annuler ne retire pas les données déjà transmises à Codex.
-
-Déplacez le panneau par son titre et réglez l’opacité du fond. Fermer conserve la conversation en mémoire. Nouveau chat l’efface. Aucune réunion requise. Un enregistrement en cours continue et la fenêtre peut apparaître lors du partage d’écran.
+Pendant l’enregistrement, cliquez sur **Terminer la réunion** pour l’arrêter sans fermer le chat. Nouveau chat efface aussi l’historique des annulations. Annuler ne retire pas les données déjà transmises au fournisseur.
 
 Suivez une réunion de deux heures en langue étrangère avec des sous-titres fluides, remontez dans la discussion si vous manquez une phrase et appuyez sur un raccourci quand vient votre tour de parler : Meeting Me exploite le fil complet de l’appel, interroge à la demande votre **base de connaissances Micro-RAG locale (documents + réunions passées)** et rédige une réponse naturelle prête à être prononcée 💬 En fin d’appel, l’audio multipiste, la transcription horodatée et le compte rendu restent sur votre Mac.
 
@@ -166,7 +164,7 @@ Nécessite un Mac **Apple Silicon** sous **macOS 15.0+ (Sequoia)**. *(Apple Spee
 
 ### Option 1 · Télécharger l’app prête à l’emploi *(sans Xcode)*
 
-1. Téléchargez [`MeetingMe-v2.6.1-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.1).
+1. Téléchargez [`MeetingMe-v2.7.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.7.0).
 2. Vérifiez le ZIP avec le fichier `.sha256` fourni.
 3. Décompressez le ZIP, déplacez `Meeting Me.app` dans `/Applications` et ouvrez l’application.
 

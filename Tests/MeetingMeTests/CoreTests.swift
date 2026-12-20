@@ -782,6 +782,24 @@ final class ReliabilityTests: XCTestCase {
 
         let orOn = Models.requestBody(openrouter, prompt, nil, webSearch: true)
         XCTAssertEqual((orOn["plugins"] as? [JSON])?.first?["id"] as? String, "web")
+
+        let imageA = Data([0xAA]), imageB = Data([0xBB])
+        let geminiMulti = Models.requestBody(gemini, prompt, images: [imageA, imageB], webSearch: false)
+        let geminiContents = try XCTUnwrap(geminiMulti["contents"] as? [JSON])
+        let geminiParts = try XCTUnwrap(geminiContents.last?["parts"] as? [JSON])
+        XCTAssertEqual(geminiParts.filter { $0["inlineData"] != nil }.count, 2)
+        let openaiMulti = Models.requestBody(openai, prompt, images: [imageA, imageB], webSearch: false)
+        let openaiMessages = try XCTUnwrap(openaiMulti["messages"] as? [JSON])
+        let openaiBlocks = try XCTUnwrap(openaiMessages.last?["content"] as? [JSON])
+        XCTAssertEqual(openaiBlocks.filter { $0["type"] as? String == "image_url" }.count, 2)
+        let responsesMulti = Models.requestBody(openai, prompt, images: [imageA, imageB], webSearch: true)
+        let responsesInput = try XCTUnwrap(responsesMulti["input"] as? [JSON])
+        let responseBlocks = try XCTUnwrap(responsesInput.last?["content"] as? [JSON])
+        XCTAssertEqual(responseBlocks.filter { $0["type"] as? String == "input_image" }.count, 2)
+        let anthropicMulti = Models.requestBody(anthropic, prompt, images: [imageA, imageB], webSearch: false)
+        let anthropicMessages = try XCTUnwrap(anthropicMulti["messages"] as? [JSON])
+        let anthropicBlocks = try XCTUnwrap(anthropicMessages.last?["content"] as? [JSON])
+        XCTAssertEqual(anthropicBlocks.filter { $0["type"] as? String == "image" }.count, 2)
     }
     func testExpandedProvidersAndSTTFormatting() throws {
         var s = Settings()
