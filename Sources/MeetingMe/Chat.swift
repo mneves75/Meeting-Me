@@ -92,7 +92,7 @@ struct ChatImage: Identifiable {
     private var activeID: UUID?
 
     var images: [ChatImage] { slots.compactMap(\.image) }
-    var preparing: Bool { !attachmentTasks.isEmpty }
+    var preparing: Bool { slots.contains { $0.image == nil } }
     var sending: Bool { request != nil }
     var canSend: Bool { !sending && !preparing && (!images.isEmpty || !draft.clean.isEmpty) }
 
@@ -104,7 +104,11 @@ struct ChatImage: Identifiable {
     func selectRAGProject(id: UUID?, name: String) {
         ragProjectID = id
         ragProjectName = id == nil ? "" : name
-        error = nil
+    }
+
+    func clearRAGProject() {
+        ragProjectID = nil
+        ragProjectName = ""
     }
 
     func setTranscriptContext(_ enabled: Bool, meetingID: UUID?) {
@@ -116,7 +120,6 @@ struct ChatImage: Identifiable {
             includeTranscript = false
             transcriptMeetingID = nil
         }
-        error = nil
     }
 
     func validateTranscriptContext(meetingID: UUID?) {
@@ -148,10 +151,22 @@ struct ChatImage: Identifiable {
         return true
     }
 
-    func attach(_ data: Data, origin: ChatImageOrigin = .pasted, lang: AppLanguage) {
-        guard beginAttachmentSlot(lang: lang) else { return }
+    func reserveCapture(lang: AppLanguage) -> UUID? {
+        guard beginAttachmentSlot(lang: lang) else { return nil }
         let id = UUID()
         slots.append(AttachmentSlot(id: id, image: nil))
+        return id
+    }
+
+    func cancelReservedCapture(_ id: UUID) {
+        guard let index = slots.firstIndex(where: { $0.id == id }) else { return }
+        attachmentTasks[id]?.cancel()
+        attachmentTasks[id] = nil
+        slots.remove(at: index)
+    }
+
+    func attach(_ data: Data, origin: ChatImageOrigin = .pasted, lang: AppLanguage) {
+        guard let id = reserveCapture(lang: lang) else { return }
         attachmentTasks[id] = Task { [weak self] in
             let result = await ChatImage.prepare(data, origin: origin)
             guard let self, self.attachmentTasks[id] != nil, !Task.isCancelled else { return }
@@ -169,9 +184,17 @@ struct ChatImage: Identifiable {
         lang: AppLanguage,
         _ capture: @escaping @MainActor () async throws -> Data
     ) {
-        guard beginAttachmentSlot(lang: lang) else { return }
-        let id = UUID()
-        slots.append(AttachmentSlot(id: id, image: nil))
+        guard let id = reserveCapture(lang: lang) else { return }
+        completeReservedCapture(id, origin: origin, lang: lang, capture)
+    }
+
+    func completeReservedCapture(
+        _ id: UUID,
+        origin: ChatImageOrigin,
+        lang: AppLanguage,
+        _ capture: @escaping @MainActor () async throws -> Data
+    ) {
+        guard slots.contains(where: { $0.id == id }) else { return }
         let fallback = tr(
             "无法截取所选内容。", en: "Could not capture the selected content.",
             fr: "Impossible de capturer le contenu sélectionné.", es: "No se pudo capturar el contenido seleccionado.",

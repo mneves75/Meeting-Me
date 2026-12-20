@@ -17,33 +17,33 @@ struct ChatContextBar: View {
     }
 
     private var lang: AppLanguage { settings.resolvedLanguage }
-    private var ragReady: Bool { settings.ragModuleEnabled && settings.ragEmbeddingModel.backend.isLocal }
+    private var ragReady: Bool { settings.ragModuleEnabled && settings.ragEmbeddingModel.backend == .localGGUF }
     private var ragHelp: String {
         let l = lang
         if !settings.ragModuleEnabled {
             return tr(
-                "Ative o módulo RAG em Configurações → Geral.",
+                "请在「设置 → 通用」中启用 RAG 模块。",
                 en: "Enable the RAG module in Settings → General.",
                 fr: "Active le module RAG dans Réglages → Général.",
                 es: "Activa el módulo RAG en Ajustes → General.",
                 pt: "Ative o módulo RAG em Configurações → Geral.",
                 in: l)
         }
-        if !settings.ragEmbeddingModel.backend.isLocal {
+        if settings.ragEmbeddingModel.backend != .localGGUF {
             return tr(
-                "O RAG do chat usa apenas embeddings locais (Local GGUF ou Ollama). Escolha um modelo local em Configurações → Documentos.",
-                en: "Chat RAG uses only local embeddings (Local GGUF or Ollama). Choose a local embedding model in Settings → Documents.",
-                fr: "Le RAG du chat utilise uniquement des embeddings locaux (Local GGUF ou Ollama). Choisis un modèle local dans Réglages → Documents.",
-                es: "El RAG del chat usa solo embeddings locales (Local GGUF u Ollama). Elige un modelo local en Ajustes → Documentos.",
-                pt: "O RAG do chat usa apenas embeddings locais (Local GGUF ou Ollama). Escolha um modelo local em Configurações → Documentos.",
+                "聊天 RAG 仅使用本地 GGUF 嵌入和内置精排。请在「设置 → 文档」中选择本地嵌入模型。",
+                en: "Chat RAG uses only Local GGUF embeddings and built-in reranking. Choose a Local GGUF embedding model in Settings → Documents.",
+                fr: "Le RAG du chat utilise uniquement les embeddings Local GGUF et le rerank intégré. Choisis un modèle d'embedding Local GGUF dans Réglages → Documents.",
+                es: "El RAG del chat usa solo embeddings Local GGUF y rerank integrado. Elige un modelo de embedding Local GGUF en Ajustes → Documentos.",
+                pt: "O RAG do chat usa apenas embeddings Local GGUF e rerank embutido. Escolha um modelo de embedding Local GGUF em Configurações → Documentos.",
                 in: l)
         }
         return tr(
-            "Manualmente escolha um projeto RAG local indexado; o chat usa embeddings locais e rerank embutido, e os trechos só acompanham esta mensagem.",
-            en: "Manually pick one indexed local RAG project; chat uses local embeddings and built-in reranking, and excerpts are sent only with this message.",
-            fr: "Choisis manuellement un projet RAG local indexé ; le chat utilise des embeddings locaux et le rerank intégré, et les extraits n'accompagnent que ce message.",
-            es: "Elige manualmente un proyecto RAG local indexado; el chat usa embeddings locales y rerank integrado, y los fragmentos solo acompañan este mensaje.",
-            pt: "Escolha manualmente um projeto RAG local indexado; o chat usa embeddings locais e rerank embutido, e os trechos acompanham apenas esta mensagem.",
+            "手动选择一个本地 RAG 项目；聊天使用本地 GGUF 嵌入和内置精排，检索节选仅随本条消息发送。",
+            en: "Manually pick one indexed local RAG project; chat uses Local GGUF embeddings and built-in reranking, and excerpts are sent only with this message.",
+            fr: "Choisis manuellement un projet RAG local indexé ; le chat utilise les embeddings Local GGUF et le rerank intégré, et les extraits n'accompagnent que ce message.",
+            es: "Elige manualmente un proyecto RAG local indexado; el chat usa embeddings Local GGUF y rerank integrado, y los fragmentos solo acompañan este mensaje.",
+            pt: "Escolha manualmente um projeto RAG local indexado; o chat usa embeddings Local GGUF e rerank embutido, e os trechos acompanham apenas esta mensagem.",
             in: l)
     }
 
@@ -157,14 +157,9 @@ struct ChatContextBar: View {
         }
         .onAppear {
             if ragReady { session.rag.refresh(settings: settings) }
-            chat.validateTranscriptContext(meetingID: session.meeting?.id)
-            if !ragReady { chat.selectRAGProject(id: nil, name: "") }
         }
-        .onChange(of: session.meeting?.id) { _, newID in
-            chat.validateTranscriptContext(meetingID: newID)
-        }
-        .onChange(of: ragReady) { _, ready in
-            if !ready { chat.selectRAGProject(id: nil, name: "") }
+        .onChange(of: chat.conversationID) { _, _ in
+            showWindowPicker = false
         }
     }
 
@@ -249,12 +244,17 @@ struct ChatContextBar: View {
         guard let windows = session.windows else { return }
         let settings = self.settings
         let l = lang
-        windows.pickChatRegion { capture in
-            chat.captureImage(origin: .region, lang: l) {
-                try await ScreenShot.capture(
-                    settings, overlay: capture.display, region: capture.rect, screen: capture.size)
-            }
-        }
+        guard let token = chat.reserveCapture(lang: l) else { return }
+        windows.pickChatRegion(
+            onSelect: { capture in
+                chat.completeReservedCapture(token, origin: .region, lang: l) {
+                    try await ScreenShot.capture(
+                        settings, overlay: capture.display, region: capture.rect, screen: capture.size)
+                }
+            },
+            onCancel: {
+                chat.cancelReservedCapture(token)
+            })
     }
 
     private func captureWindow(_ info: ShareableWindowInfo) {

@@ -27,7 +27,7 @@
       "category": "test",
       "status": "pass",
       "command": "MEETING_ME_PREVIEW=$PWD/.scratch/chat-preview-v270 MEETING_ME_CHAT_PREVIEW=$PWD/.scratch/chat-preview-v270/chat.png swift test --filter ChatTests/testSyntheticMeetingInChat",
-      "evidence": "Passed in 1.61s. OCR found header/recording labels, clicking Explicar conceito filled the preset prompt, End meeting stopped recording and retained DEMO-REPLY, and the compact bar showed Gravando, stop, RAG and Transcrição; idle/active/compact screenshots inspected.",
+      "evidence": "Passed in 1.98s. OCR found header/recording labels, clicking Explicar conceito filled the preset prompt, End meeting stopped recording and retained DEMO-REPLY, the compact bar showed Gravando, stop, RAG and Transcrição, and toggling RAG/transcript off or changing meetings cleared context while preserving a capture error; idle/active/compact screenshots inspected.",
       "updatedAt": "2026-12-20T11:18:24-03:00"
     },
     {

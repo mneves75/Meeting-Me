@@ -120,6 +120,7 @@ struct ChatPanel: View {
     private var lang: AppLanguage { settings.resolvedLanguage }
     private var backgroundOpacity: Double { reduceTransparency ? 1 : opacity }
     private var compactVisible: Bool { chat.compact && !chat.sending && chat.error == nil }
+    private var ragAllowed: Bool { settings.ragModuleEnabled && settings.ragEmbeddingModel.backend == .localGGUF }
 
     var body: some View {
         Group {
@@ -131,6 +132,15 @@ struct ChatPanel: View {
         }
         .modifier(PanelSurface(settings: settings, backgroundOpacity: backgroundOpacity))
         .background(ChatWindowSizer(compact: compactVisible))
+        .onAppear { validateContextState() }
+        .onChange(of: ragAllowed) { _, _ in validateContextState() }
+        .onChange(of: session?.meeting?.id) { _, _ in validateContextState() }
+        .onChange(of: chat.conversationID) { _, _ in session?.windows?.cancelSelection() }
+    }
+
+    private func validateContextState() {
+        chat.validateTranscriptContext(meetingID: session?.meeting?.id)
+        if !ragAllowed { chat.clearRAGProject() }
     }
 
     private var expandedBody: some View {
@@ -319,6 +329,16 @@ struct ChatPanel: View {
                 reference.transcriptExcerpts = ChatContextBuilder.transcriptExcerpts(from: session.lines)
             }
             if let projectID = request.ragProjectID {
+                guard settings.ragModuleEnabled, settings.ragEmbeddingModel.backend == .localGGUF else {
+                    throw Failure(
+                        tr(
+                            "聊天 RAG 已禁用或未使用本地 GGUF 嵌入，请重新选择。",
+                            en: "Chat RAG is disabled or not using Local GGUF embeddings; select the context again.",
+                            fr: "Le RAG du chat est désactivé ou n'utilise pas d'embeddings Local GGUF ; sélectionne à nouveau le contexte.",
+                            es: "El RAG del chat está desactivado o no usa embeddings Local GGUF; vuelve a seleccionar el contexto.",
+                            pt: "O RAG do chat está desativado ou não usa embeddings Local GGUF; selecione o contexto novamente.",
+                            in: settings.resolvedLanguage))
+                }
                 let result = try await session.rag.retrieveForChat(
                     question: request.question, projectID: projectID, settings: settings)
                 reference.ragProjectName =

@@ -180,6 +180,26 @@ import XCTest
     func testPendingCaptureCancelledByClear() async throws {
         _ = NSApplication.shared
         let chat = Chat()
+        let reserved = try XCTUnwrap(chat.reserveCapture(lang: .en))
+        XCTAssertTrue(chat.preparing)
+        XCTAssertFalse(chat.canSend)
+        chat.cancelReservedCapture(reserved)
+        XCTAssertFalse(chat.preparing)
+        chat.completeReservedCapture(reserved, origin: .region, lang: .en) { try self.redPNG() }
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertTrue(chat.images.isEmpty)
+
+        let cleared = try XCTUnwrap(chat.reserveCapture(lang: .en))
+        XCTAssertTrue(chat.preparing)
+        chat.draft = "NEW CONVERSATION"
+        chat.clear()
+        XCTAssertFalse(chat.preparing)
+        XCTAssertTrue(chat.images.isEmpty)
+        XCTAssertFalse(chat.canSend)
+        chat.completeReservedCapture(cleared, origin: .region, lang: .en) { try self.redPNG() }
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertTrue(chat.images.isEmpty)
+
         let started = expectation(description: "Capture started")
         var resume: CheckedContinuation<Data, Error>?
         chat.captureImage(origin: .region, lang: .en) {
@@ -590,8 +610,10 @@ import XCTest
         // Compact bar keeps recording and active context indicators visible.
         let demoMeeting = Meeting(title: "Demo")
         session.meeting = demoMeeting
+        session.settings.ragModuleEnabled = true
         session.lines = [Line(time: 2, speaker: "Demo", text: "SECOND-MEETING")]
         session.recording = true
+        try await Task.sleep(for: .milliseconds(120))
         chat.selectRAGProject(id: UUID(), name: "Docs")
         chat.setTranscriptContext(true, meetingID: demoMeeting.id)
         chat.compact = true
@@ -601,9 +623,16 @@ import XCTest
         XCTAssertNotNil(ocrFrame(containing: "Gravando", in: compact), "Observed: \(compact.keys)")
         XCTAssertNotNil(ocrFrame(containing: "RAG", in: compact), "Observed: \(compact.keys)")
         XCTAssertNotNil(ocrFrame(containing: "Transcrição", in: compact), "Observed: \(compact.keys)")
+        chat.report("CAPTURE-ERROR")
+        session.settings.ragModuleEnabled = false
+        session.meeting = nil
+        try await Task.sleep(for: .milliseconds(180))
+        XCTAssertNil(chat.ragProjectID)
+        XCTAssertFalse(chat.includeTranscript)
+        XCTAssertNil(chat.transcriptMeetingID)
+        XCTAssertEqual(chat.error, "CAPTURE-ERROR")
         chat.compact = false
         session.recording = false
-        session.meeting = nil
     }
 
     func testLocalCompatibleProviderEndToEnd() async throws {

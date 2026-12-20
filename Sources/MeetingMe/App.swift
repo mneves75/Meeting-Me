@@ -828,16 +828,25 @@ final class FloatingPanel: NSPanel {
             self?.session.ask(.region, selection: capture)
         }
     }
-    func pickChatRegion(_ onSelect: @escaping (RegionCapture) -> Void) {
-        presentRegionPicker(onSelect: onSelect)
+    func pickChatRegion(
+        onSelect: @escaping (RegionCapture) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        presentRegionPicker(onSelect: onSelect, onCancel: onCancel)
     }
     func selectScreenWatchRegion() {
         presentRegionPicker { [weak self] capture in
             self?.session.setScreenRegion(capture)
         }
     }
-    private func presentRegionPicker(onSelect: @escaping (RegionCapture) -> Void) {
-        guard selection.isEmpty, !hidden, temporary == nil else { return }
+    private func presentRegionPicker(
+        onSelect: @escaping (RegionCapture) -> Void,
+        onCancel: (() -> Void)? = nil
+    ) {
+        guard selection.isEmpty, !hidden, temporary == nil else {
+            onCancel?()
+            return
+        }
         closePanelMenu(); panel.orderOut(nil)
         for screen in NSScreen.screens {
             let w = FloatingPanel(
@@ -851,7 +860,10 @@ final class FloatingPanel: NSPanel {
             view.done = { [weak self] rect in
                 guard let self, !self.selection.isEmpty else { return }
                 self.cancelSelection()
-                guard let rect else { return }
+                guard let rect else {
+                    onCancel?()
+                    return
+                }
                 onSelect(RegionCapture(display: screen.displayID, rect: rect, size: screen.frame.size))
             }
             w.contentView = view; selection.append(w); w.makeKeyAndOrderFront(nil); w.makeFirstResponder(view)
