@@ -13,10 +13,11 @@ Use `./init.sh`:
 
 Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (not `Native/aec3/target`).
 
-## Floating Chat and distribution (v2.6.1)
+## Floating Chat and distribution (v2.7.0)
 
-- `Chat.swift` owns an in-memory conversation separate from meeting storage. `ChatPanel.swift` hosts a paste-aware AppKit editor inside `FloatingPanel`. Preserve explicit submission, cancellation, background-only opacity and the focus distinction from the meeting overlay.
-- Run `swift test --filter ChatTests`. Set MEETING_ME_PREVIEW to an empty temporary directory for the synthetic meeting UI test. See [privacy checks](docs/CHAT_PRIVACY_AUDIT.md). Opt into the synthetic real-model test with `MEETING_ME_CHAT_LIVE=1` and an authenticated Codex CLI.
+- `Chat.swift` owns an in-memory conversation separate from meeting storage. `ChatContext.swift` builds explicit untrusted RAG/transcript reference JSON and prompt presets. `ChatPanel.swift` + `ChatContextViews.swift` host the paste-aware AppKit editor, multi-provider route picker, manual region/window/RAG/transcript opt-ins with visible badges, up to 4 images per message, and the compact single-row bar that expands only while a reply streams in. Preserve explicit submission, per-message context opt-in (cleared after success), cancellation, background-only opacity and the focus distinction from the meeting overlay. Never attach meeting data automatically.
+- `ScreenShot.captureWindow` captures a manually selected window via `SCContentFilter(desktopIndependentWindow:)`. `RAGCoordinator.retrieveForChat` scopes one indexed project. `Windows.pickChatRegion` reuses the existing manual region picker. `Prompt`/`Models.run`/`CodexAppServerClient`/`PiRPCClient` carry multi-image arrays; Codex temp images retain `0600` inside the isolated sandbox and are deleted in `defer`.
+- Run `swift test --filter ChatTests`. Set `MEETING_ME_PREVIEW` to an empty temporary directory for the synthetic meeting UI test. See [privacy checks](docs/CHAT_PRIVACY_AUDIT.md). Opt into the real-model test with `MEETING_ME_CHAT_LIVE=1` and an authenticated Codex CLI.
 - Use `-R mneves75/Meeting-Me` for GitHub releases and CI. The app updater selects the arm64 ZIP and SHA-256 from the fork. Keep the bundle version, Codex client metadata, updater and preferences fallbacks, docs and test manifest aligned.
 
 ## Architecture & Key Files
@@ -31,7 +32,8 @@ Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (no
 - `Sources/MeetingMe/ScreenWatcher.swift`: Dual-backend `ScreenCaptureKit` watcher (`SCStream` 1 FPS with `dirtyRects` + 500ms settle heartbeat + `SCStreamDelegate`, and optional `SCScreenshotManager` 2.5s snapshot loop), `FrameGateBox` backpressure, JPEG LOD encoder.
 - `Sources/MeetingMe/LiveCopilotEngine.swift`: `ScreenInsightCandidate`, `ScreenWatchPrompt` (`.presentation`, `.general`, `.codeReview`, untrusted JSON framing), rolling 10-keyframe RAM `SlideTimelineBuffer`.
 - `Sources/MeetingMe/Localization.swift`: `AppLanguage` (`system`, `zh`, `en`, `fr`, `es`, `ptBR`), `tr(_:en:fr:es:pt:in:)`, `L10n`.
-- `Sources/MeetingMe/Conversation.swift`: `Prompt` builder (system policies, summary template, JSON delta format, `init(system:user:prior:turn:)`).
+- `Sources/MeetingMe/Conversation.swift`: `Prompt` builder (system policies, summary template, JSON delta format, `init(system:user:prior:turn:)`) and multi-image `Message.images` / provider payload builders.
+- `Sources/MeetingMe/Chat.swift`, `ChatContext.swift`, `ChatPanel.swift`, `ChatContextViews.swift`: in-memory Floating Chat, model route selector, multi-image paste, explicit RAG/transcript/region/window context with badges, presets, compact auto-expanding bar.
 - `Sources/MeetingMe/ConceptWatcher.swift`: Pure testable `ConceptCard`, `ConceptWatchConfig`, `ConceptCandidate.normalized()`, `ConceptWatchGate` (reuses `JSONObjectExtractor`), `ConceptWatchPrompt`.
 - `Sources/MeetingMe/RemoteCompanionServer.swift`: Zero-dependency `Network.framework` HTTP/1.1 + SSE server with `libz` `HTTPCompression` (`gzip`/`gunzip` + `4 MiB` cap), representation-specific strong ETags (`304 Not Modified`), `Cache-Control: no-cache` on static `GET /` / `no-store` on `/api/*`, and incremental `CompanionDelta` SSE frames.
 - `Sources/MeetingMe/RemoteCompanionUI.swift`: Self-contained bilingual (`pt-BR`/`en-US` auto-detect + `PT/EN` toggle) zero-CLS (`CLS = 0.00000`) locked-viewport companion UI using native `<dialog>`, linearizable SSE resync queue, `light-dark()`, `content-visibility: auto` below the fold, IME-safe Enter submit, roving-tabindex mobile tabs, and strict `textContent` rendering.

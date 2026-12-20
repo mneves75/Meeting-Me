@@ -1,10 +1,20 @@
-# Meeting Me v2.6.1 · build 19
+# Meeting Me v2.7.0 · build 20
 
-See [the privacy audit](docs/CHAT_PRIVACY_AUDIT.md) for the recording controls, editor reset and cancellation checks introduced in this patch.
+See [the privacy audit](docs/CHAT_PRIVACY_AUDIT.md) for the recording controls, editor reset, cancellation checks, and explicit context isolation.
 
-The floating chat works without a meeting and shares the existing AppKit panel and Codex runtime. See [usage](README.md), [runtime](docs/LIVE_SCREEN_CLI_SPEC.md), [window behavior](docs/PRESENTATION_MODE_SPEC.md) and [test records](tests.json).
+The Floating Chat works without a meeting, uses `Models.run` with a route selector (Codex `gpt-6.3-astra`/`medium` default), supports up to 4 images per message, and adds opt-in manual region/window capture, local RAG project, and recent transcript context with visible badges. See [usage](README.md), [runtime](docs/LIVE_SCREEN_CLI_SPEC.md), [window behavior](docs/PRESENTATION_MODE_SPEC.md) and [test records](tests.json).
 
 Distribution uses [GitHub Releases](https://github.com/mneves75/Meeting-Me/releases) and the in-app updater. The release ZIP targets Apple silicon. CI runs on macOS 26.
+
+## Floating Chat context release (`v2.7.0`)
+
+- [x] Multi-provider/model selector with Codex `gpt-6.3-astra`/`medium` default and multi-image support across HTTP, Codex App Server, and Pi RPC
+- [x] Up to 4 pasted images, previews, removal, and validation
+- [x] Explicit opt-in region/window capture, local RAG project retrieval, and recent transcript excerpts with badges and post-send reset
+- [x] Prompt presets and compact collapsible bar that expands during streaming
+- [x] Tests: `swift test` 111 executed / 11 optional skipped / 0 failures; `MeetingMeRAGTests` 12 passed; focused `ChatTests` 13 executed / 2 optional skipped; live Codex, synthetic UI/preset, local HTTP mock, and ScreenCaptureKit window capture passed
+- [x] `./init.sh --tla` 5 TLA+ models passed
+- [x] Docs, changelog, version bump to `2.7.0` build `20`, and test manifest updated
 
 ## Wave 3 Milestones (`v2.5.0`)
 

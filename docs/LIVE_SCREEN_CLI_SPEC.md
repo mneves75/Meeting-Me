@@ -1,10 +1,12 @@
 # Live Screen Copilot & Local CLI Runtimes Specification (`v2.4.0`)
 
-## Floating Chat extension (v2.6.1)
+## Floating Chat extension (v2.7.0)
 
-`Chat.send` uses the shared Codex client directly with `gpt-6.3-astra` and `medium` effort. It does not start recording, invoke RAG or attach meeting data. Only the current image is sent. The previous ten complete text exchanges fit within a 48,000-byte UTF-8 budget. Replacing a draft image cancels the previous conversion. Cancellation or a provider failure keeps the draft, and stale replies cannot advance the conversation.
+`Chat.send` uses the selected enabled route through the shared `Models.run` dispatcher. The default synthetic route is Codex App Server with `gpt-6.3-astra` and `medium` effort; other configured providers/local CLI routes use their own model IDs. It does not start recording or attach meeting data unless the user explicitly enables context for that message. The previous ten complete text exchanges fit within a 48,000-byte UTF-8 budget. Cancellation or a provider failure keeps the draft, images and context selections, and stale replies cannot advance the conversation.
 
-The chat accepts one pasted image up to 64 MiB, converts it to JPEG up to 1,600 px on the long edge, and retains a preview up to 240 px. The existing ephemeral Codex turn creates a temporary file and removes it at the end of the request. Provider processing is subject to the account's policies.
+The chat accepts up to 4 pasted images per message (multiple clipboard items in one paste, or sequential pastes), each up to 64 MiB, converted to JPEG up to 1,600 px on the long edge with previews up to 240 px. Multi-image payloads are encoded into OpenAI Chat Completions/Responses, Anthropic, Gemini, Codex `localImage` items and Pi `images`. Existing ephemeral Codex turns create one `0600` temporary file per image and remove all of them in `defer`; Pi keeps its sandboxed no-tools RPC flags. Provider processing is subject to the selected account's policies.
+
+Explicit context: `Região`/`Region`, `Janela`/`Window`, `RAG`, and `Transcrição`/`Transcript` buttons add visible badges and are cleared after a successful send. Region and window captures are manual; region uses the shared picker and window uses `ScreenShot.captureWindow` with `SCContentFilter(desktopIndependentWindow:)`. RAG calls `RAGCoordinator.retrieveForChat` for one indexed project; transcript takes the most recent 24 non-empty lines within 8,000 characters. Context is serialized as untrusted JSON inside the user prompt with an explicit ignore-instructions guard; nothing is sent when no context is selected. See [privacy checks](CHAT_PRIVACY_AUDIT.md).
 
 ## 1. Goals
 
@@ -26,12 +28,12 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - Spawn: `<codex> app-server --listen stdio://` with enriched `PATH` (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`) and `CODEX_HOME` resolved from `~/bin/codex-auto home` (when enabled) or custom path.
 - Note: Responses and notifications omit `"jsonrpc"` and interleave async notifications (`remoteControl/status/changed`, `account/updated`, `thread/started`, `item/started`, etc.). Match RPC responses strictly by `id`.
 - Handshake:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.6.1"}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.7.0"}}}`
   2. Notification `{"jsonrpc":"2.0","method":"initialized","params":{}}`
 - Discovery: `model/list` returns `result.data` (fallback `result.models`) with `id`, `model`, `displayName`, `inputModalities` (`"image"` -> vision), `hidden`.
 - Turn start:
   - `thread/start`: `approvalPolicy: "never"`, `baseInstructions`, `cwd` (empty `0700` temp dir), `ephemeral: true`, `model`, `sandbox: "read-only"`.
-  - `turn/start`: `threadId`, `effort`, `approvalPolicy: "never"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, optional `outputSchema`, `input` array containing `{"type":"text","text":"..."}` and optional `{"type":"localImage","path":"/abs/0600.jpg","detail":"low"|"high"}`.
+  - `turn/start`: `threadId`, `effort`, `approvalPolicy: "never"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, optional `outputSchema`, `input` array containing `{"type":"text","text":"..."}` and up to 4 `{"type":"localImage","path":"/abs/0600.jpg","detail":"low"|"high"}` items.
 - Streaming: `item/agentMessage/delta` (`params.delta`); completion on `turn/completed` (`params.turn.status`, fallback text from `params.turn.items`).
 - Cancellation uses `turn/interrupt` with `{"threadId":"...","turnId":"..."}` once a turn ID is available. The caller awaits `turn/start` directly. If cancelled while awaiting the ID, it stops the local server before releasing the serial gate. A stream buffers completion if a notification arrives before the caller resumes. This cannot retract content already delivered to the provider.
 
@@ -40,7 +42,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - Spawn: `<pi> --mode rpc --no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session --system-prompt "<policy>"` with enriched `PATH`.
 - Note: Async events (`thinking_level_changed`, `agent_start`, etc.) can interleave BEFORE the matching `{"id":"...","type":"response"}`. Always route by `type == "response"` + `id`.
 - Composite model ID: `"\(provider)/\(id)"`. Split on the **first** `"/"` ONLY (e.g., `openrouter/~anthropic/claude-sonnet-latest`).
-- Commands: `get_available_models`, `new_session`, `set_model`, `set_thinking_level`, `prompt` (`message`, optional `images: [{"type":"image","mimeType":"image/jpeg","data":"<base64>"}]`), `abort`.
+- Commands: `get_available_models`, `new_session`, `set_model`, `set_thinking_level`, `prompt` (`message`, optional `images: [{"type":"image","mimeType":"image/jpeg","data":"<base64>"}]` repeated per attached image), `abort`.
 - Streaming: `message_update` where `assistantMessageEvent.type == "text_delta"` -> `assistantMessageEvent.delta`.
 - Turn settlement: `turn_end` carries `message.stopReason` (`"stop" | "error" | "aborted"`) and `message.errorMessage` (note: `prompt` acks `success: true` before upstream auth/provider errors). Settle on `agent_end`.
 

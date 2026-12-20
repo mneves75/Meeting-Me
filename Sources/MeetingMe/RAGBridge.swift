@@ -576,6 +576,14 @@ import MeetingMeRAG
 
     // MARK: - Live Meeting Retrieval & Sandbox Test
 
+    func retrieveForChat(question: String, projectID: UUID, settings: Settings) async throws -> RAGRetrievalResult {
+        var scoped = settings
+        scoped.ragSelectedProjectID = projectID
+        scoped.ragIncludePastMeetings = false
+        return try await retrieveForMeeting(
+            question: question, recentLines: [], activeMeetingID: nil, settings: scoped)
+    }
+
     func retrieveForMeeting(
         question: String,
         recentLines: [Line],

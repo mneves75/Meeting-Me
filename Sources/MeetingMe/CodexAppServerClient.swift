@@ -96,13 +96,27 @@ final class CodexAppServerClient: @unchecked Sendable {
         options: InferenceRequestOptions = .init(),
         onDelta: (@MainActor (String) -> Void)? = nil
     ) async throws -> String {
+        try await runTurn(
+            model: model, settings: settings, prompt: prompt, images: jpeg.map { [$0] } ?? [], options: options,
+            onDelta: onDelta)
+    }
+
+    func runTurn(
+        model: String,
+        settings: Settings,
+        prompt: Prompt,
+        images: [Data],
+        options: InferenceRequestOptions = .init(),
+        onDelta: (@MainActor (String) -> Void)? = nil
+    ) async throws -> String {
         try await requestGate.run {
             try Task.checkCancellation()
             try await self.ensureConnected(settings: settings)
             let cleanModel = model.clean
             guard !cleanModel.isEmpty else { throw Failure("Codex App Server: empty model ID.") }
+            let attachments = images.filter { !$0.isEmpty }
 
-            if let jpeg, !jpeg.isEmpty,
+            if !attachments.isEmpty,
                 let meta = self.lock.withLock({ self.cachedModels.first(where: { $0.id == cleanModel }) }),
                 !meta.supportsVision
             {
@@ -126,17 +140,17 @@ final class CodexAppServerClient: @unchecked Sendable {
             guard !threadId.isEmpty else { throw Failure("Codex App Server returned no thread ID.") }
 
             // Defer temp JPEG creation until after thread/start succeeds so early cancel never writes one.
-            var tempImageURL: URL?
+            var tempImageURLs = [URL]()
             defer {
-                if let tempImageURL { try? FileManager.default.removeItem(at: tempImageURL) }
+                for url in tempImageURLs { try? FileManager.default.removeItem(at: url) }
             }
             var inputItems: [JSON] = [["type": "text", "text": self.renderUserPrompt(prompt)]]
-            if let jpeg, !jpeg.isEmpty {
+            for jpeg in attachments {
                 let url = sandbox.appendingPathComponent("frame-\(UUID().uuidString).jpg")
                 guard FileManager.default.createFile(atPath: url.path, contents: jpeg, attributes: [.posixPermissions: 0o600]) else {
                     throw Failure("Could not write private temporary image file.")
                 }
-                tempImageURL = url
+                tempImageURLs.append(url)
                 var imgItem: JSON = ["type": "localImage", "path": url.path]
                 if options.imageDetail != .auto { imgItem["detail"] = options.imageDetail.rawValue }
                 inputItems.append(imgItem)
@@ -225,7 +239,7 @@ final class CodexAppServerClient: @unchecked Sendable {
         )
         do {
             _ = try await sendRPC(
-                method: "initialize", params: ["clientInfo": ["name": "meeting-me", "version": "2.6.1"]])
+                method: "initialize", params: ["clientInfo": ["name": "meeting-me", "version": "2.7.0"]])
             transport.sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": JSON()])
             transport.markReady()
         } catch {

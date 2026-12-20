@@ -210,12 +210,15 @@ enum Models {
         }
     }
     static func requestBody(_ route: ModelRoute, _ prompt: Prompt, _ jpeg: Data?, webSearch: Bool = false) -> JSON {
+        requestBody(route, prompt, images: jpeg.map { [$0] } ?? [], webSearch: webSearch)
+    }
+    static func requestBody(_ route: ModelRoute, _ prompt: Prompt, images: [Data], webSearch: Bool = false) -> JSON {
         let p = route.provider
         let model = route.model.clean
         if p == .gemini {
             var body: JSON = [
                 "systemInstruction": ["parts": [["text": prompt.system]]],
-                "contents": prompt.gemini(jpeg),
+                "contents": prompt.gemini(images: images),
             ]
             if webSearch {
                 body["tools"] = [["google_search": JSON()]]
@@ -227,7 +230,7 @@ enum Models {
                 "model": model,
                 "max_tokens": 8192,
                 "system": prompt.system,
-                "messages": prompt.anthropic(jpeg),
+                "messages": prompt.anthropic(images: images),
             ]
             if webSearch {
                 body["tools"] = [
@@ -244,11 +247,11 @@ enum Models {
             return [
                 "model": model,
                 "instructions": prompt.system,
-                "input": prompt.openAIResponses(jpeg),
+                "input": prompt.openAIResponses(images: images),
                 "tools": [["type": "web_search"]],
             ]
         }
-        var body: JSON = ["model": model, "messages": prompt.openAI(jpeg)]
+        var body: JSON = ["model": model, "messages": prompt.openAI(images: images)]
         if p == .deepseek && webSearch {
             body["tools"] = [
                 ["type": "deepseek_web_search"],
@@ -304,13 +307,23 @@ enum Models {
         options: InferenceRequestOptions = .init(),
         onDelta: (@MainActor (String) -> Void)? = nil
     ) async throws -> String {
+        try await run(
+            route, settings, prompt, images: jpeg.map { [$0] } ?? [], webSearch: webSearch, options: options,
+            onDelta: onDelta)
+    }
+    static func run(
+        _ route: ModelRoute, _ settings: Settings, _ prompt: Prompt, images: [Data],
+        webSearch: Bool = false,
+        options: InferenceRequestOptions = .init(),
+        onDelta: (@MainActor (String) -> Void)? = nil
+    ) async throws -> String {
         let p = route.provider
         if p == .codexAppServer {
             return try await CLIRuntimeManager.shared.codex.runTurn(
                 model: route.model.clean,
                 settings: settings,
                 prompt: prompt,
-                jpeg: jpeg,
+                images: images,
                 options: options,
                 onDelta: onDelta
             )
@@ -320,16 +333,15 @@ enum Models {
                 compositeModel: route.model.clean,
                 settings: settings,
                 prompt: prompt,
-                jpeg: jpeg,
+                images: images,
                 options: options,
                 onDelta: onDelta
             )
         }
         let base = p.base(settings).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let model = route.model.clean
-        let body = requestBody(route, prompt, jpeg, webSearch: webSearch)
+        let body = requestBody(route, prompt, images: images, webSearch: webSearch)
         let timeout: Double = webSearch ? 60 : 35
-        let path = endpointPath(p, model: model, webSearch: webSearch)
+        let path = endpointPath(p, model: route.model.clean, webSearch: webSearch)
         let result = try await HTTP.json(base + path, body, headers: headers(p), timeout: timeout)
         let text = try extractResponse(p, result, webSearch: webSearch)
         if let onDelta {

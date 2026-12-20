@@ -36,6 +36,36 @@ enum ScreenShot {
             guard !bounds.isEmpty, let cropped = image.cropping(to: bounds) else { throw Failure(tr("选区为空", en: "Selection is empty", fr: "Sélection vide", es: "La selección está vacía", in: l)) }
             image = cropped
         }
+        return try encodeJPEG(image, settings: s)
+    }
+
+    static func captureWindow(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
+        let l = s.resolvedLanguage
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let window = content.windows.first(where: { $0.windowID == windowID }), window.frame.width >= 1,
+            window.frame.height >= 1
+        else {
+            throw Failure(tr(
+                "所选窗口已关闭或不可见。",
+                en: "The selected window is closed or not visible.",
+                fr: "La fenêtre sélectionnée est fermée ou invisible.",
+                es: "La ventana seleccionada está cerrada o no visible.",
+                pt: "A janela selecionada foi fechada ou não está visível.",
+                in: l))
+        }
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let scale = Double(filter.pointPixelScale)
+        let config = SCStreamConfiguration()
+        config.width = max(1, Int((window.frame.width * scale).rounded()))
+        config.height = max(1, Int((window.frame.height * scale).rounded()))
+        config.showsCursor = false
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        return try encodeJPEG(image, settings: s)
+    }
+
+    private static func encodeJPEG(_ source: CGImage, settings s: Settings) throws -> Data {
+        let l = s.resolvedLanguage
+        var image = source
         if !s.originalImage, max(image.width, image.height) > 1920 {
             let ratio = 1920.0 / Double(max(image.width, image.height))
             let width = max(1, Int(Double(image.width) * ratio)), height = max(1, Int(Double(image.height) * ratio))

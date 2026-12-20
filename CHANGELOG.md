@@ -5,6 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-20
+
+Build 20 for macOS 15+ on Apple silicon.
+
+### Added
+- **Floating Chat model selection:** the default remains Codex App Server `gpt-6.3-astra` at `medium` effort; the footer picker switches to any enabled route from Settings → Models, including local CLI routes, Ollama/OpenAI-compatible endpoints, OpenAI, Anthropic, and Gemini. Shared `Prompt` and `Models.run` paths now accept multi-image arrays for HTTP providers, Codex App Server, and Pi RPC.
+- **Multi-image paste:** attach up to 4 images per message, either from multiple clipboard items in one paste or sequentially. Images are converted to JPEG up to 1,600 px with removable previews and shared validation/cap errors.
+- **Explicit context attachments:** one-click manual **Region** and **Window** capture, an indexed local **RAG** project selector, and **Transcript** excerpts (last 24 non-empty lines, max 8,000 characters). Active context shows visible badges, is wrapped as untrusted reference JSON, and resets after a successful send; failures and cancellation keep the draft, images, and selections.
+- **Quick-action prompt presets:** Explain concept, Summarize slide, and Translate to PT-BR fill the editor in the current UI language.
+- **Compact collapsible bar:** collapse the panel to a 66-pt single-row bar; it expands automatically while a reply streams in and returns to the bar when complete. Errors stay expanded, and the previous expanded height is restored.
+- **Capture and context plumbing:** `ScreenShot.captureWindow` captures a manually selected window through `SCContentFilter(desktopIndependentWindow:)`; `RAGCoordinator.retrieveForChat` scopes retrieval to one project; `Windows.pickChatRegion` reuses the existing region picker.
+
+### Changed
+- Bumped the bundle and client metadata to `2.7.0` (build `20`) in `Resources/Info.plist`, `CodexAppServerClient.swift`, and `Updater.swift`; aligned READMEs, guides, specs, security notes, and the test manifest.
+
+### Privacy and verification
+- Meeting data is not attached to chat by default; region/window/RAG/transcript controls are explicit per-message opt-ins. No stealth or anti-detection behavior was added; the chat window can appear in screen shares.
+- Verified with `swift test` (111 tests, 11 optional skipped, 0 failures; `MeetingMeRAGTests`: 12 passed), `./init.sh --tla` (5 TLA+ models), focused `ChatTests` (13 tests, 2 optional skipped), the opt-in live Codex chat test, the synthetic meeting UI/preset test, a local OpenAI-compatible HTTP mock with two images, and real ScreenCaptureKit window capture.
+
 ## [2.6.1] - 2026-12-20
 
 Build 19 for macOS 15+ on Apple silicon.
