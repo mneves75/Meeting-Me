@@ -51,5 +51,11 @@ jobs:
       - name: Lint and compile check
         run: ./init.sh --lint
 
+      - name: Initialize the system Python used by timed HTTP and CLI fixtures
+        run: /usr/bin/python3 -I -c 'import http.server, json, pathlib'
+
       - name: Run Swift test suite in parallel
-        run: swift test --parallel
+        run: swift test --parallel --num-workers 2
+
+      - name: Exercise AppKit window transitions with isolated settings
+        run: MEETING_ME_PREVIEW="$(mktemp -d)" swift test --skip-build --filter PanelWindowTests
