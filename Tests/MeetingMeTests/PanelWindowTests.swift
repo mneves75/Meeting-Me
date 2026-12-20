@@ -39,9 +39,7 @@ final class PanelWindowTests: XCTestCase {
     }
 
     func testActivationAndPanelChromeAcrossWindowTransitions() throws {
-        guard let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"],
-            Store.root.path == URL(fileURLWithPath: dir).appendingPathComponent("sandbox").path
-        else { throw XCTSkip("Set MEETING_ME_PREVIEW to an empty temporary directory") }
+        try requireIsolatedStore()
         let app = NSApplication.shared
         let originalPolicy = app.activationPolicy()
         let originalMenu = app.mainMenu
@@ -98,9 +96,7 @@ final class PanelWindowTests: XCTestCase {
     }
 
     func testLocalHideShortcutKeepsSharingPrivateUntilLocalRestore() throws {
-        guard let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"],
-            Store.root.path == URL(fileURLWithPath: dir).appendingPathComponent("sandbox").path
-        else { throw XCTSkip("Set MEETING_ME_PREVIEW to an empty temporary directory") }
+        try requireIsolatedStore()
         let app = NSApplication.shared
         let originalPolicy = app.activationPolicy()
         let originalMenu = app.mainMenu
@@ -126,6 +122,10 @@ final class PanelWindowTests: XCTestCase {
         windows.shortcut(1)  // A repeated key-down must not reveal the chat.
         windows.shortcut(1, down: false)
         XCTAssertTrue(cancelled)
+        // XCTest does not run NSApplication.run(), so NSApp.hide() cannot complete asynchronously.
+        XCTAssertEqual(app.mainMenu?.numberOfItems, 0)
+        windows.updateLanguage()
+        XCTAssertEqual(app.mainMenu?.numberOfItems, 0)
         XCTAssertFalse(chat.isVisible)
         XCTAssertEqual(app.activationPolicy(), .accessory)
         XCTAssertFalse(windows.applicationShouldHandleReopen(app, hasVisibleWindows: false))
@@ -137,6 +137,8 @@ final class PanelWindowTests: XCTestCase {
         windows.shortcut(1)
         windows.shortcut(1, down: false)
         XCTAssertTrue(chat.isVisible)
+        XCTAssertGreaterThan(app.mainMenu?.numberOfItems ?? 0, 0)
+        XCTAssertFalse(app.isHidden)
         XCTAssertTrue(chat.canBecomeKey)
         XCTAssertEqual(app.activationPolicy(), .regular)
 
@@ -171,6 +173,18 @@ final class PanelWindowTests: XCTestCase {
         XCTAssertTrue(app.windows.contains { $0.isVisible && $0.canBecomeMain })
         XCTAssertEqual(app.activationPolicy(), .regular)
         windows.toggleHidden()
+    }
+
+    private func requireIsolatedStore() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"] else {
+            throw XCTSkip("Set MEETING_ME_PREVIEW to an empty temporary directory")
+        }
+        let expected = URL(fileURLWithPath: dir).appendingPathComponent("sandbox")
+        guard !dir.isEmpty,
+            Store.root.resolvingSymlinksInPath().path == expected.resolvingSymlinksInPath().path
+        else {
+            throw CocoaError(.fileReadNoPermission)
+        }
     }
 
     private func visiblePanel() throws -> FloatingPanel {

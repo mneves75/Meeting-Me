@@ -191,12 +191,17 @@ final class FloatingPanel: NSPanel {
             NSApplication.didBecomeActiveNotification, NSApplication.didChangeScreenParametersNotification,
             NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification,
             NSWindow.didDeminiaturizeNotification, NSWindow.didChangeScreenNotification,
-            NSWindow.willBeginSheetNotification,
+            NSWindow.willBeginSheetNotification, NSWindow.didChangeOcclusionStateNotification,
         ] {
             watchers.append(
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
                     [weak self] notification in
                     MainActor.assumeIsolated {
+                        if notification.name == NSWindow.didChangeOcclusionStateNotification,
+                            self?.sharingLocked != true
+                        {
+                            return
+                        }
                         if let host = notification.object as? NSWindow,
                             let sheet = host.attachedSheet,
                             self?.session.settings.stealth == true
@@ -462,6 +467,8 @@ final class FloatingPanel: NSPanel {
         if hidden {
             if sharingLocked {
                 visibility = .visible
+                rebuildMenus()
+                NSApp.unhideWithoutActivation()
                 privacy()
                 registerShortcuts()
             }
@@ -475,7 +482,11 @@ final class FloatingPanel: NSPanel {
         endHold()
         cancelSelection()
         orderOutWindows()
-        if sharingLocked { privacy() }
+        if sharingLocked {
+            NSApp.mainMenu = NSMenu()
+            NSApp.hide(nil)
+            privacy()
+        }
         session.handleOverlayVisibilityChanged(hidden: true)
         session.publishCompanionState()
     }
@@ -781,7 +792,7 @@ final class FloatingPanel: NSPanel {
         ] {
             windowMenu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
-        NSApp.mainMenu = menu
+        if !sharingLocked { NSApp.mainMenu = menu }
         let quick = NSMenu()
         for (title, action) in [
             (tr("打开主界面", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", in: l), #selector(showMain)),

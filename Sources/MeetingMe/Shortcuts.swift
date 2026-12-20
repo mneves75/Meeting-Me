@@ -79,17 +79,22 @@ enum Shortcut {
         }
         let key = shortcut.label(in: lang)
         return tr(
-            "隐身模式下窗口仍可能被捕获。共享前按 \(key) 并确认窗口已隐藏。停止共享后再按同一快捷键恢复。",
+            "隐身模式下窗口仍可能被捕获。共享前按 \(key) 并确认窗口已隐藏。停止共享后再按同一快捷键恢复。"
+                + "建议只共享标签页或窗口，并使用局域网 Companion。",
             en: "Even in Stealth, visible windows can be captured. "
-                + "Before sharing, press \(key) and check they disappear. Press again after sharing.",
+                + "Before sharing, press \(key) and check they disappear. Press again after sharing. "
+                + "Share only a tab or window and follow along with LAN Companion.",
             fr: "Même en mode discret, les fenêtres visibles peuvent être capturées. "
                 + "Avant de partager, appuyez sur \(key) et vérifiez qu’elles disparaissent. "
-                + "Réutilisez ce raccourci après le partage.",
+                + "Réutilisez ce raccourci après le partage. "
+                + "Partagez un onglet ou une fenêtre et suivez la réunion avec Companion en réseau local.",
             es: "Las ventanas visibles pueden capturarse incluso en modo oculto. "
-                + "Pulsa \(key) y comprueba que desaparezcan antes de compartir. Usa el mismo atajo al terminar.",
+                + "Pulsa \(key) y comprueba que desaparezcan antes de compartir. Usa el mismo atajo al terminar. "
+                + "Comparte una pestaña o ventana y sigue la reunión con Companion en la red local.",
             pt: "Janelas visíveis podem aparecer até no modo discreto. "
                 + "Pressione \(key) e confirme que sumiram antes de compartilhar. "
-                + "Use o mesmo atalho após encerrar o compartilhamento.",
+                + "Use o mesmo atalho após encerrar o compartilhamento. "
+                + "Compartilhe só uma aba ou janela e acompanhe pelo Companion na rede local.",
             in: lang)
     }
     static func binding(_ id: Int, _ s: Settings) -> KeyBinding {
