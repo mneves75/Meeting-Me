@@ -189,6 +189,25 @@ import XCTest
         try await Task.sleep(for: .milliseconds(80))
         XCTAssertTrue(chat.images.isEmpty)
 
+        // Session.stop()/cancelSelection() must release a region reservation exactly once.
+        let gate = RegionSelectionGate()
+        let gateToken = try XCTUnwrap(chat.reserveCapture(lang: .en))
+        var externalCancels = 0
+        XCTAssertTrue(
+            gate.begin(onCancel: {
+                externalCancels += 1
+                chat.cancelReservedCapture(gateToken)
+            }))
+        XCTAssertTrue(chat.preparing)
+        gate.cancel()
+        XCTAssertFalse(chat.preparing)
+        XCTAssertEqual(externalCancels, 1)
+        gate.cancel()
+        XCTAssertEqual(externalCancels, 1)
+        XCTAssertNil(gate.finish())
+        XCTAssertTrue(gate.begin(onCancel: nil))
+        XCTAssertNil(gate.finish())
+
         let cleared = try XCTUnwrap(chat.reserveCapture(lang: .en))
         XCTAssertTrue(chat.preparing)
         chat.draft = "NEW CONVERSATION"

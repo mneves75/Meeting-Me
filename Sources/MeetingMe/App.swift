@@ -50,6 +50,37 @@ final class FloatingPanel: NSPanel {
         contentView = container
     }
 }
+@MainActor final class RegionSelectionGate {
+    private var active = false
+    private var cancelHandler: (() -> Void)?
+
+    func begin(onCancel: (() -> Void)?) -> Bool {
+        if active {
+            onCancel?()
+            return false
+        }
+        active = true
+        cancelHandler = onCancel
+        return true
+    }
+
+    func finish() -> (() -> Void)? {
+        guard active else { return nil }
+        active = false
+        let handler = cancelHandler
+        cancelHandler = nil
+        return handler
+    }
+
+    func cancel() {
+        guard active else { return }
+        active = false
+        let handler = cancelHandler
+        cancelHandler = nil
+        handler?()
+    }
+}
+
 @MainActor final class Windows: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let session = Session()
     private var main: NSWindow!, panel: FloatingPanel!, status: NSStatusItem!
@@ -66,6 +97,7 @@ final class FloatingPanel: NSPanel {
     private weak var panelMenuAnchor: NSWindow?
     private var menuMonitors = [Any]()
     private var selection = [FloatingPanel]()
+    private let regionSelection = RegionSelectionGate()
     private var passItem: NSMenuItem?
     var panelDisplay: UInt32 { current.screen?.displayID ?? CGMainDisplayID() }
     private var hidden = false
@@ -818,6 +850,10 @@ final class FloatingPanel: NSPanel {
         passItem?.title = title + (key.enabled ? "    " + key.label(in: l) : "")
     }
     func cancelSelection() {
+        dismissSelectionPanels()
+        regionSelection.cancel()
+    }
+    private func dismissSelectionPanels() {
         guard !selection.isEmpty else { return }
         selection.forEach { $0.orderOut(nil) }; selection.removeAll()
         if session.recording && !isMeetingOverlayHidden { protect(); current.orderFrontRegardless() }
@@ -843,11 +879,12 @@ final class FloatingPanel: NSPanel {
         onSelect: @escaping (RegionCapture) -> Void,
         onCancel: (() -> Void)? = nil
     ) {
-        guard selection.isEmpty, !hidden, temporary == nil else {
+        guard !hidden, temporary == nil, selection.isEmpty else {
             onCancel?()
             return
         }
-        closePanelMenu(); panel.orderOut(nil)
+        guard regionSelection.begin(onCancel: onCancel) else { return }
+        closePanelMenu(); panel?.orderOut(nil)
         for screen in NSScreen.screens {
             let w = FloatingPanel(
                 contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -859,15 +896,17 @@ final class FloatingPanel: NSPanel {
             let view = RegionView(frame: CGRect(origin: .zero, size: screen.frame.size))
             view.done = { [weak self] rect in
                 guard let self, !self.selection.isEmpty else { return }
-                self.cancelSelection()
+                let cancelHandler = self.regionSelection.finish()
+                self.dismissSelectionPanels()
                 guard let rect else {
-                    onCancel?()
+                    cancelHandler?()
                     return
                 }
                 onSelect(RegionCapture(display: screen.displayID, rect: rect, size: screen.frame.size))
             }
             w.contentView = view; selection.append(w); w.makeKeyAndOrderFront(nil); w.makeFirstResponder(view)
         }
+        if selection.isEmpty { regionSelection.cancel() }
     }
     #if DEBUG
         private func startCompanionSmoke(infoPath: String) {
