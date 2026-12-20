@@ -2,11 +2,13 @@
 
 [简体中文](GUIDE.md) · English · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [← Back to README](README.md)
 
-## Floating Chat · v2.6.0
+## Floating Chat · v2.6.1
 
 Open **Floating Chat** in the sidebar or Meeting Me menu. Click the editor, paste text or one image with **⌘V**, review the preview and send with **⌘↩**. An image alone asks for an explanation.
 
 Requires an authenticated Codex CLI with access to `gpt-6.3-astra` (`medium`).
+
+While recording, choose **End meeting** to stop the meeting and keep the chat open. New chat also clears undo history. Cancelling cannot retract data already sent to Codex.
 
 Drag the title and adjust background opacity with the slider. Closing keeps the chat in memory. New chat clears it. No meeting is required. Existing recordings continue. The panel can appear in screen shares.
 

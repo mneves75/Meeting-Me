@@ -1,6 +1,6 @@
 # Live Screen Copilot & Local CLI Runtimes Specification (`v2.4.0`)
 
-## Floating Chat extension (v2.6.0)
+## Floating Chat extension (v2.6.1)
 
 `Chat.send` uses the shared Codex client directly with `gpt-6.3-astra` and `medium` effort. It does not start recording, invoke RAG or attach meeting data. Only the current image is sent. The previous ten complete text exchanges fit within a 48,000-byte UTF-8 budget. Replacing a draft image cancels the previous conversion. Cancellation or a provider failure keeps the draft, and stale replies cannot advance the conversation.
 
@@ -26,14 +26,14 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - Spawn: `<codex> app-server --listen stdio://` with enriched `PATH` (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`) and `CODEX_HOME` resolved from `~/bin/codex-auto home` (when enabled) or custom path.
 - Note: Responses and notifications omit `"jsonrpc"` and interleave async notifications (`remoteControl/status/changed`, `account/updated`, `thread/started`, `item/started`, etc.). Match RPC responses strictly by `id`.
 - Handshake:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.6.0"}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.6.1"}}}`
   2. Notification `{"jsonrpc":"2.0","method":"initialized","params":{}}`
 - Discovery: `model/list` returns `result.data` (fallback `result.models`) with `id`, `model`, `displayName`, `inputModalities` (`"image"` -> vision), `hidden`.
 - Turn start:
   - `thread/start`: `approvalPolicy: "never"`, `baseInstructions`, `cwd` (empty `0700` temp dir), `ephemeral: true`, `model`, `sandbox: "read-only"`.
   - `turn/start`: `threadId`, `effort`, `approvalPolicy: "never"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, optional `outputSchema`, `input` array containing `{"type":"text","text":"..."}` and optional `{"type":"localImage","path":"/abs/0600.jpg","detail":"low"|"high"}`.
 - Streaming: `item/agentMessage/delta` (`params.delta`); completion on `turn/completed` (`params.turn.status`, fallback text from `params.turn.items`).
-- Cancellation: `turn/interrupt` with `{"threadId":"...","turnId":"..."}`.
+- Cancellation uses `turn/interrupt` with `{"threadId":"...","turnId":"..."}` once a turn ID is available. The caller awaits `turn/start` directly. If cancelled while awaiting the ID, it stops the local server before releasing the serial gate. A stream buffers completion if a notification arrives before the caller resumes. This cannot retract content already delivered to the provider.
 
 ### 2.2 `pi --mode rpc` (`pi 1.10.0`)
 

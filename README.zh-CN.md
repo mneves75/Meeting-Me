@@ -25,11 +25,13 @@
 
 </div>
 
-## 浮动聊天 · v2.6.0
+## 浮动聊天 · v2.6.1
 
 在侧栏或 Meeting Me 菜单打开**浮动聊天**。点击输入框，按 **⌘V** 粘贴文字或一张图片，确认预览后按 **⌘↩** 发送。仅发送图片即可请求解释。
 
 请登录 Codex CLI，确保可使用 `gpt-6.3-astra` (`medium`).
+
+录制时，点击“结束会议”即可停止录制并保留聊天窗口。“新聊天”也会清除撤销历史。取消操作无法撤回已发送给 Codex 的数据。
 
 拖动标题可移动面板，用滑块调节背景透明度。关闭面板会保留内存中的对话，点击“新聊天”可清空。无需开始会议。已有录音会继续，共享屏幕时窗口可能可见。
 
@@ -183,7 +185,7 @@
 
 ### 方式一 · 直接下载免编译版 *（推荐，无需 Xcode）*
 
-1. 下载 [`MeetingMe-v2.6.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.0).
+1. 下载 [`MeetingMe-v2.6.1-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.1).
 2. 使用随附的 `.sha256` 文件核对 ZIP。
 3. 解压 ZIP，把 `Meeting Me.app` 移至 `/Applications` 并打开。
 

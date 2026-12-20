@@ -35,8 +35,8 @@ struct CopyButton: View {
         } label: {
             Label(
                 copied
-                    ? tr("已复制", en: "Copied", fr: "Copié", es: "Copiado", in: lang)
-                    : tr("复制", en: "Copy", fr: "Copier", es: "Copiar", in: lang),
+                    ? tr("已复制", en: "Copied", fr: "Copié", es: "Copiado", pt: "Copiado", in: lang)
+                    : tr("复制", en: "Copy", fr: "Copier", es: "Copiar", pt: "Copiar", in: lang),
                 systemImage: copied ? "checkmark" : "doc.on.doc")
         }.buttonStyle(.plain).font(.caption)
     }

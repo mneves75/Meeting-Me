@@ -1,8 +1,17 @@
 {
-  "version": "2.6.0",
+  "version": "2.6.1",
   "branch": "main",
-  "baseCommit": "818a442",
+  "baseCommit": "3d43681",
   "gates": [
+    {
+      "id": "chat-privacy-v261",
+      "name": "Synthetic meeting, editor isolation and Codex cancellation",
+      "category": "test",
+      "status": "pass",
+      "command": "MEETING_ME_PREVIEW=\"$(mktemp -d)\" MEETING_ME_CHAT_LIVE=1 swift test",
+      "evidence": "109 passed, 9 optional skipped, 0 failed. Five additional runs of four regression cases passed. See docs/CHAT_PRIVACY_AUDIT.md.",
+      "updatedAt": "2026-12-20T09:58:44-03:00"
+    },
     {
       "id": "floating-chat-v26",
       "name": "Floating Chat on macOS",

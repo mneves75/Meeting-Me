@@ -1,6 +1,6 @@
-# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.6.0`)
+# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.6.1`)
 
-## Floating Chat / Chat flutuante (v2.6.0 · build 18)
+## Floating Chat / Chat flutuante (v2.6.1 · build 19)
 
 **PT-BR.** Na barra lateral ou no menu do Meeting Me, abra **Chat flutuante**. Clique no campo e cole texto ou uma imagem com **⌘V**. Confira a prévia e clique em **Enviar** ou use **⌘↩**. Uma imagem sem texto pede uma explicação. Arraste pelo título e ajuste a opacidade no controle superior. O botão de nova conversa limpa o histórico e cancela o envio. Fechar o painel mantém a conversa em memória.
 
@@ -8,9 +8,13 @@
 
 The mode works without a meeting. It uses the configured Codex CLI and requires access to `gpt-6.3-astra` at `medium` effort. It sends the current attachment (JPEG up to 1600 px), current question and recent chat text (up to 10 complete exchanges within 48,000 UTF-8 bytes). It does not attach meeting transcripts or save chats in meeting archives. Existing recordings continue during chat. This mode requires an authenticated Codex account and sends content to the model provider. Typing can change focus. The floating panel sits above normal windows and can appear in screen shares. Reduce Transparency overrides the slider.
 
-[Security, data handling and reporting](SECURITY.md)
+**PT-BR.** Durante a gravação, use **Encerrar reunião** para parar sem fechar o chat. **Nova conversa** também limpa o histórico de desfazer. Cancelar não recupera o que o Codex já recebeu.
 
-> **Fork summary (`v2.6.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V25_REPORT.md](docs/HILLCLIMB_V25_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
+**EN.** While recording, choose **End meeting** to stop the meeting and keep the chat open. New chat also clears undo history. Cancelling cannot retract data already sent to Codex.
+
+[Security, data handling and reporting](SECURITY.md) · [Privacy checks and limitations](docs/CHAT_PRIVACY_AUDIT.md)
+
+> **Fork summary (`v2.6.1`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V25_REPORT.md](docs/HILLCLIMB_V25_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
 >
 > - **Formal Verification & Architecture (`v2.5.0`):** Shared `StdioJSONLTransport` (`CodexAppServerClient` & `PiRPCClient`, generation-scoped cleanup + `setpgid` process-group termination), explicit `ScreenWatchLifecycleState`, and 5 TLA+ models in `specs/tla/` exhaustively verified with `everystate 0.4.13` (`./init.sh --tla`) plus live `everystate conform -trace` tests in `InvariantPropertyTests.swift`.
 > - **Hillclimb Companion v2.5 (`-95.62%` cold / `-98.94%` warm bytes, `CLS = 0.00000`):** Native `libz` gzip compression, representation-specific strong ETags (`304 Not Modified`, `p50 = 0.40 ms`), incremental SSE `delta` frames (`-99.31%` over 20 streaming ticks), automatic `pt-BR`/`en-US` detection + instant `PT/EN` toggle, native `<dialog>` auth modal, linearizable SSE resync queue, `light-dark()` theming, `content-visibility: auto` below the fold, IME-safe Enter submit, and strict `textContent` DOM rendering.
@@ -203,7 +207,7 @@ Requires **macOS 15.0+ (Sequoia)** on **Apple Silicon**. *(Built-in Apple Speech
 
 ### Option 1 · Download Prebuilt App *(Recommended — No Xcode needed)*
 
-1. Download [`MeetingMe-v2.6.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.0).
+1. Download [`MeetingMe-v2.6.1-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.1).
 2. Verify the ZIP against the accompanying `.sha256` file.
 3. Extract the ZIP, move `Meeting Me.app` to `/Applications` and open it.
 

@@ -40,6 +40,7 @@ struct ChatImage {
     }
     static let model = "gpt-6.3-astra"
     static let effort = "medium"
+    private(set) var conversationID = UUID()
     var draft = ""
     private(set) var image: ChatImage?
     private(set) var history: [Exchange] = []
@@ -85,6 +86,7 @@ struct ChatImage {
     func clear() {
         cancel()
         removeImage()
+        conversationID = UUID()
         history.removeAll()
         draft = ""
     }

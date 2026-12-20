@@ -2,11 +2,13 @@
 
 [简体中文](GUIDE.md) · [English](GUIDE.en.md) · Français · [Español](GUIDE.es.md) · [← Retour au README](README.fr.md)
 
-## Chat flottant · v2.6.0
+## Chat flottant · v2.6.1
 
 Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Cliquez dans le champ, collez du texte ou une image avec **⌘V**, vérifiez l’aperçu et envoyez avec **⌘↩**. Une image seule demande une explication.
 
 Une connexion à Codex CLI est requise avec accès à `gpt-6.3-astra` (`medium`).
+
+Pendant l’enregistrement, cliquez sur **Terminer la réunion** pour l’arrêter sans fermer le chat. Nouveau chat efface aussi l’historique des annulations. Annuler ne retire pas les données déjà transmises à Codex.
 
 Déplacez le panneau par son titre et réglez l’opacité du fond. Fermer conserve la conversation en mémoire. Nouveau chat l’efface. Aucune réunion requise. Un enregistrement en cours continue et la fenêtre peut apparaître lors du partage d’écran.
 

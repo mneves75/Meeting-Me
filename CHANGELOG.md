@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-20
+
+Build 19 for macOS 15+ on Apple silicon.
+
+- Keep the notice about context sent to Codex visible after replies. Localize Copy and Copied in Brazilian Portuguese.
+- Show recording status and an End meeting action in Floating Chat.
+- Clear undo history on New chat even if the draft was already erased.
+- Retire a local Codex server on cancellation if it never acknowledges the turn. See [privacy checks](docs/CHAT_PRIVACY_AUDIT.md).
+
 ## [2.6.0] - 2026-12-20
 
 Build 18 for macOS 15+ on Apple silicon.

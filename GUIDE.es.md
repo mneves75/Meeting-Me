@@ -2,11 +2,13 @@
 
 [简体中文](GUIDE.md) · [English](GUIDE.en.md) · [Français](GUIDE.fr.md) · Español · [← Volver al README](README.es.md)
 
-## Chat flotante · v2.6.0
+## Chat flotante · v2.6.1
 
 Abre **Chat flotante** en la barra lateral o el menú de Meeting Me. Haz clic en el editor, pega texto o una imagen con **⌘V**, revisa la vista previa y envía con **⌘↩**. Si envías solo una imagen, el modelo la explica.
 
 Requiere iniciar sesión en Codex CLI con acceso a `gpt-6.3-astra` (`medium`).
+
+Durante la grabación, usa **Finalizar reunión** para detenerla y mantener el chat abierto. Nuevo chat también borra el historial de deshacer. Cancelar no retira los datos ya enviados a Codex.
 
 Arrastra el título y ajusta la opacidad del fondo. Cerrar conserva el chat en memoria. Nuevo chat lo borra. No hace falta iniciar una reunión. Las grabaciones en curso continúan y la ventana puede verse al compartir pantalla.
 

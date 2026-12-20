@@ -143,7 +143,7 @@ struct Preferences: View {
                     }
                     UpdateSettingsSection(s: s)
                     Section(tr("关于", en: "About", fr: "À propos", es: "Acerca de", pt: "Sobre", in: l)) {
-                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.6.0"
+                        let version = s.updater.currentVersion
                         LabeledContent("Meeting Me", value: "v\(version)")
                         Text("Meeting Me")
                             .font(.caption)

@@ -1,4 +1,6 @@
-# Meeting Me v2.6.0 · build 18
+# Meeting Me v2.6.1 · build 19
+
+See [the privacy audit](docs/CHAT_PRIVACY_AUDIT.md) for the recording controls, editor reset and cancellation checks introduced in this patch.
 
 The floating chat works without a meeting and shares the existing AppKit panel and Codex runtime. See [usage](README.md), [runtime](docs/LIVE_SCREEN_CLI_SPEC.md), [window behavior](docs/PRESENTATION_MODE_SPEC.md) and [test records](tests.json).
 

@@ -301,6 +301,45 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertFalse(isProcessAlive(pid), "Codex child PID must be terminated on stop()")
     }
 
+    func testCodexCancellationBeforeAcknowledgementRetiresUnresponsiveServer() async throws {
+        let script = try writeFakeScript(
+            """
+            import json, pathlib, sys
+            for line in sys.stdin:
+                msg = json.loads(line)
+                method = msg.get("method")
+                if method == "turn/start":
+                    image = msg["params"]["input"][1]["path"]
+                    assert pathlib.Path(image).is_file()
+                    pathlib.Path(__file__).with_suffix(".ready").write_text(image)
+                    continue
+                if "id" in msg:
+                    result = {"thread": {"id": "pending"}, "data": [{"model": "recovered"}]}
+                    print(json.dumps({"id": msg["id"], "result": result}), flush=True)
+            """
+        )
+        let client = CodexAppServerClient { _ in
+            (CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path], environment: [:]), nil)
+        }
+        defer { client.stopSync() }
+        let task = Task {
+            try await client.runTurn(
+                model: "test", settings: Settings(), prompt: Prompt(system: "test", user: "synthetic"),
+                jpeg: Data([1, 2, 3]))
+        }
+        let image = await waitForMarker(script.deletingPathExtension().appendingPathExtension("ready"))
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("Cancellation must not return a reply")
+        } catch is CancellationError {}
+        XCTAssertFalse(image.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: image))
+        XCTAssertNil(client.activePID, "An unacknowledged turn cannot be interrupted by ID")
+        let models = try await client.listModels(settings: Settings())
+        XCTAssertEqual(models.map(\.id), ["recovered"])
+    }
+
     func testCodexClientCancelSendsInterruptAndCrashRespawns() async throws {
         let logFile = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("codex-cancel-\(UUID().uuidString).log")
         addTeardownBlock { try? FileManager.default.removeItem(at: logFile) }

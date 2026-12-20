@@ -11,6 +11,7 @@ extension FloatingPanel {
 
 final class ChatTextView: NSTextView {
     var chat: Chat?
+    var conversationID: UUID?
     var lang = AppLanguage.en
     private static let images = [UTType.png, .jpeg, .heic, .tiff, .webP, .gif].map {
         NSPasteboard.PasteboardType($0.identifier)
@@ -71,7 +72,8 @@ private struct ChatEditor: NSViewRepresentable {
         editor.lang = lang
         editor.setAccessibilityLabel(label)
         if editor.isEditable == chat.sending { editor.isEditable = !chat.sending }
-        if editor.string != chat.draft {
+        if editor.conversationID != chat.conversationID || editor.string != chat.draft {
+            editor.conversationID = chat.conversationID
             editor.string = chat.draft
             editor.undoManager?.removeAllActions()
         }
@@ -82,13 +84,16 @@ struct SessionChat: View {
     let chat: Chat
     @ObservedObject var session: Session
     var body: some View {
-        ChatPanel(chat: chat, settings: session.settings) { session.windows?.closeChat() }
+        ChatPanel(chat: chat, settings: session.settings, meeting: session.recording ? session : nil) {
+            session.windows?.closeChat()
+        }
     }
 }
 
 struct ChatPanel: View {
     let chat: Chat
     let settings: Settings
+    var meeting: Session?
     let close: () -> Void
     @State private var opacity = 0.72
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -97,6 +102,26 @@ struct ChatPanel: View {
     var body: some View {
         VStack(spacing: 10) {
             header
+            if let meeting {
+                HStack {
+                    Image(systemName: "record.circle.fill").foregroundStyle(.red).accessibilityHidden(true)
+                    Text(
+                        tr(
+                            "正在录制", en: "Recording", fr: "Enregistrement en cours", es: "Grabando",
+                            pt: "Gravando", in: lang)
+                    ).fontWeight(.semibold)
+                    Spacer()
+                    Button(
+                        tr(
+                            "结束会议", en: "End meeting", fr: "Terminer la réunion", es: "Finalizar reunión",
+                            pt: "Encerrar reunião", in: lang)
+                    ) {
+                        Task { await meeting.stop() }
+                    }.buttonStyle(.bordered).disabled(meeting.changing)
+                }
+                .padding(8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+            }
             Divider()
             ChatTranscript(chat: chat, lang: lang)
             composer
@@ -167,6 +192,15 @@ struct ChatPanel: View {
                         Text(hint).foregroundStyle(.secondary).padding(10).allowsHitTesting(false)
                     }
                 }
+            Text(
+                tr(
+                    "发送给 Codex：消息、当前图片和近期对话。",
+                    en: "Send shares your message, current image and recent chat with Codex.",
+                    fr: "Codex reçoit le message, l’image jointe et les échanges récents.",
+                    es: "Codex recibe el mensaje, la imagen adjunta y el chat reciente.",
+                    pt: "O Codex recebe a mensagem, a imagem anexada e a conversa recente.", in: lang
+                )
+            ).font(.caption)
             HStack {
                 Text(verbatim: "Codex · \(Chat.model) · \(Chat.effort)").font(.caption)
                 Spacer()
@@ -198,15 +232,11 @@ private struct ChatTranscript: View {
                     if chat.history.isEmpty && !chat.sending {
                         Text(
                             tr(
-                                "无需录制。仅在发送时提交给 Codex。共享屏幕时，此窗口可能可见。",
-                                en:
-                                    "No recording needed. Content goes to Codex on Send. This window may be visible when sharing your screen.",
-                                fr:
-                                    "Sans enregistrement. Envoi à Codex avec Envoyer. Cette fenêtre peut apparaître lors du partage.",
-                                es:
-                                    "Sin grabación. Solo se envía a Codex al pulsar Enviar. La ventana puede verse al compartir pantalla.",
-                                pt:
-                                    "Não precisa gravar. O conteúdo vai para o Codex ao enviar. Esta janela pode aparecer no compartilhamento de tela.",
+                                "共享屏幕时，此窗口可能可见。",
+                                en: "This window may be visible when sharing your screen.",
+                                fr: "Cette fenêtre peut apparaître lors du partage d’écran.",
+                                es: "La ventana puede verse al compartir pantalla.",
+                                pt: "Esta janela pode aparecer no compartilhamento de tela.",
                                 in: lang)
                         ).foregroundStyle(.secondary).padding(8)
                     }

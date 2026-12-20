@@ -26,8 +26,7 @@ final class CodexAppServerClient: @unchecked Sendable {
         var turnId = ""
         var deltas = ""
         var onDelta: (@MainActor (String) -> Void)?
-        var continuation: CheckedContinuation<String, Error>?
-        var cancelled = false
+        let completion = AsyncThrowingStream<String, Error>.makeStream()
     }
 
     init(launchSpecProvider: LaunchSpecProvider? = nil) {
@@ -165,43 +164,32 @@ final class CodexAppServerClient: @unchecked Sendable {
             self.lock.withLock { self.activeTurn = turn }
             self.transport.setTurnState(.turnRunning)
 
-            return try await withTaskCancellationHandler {
-                do {
-                    return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String, Error>) in
-                        let alreadyCancelled = self.lock.withLock { () -> Bool in
-                            if turn.cancelled { return true }
-                            turn.continuation = cont
-                            return false
-                        }
-                        if alreadyCancelled {
-                            cont.resume(throwing: CancellationError())
-                            return
-                        }
-                        Task {
-                            do {
-                                let startResp = try await self.sendRPC(method: "turn/start", params: turnParams)
-                                let startedTurnID = ((startResp["turn"] as? JSON)?["id"] as? String) ?? (startResp["turnId"] as? String) ?? ""
-                                let shouldInterrupt = self.lock.withLock { () -> Bool in
-                                    turn.turnId = startedTurnID
-                                    return turn.cancelled && !startedTurnID.isEmpty
-                                }
-                                if shouldInterrupt { self.sendInterruptNotification(threadId: threadId, turnId: startedTurnID) }
-                            } catch {
-                                self.finishActiveTurn(expectedToken: turn.token, result: .failure(error))
-                            }
-                        }
-                    }
-                } catch {
-                    self.lock.withLock { if self.activeTurn?.token == turn.token { self.activeTurn = nil } }
-                    throw error
+            // Keep the start RPC in the caller's task. Notifications can arrive before the RPC resumes.
+            defer {
+                self.lock.withLock {
+                    if self.activeTurn === turn { self.activeTurn = nil }
                 }
-            } onCancel: {
-                let target = self.lock.withLock { () -> (String, String)? in
-                    turn.cancelled = true
-                    return (!turn.threadId.isEmpty && !turn.turnId.isEmpty) ? (turn.threadId, turn.turnId) : nil
+                self.transport.setTurnState(.ready)
+            }
+            do {
+                let response = try await self.sendRPC(method: "turn/start", params: turnParams)
+                let id = (response["turn"] as? JSON)?["id"] as? String ?? response["turnId"] as? String ?? ""
+                self.lock.withLock { turn.turnId = id }
+                var results = turn.completion.stream.makeAsyncIterator()
+                let answer = try await results.next()
+                try Task.checkCancellation()
+                guard let answer else { throw Failure("Codex turn ended without a response.") }
+                return answer
+            } catch {
+                guard Task.isCancelled else { throw error }
+                let id = self.lock.withLock { turn.turnId }
+                if id.isEmpty {
+                    // No ID to interrupt. Retire this process before the next caller gets the gate.
+                    self.stopSync()
+                } else {
+                    self.sendInterruptNotification(threadId: threadId, turnId: id)
                 }
-                if let (tid, turnId) = target { self.sendInterruptNotification(threadId: tid, turnId: turnId) }
-                self.finishActiveTurn(expectedToken: turn.token, result: .failure(CancellationError()))
+                throw CancellationError()
             }
         }
     }
@@ -236,7 +224,8 @@ final class CodexAppServerClient: @unchecked Sendable {
             onExit: { [weak self] msg in self?.failActiveTurnOnExit(msg) }
         )
         do {
-            _ = try await sendRPC(method: "initialize", params: ["clientInfo": ["name": "meeting-me", "version": "2.6.0"]])
+            _ = try await sendRPC(
+                method: "initialize", params: ["clientInfo": ["name": "meeting-me", "version": "2.6.1"]])
             transport.sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": JSON()])
             transport.markReady()
         } catch {
@@ -277,7 +266,7 @@ final class CodexAppServerClient: @unchecked Sendable {
             let delta = (params["delta"] as? String) ?? ""
             guard !delta.isEmpty else { return }
             let cb = lock.withLock { () -> (@MainActor (String) -> Void)? in
-                guard let turn = activeTurn, !turn.cancelled,
+                guard let turn = activeTurn,
                     matches(turn: turn, threadId: params["threadId"] as? String, turnId: params["turnId"] as? String)
                 else { return nil }
                 turn.deltas += delta
@@ -340,28 +329,28 @@ final class CodexAppServerClient: @unchecked Sendable {
     }
 
     private func finishActiveTurn(expectedToken: UUID, result: Result<String, Error>) {
-        let entry = lock.withLock { () -> (CheckedContinuation<String, Error>, Bool)? in
+        let turn = lock.withLock { () -> ActiveTurn? in
             guard let turn = activeTurn, turn.token == expectedToken else { return nil }
             activeTurn = nil
-            guard let c = turn.continuation else { return nil }
-            turn.continuation = nil
-            return (c, turn.onDelta != nil)
+            return turn
         }
-        transport.setTurnState(.ready)
-        guard let (cont, flushOnMain) = entry else { return }
-        if flushOnMain { Task { @MainActor in cont.resume(with: result) } } else { cont.resume(with: result) }
+        guard let turn else { return }
+        let completion = turn.completion.continuation
+        if turn.onDelta != nil {
+            Task { @MainActor in
+                completion.yield(with: result)
+                completion.finish()
+            }
+        } else {
+            completion.yield(with: result)
+            completion.finish()
+        }
     }
 
     private func failActiveTurnOnExit(_ message: String) {
-        let entry = lock.withLock { () -> (CheckedContinuation<String, Error>, Bool)? in
-            guard let turn = activeTurn else { return nil }
-            activeTurn = nil
-            guard let c = turn.continuation else { return nil }
-            turn.continuation = nil
-            return (c, turn.cancelled)
+        if let token = lock.withLock({ activeTurn?.token }) {
+            finishActiveTurn(expectedToken: token, result: .failure(Failure(message)))
         }
-        guard let (cont, cancelled) = entry else { return }
-        cont.resume(throwing: cancelled ? CancellationError() : Failure(message))
     }
 
     private func sendRPC(method: String, params: JSON) async throws -> JSON {

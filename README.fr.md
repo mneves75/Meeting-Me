@@ -25,11 +25,13 @@ Traduction locale quasi-humaine · Transcription GPU en direct · Micro-RAG loca
 
 </div>
 
-## Chat flottant · v2.6.0
+## Chat flottant · v2.6.1
 
 Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Cliquez dans le champ, collez du texte ou une image avec **⌘V**, vérifiez l’aperçu et envoyez avec **⌘↩**. Une image seule demande une explication.
 
 Une connexion à Codex CLI est requise avec accès à `gpt-6.3-astra` (`medium`).
+
+Pendant l’enregistrement, cliquez sur **Terminer la réunion** pour l’arrêter sans fermer le chat. Nouveau chat efface aussi l’historique des annulations. Annuler ne retire pas les données déjà transmises à Codex.
 
 Déplacez le panneau par son titre et réglez l’opacité du fond. Fermer conserve la conversation en mémoire. Nouveau chat l’efface. Aucune réunion requise. Un enregistrement en cours continue et la fenêtre peut apparaître lors du partage d’écran.
 
@@ -164,7 +166,7 @@ Nécessite un Mac **Apple Silicon** sous **macOS 15.0+ (Sequoia)**. *(Apple Spee
 
 ### Option 1 · Télécharger l’app prête à l’emploi *(sans Xcode)*
 
-1. Téléchargez [`MeetingMe-v2.6.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.0).
+1. Téléchargez [`MeetingMe-v2.6.1-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.6.1).
 2. Vérifiez le ZIP avec le fichier `.sha256` fourni.
 3. Décompressez le ZIP, déplacez `Meeting Me.app` dans `/Applications` et ouvrez l’application.
 

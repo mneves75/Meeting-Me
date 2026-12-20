@@ -8,7 +8,7 @@ Once a private channel is confirmed, send a minimal reproduction using synthetic
 
 ## What leaves the Mac
 
-- Floating Chat sends requests to the configured Codex account. It keeps the conversation in memory and uses a temporary JPEG for the current attachment. Clearing the local conversation cannot retract requests already sent.
+- Floating Chat sends the question, the current image if present and up to ten recent completed exchanges within 48,000 UTF-8 bytes to the configured Codex account. It keeps the conversation in memory and uses a temporary JPEG for the current attachment. Clearing the local conversation cannot retract requests already sent. Provider retention is independent. Closing chat leaves a recording active. See the [privacy checks for v2.6.1](docs/CHAT_PRIVACY_AUDIT.md).
 - Separate meeting features may transmit audio, transcripts, screen content or document excerpts to selected providers. Check their retention policies before sharing sensitive material. The chat panel may be visible in screen shares.
 - Remote Companion is optional and off by default. The default listener is loopback. LAN mode uses HTTP without transport encryption. Keep it off on shared or untrusted networks. Anyone with a valid pairing token can access the session.
 - Store downloads only from the [fork releases](https://github.com/mneves75/Meeting-Me/releases). Compare the ZIP with the published SHA-256 and check the Developer ID signature. Keep macOS security checks enabled.

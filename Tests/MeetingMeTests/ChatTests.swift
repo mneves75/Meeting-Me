@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Vision
 import XCTest
 
 @testable import MeetingMe
@@ -73,6 +74,35 @@ import XCTest
         XCTAssertEqual(chat.history.last?.answer, "Done")
     }
 
+    func testHistoryLimitsAndNewConversation() async throws {
+        let chat = Chat()
+        let settings = Settings()
+        for i in 0...11 {
+            chat.draft = "message-\(i)"
+            chat.send(settings: settings) { prompt, image, _ in
+                XCTAssertNil(image)
+                XCTAssertEqual(prompt.prior.count, min(i, 10) * 2)
+                if i == 11 { XCTAssertEqual(prompt.prior.first?.text, "message-1") }
+                return i == 11 ? String(repeating: "é", count: 24_000) : "reply"
+            }
+            try await settle(chat)
+        }
+        chat.draft = "After a 48,000-byte reply"
+        chat.send(settings: settings) { prompt, _, _ in
+            XCTAssertTrue(prompt.prior.isEmpty)
+            return "OK"
+        }
+        try await settle(chat)
+        chat.clear()
+        chat.draft = "Unrelated question"
+        chat.send(settings: settings) { prompt, _, _ in
+            XCTAssertTrue(prompt.prior.isEmpty)
+            return "New conversation"
+        }
+        try await settle(chat)
+        XCTAssertEqual(chat.history.map(\.answer), ["New conversation"])
+    }
+
     func testImageOnlyInvalidImageAndRetry() async throws {
         let chat = Chat()
         chat.attach(Data([1, 2, 3]), lang: .ptBR)
@@ -135,6 +165,11 @@ import XCTest
         XCTAssertEqual(chat.history.map(\.answer), ["fresh"])
     }
 
+    private func findEditor(_ view: NSView) -> ChatTextView? {
+        if let editor = view as? ChatTextView { return editor }
+        return view.subviews.lazy.compactMap(findEditor).first
+    }
+
     func testFloatingPanelAndEditor() async throws {
         _ = NSApplication.shared
         let panel = FloatingPanel.chatWindow()
@@ -158,10 +193,6 @@ import XCTest
         normal.orderFrontRegardless()
         try await Task.sleep(for: .milliseconds(160))
         let content = try XCTUnwrap(panel.contentView)
-        func findEditor(_ view: NSView) -> ChatTextView? {
-            if let editor = view as? ChatTextView { return editor }
-            return view.subviews.lazy.compactMap(findEditor).first
-        }
         let editor = try XCTUnwrap(findEditor(content))
         XCTAssertGreaterThan(editor.bounds.width, 150)
         let viewport = try XCTUnwrap(editor.enclosingScrollView?.contentView)
@@ -208,6 +239,114 @@ import XCTest
         }
         panel.orderOut(nil)
         XCTAssertFalse(panel.isVisible)
+    }
+
+    func testNewChatDiscardsUndoEvenWhenDraftIsEmpty() async throws {
+        _ = NSApplication.shared
+        let panel = FloatingPanel.chatWindow()
+        let chat = Chat()
+        panel.host(ChatPanel(chat: chat, settings: Settings()) {})
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        try await Task.sleep(for: .milliseconds(150))
+        let editor = try XCTUnwrap(findEditor(try XCTUnwrap(panel.contentView)))
+        XCTAssertTrue(panel.makeFirstResponder(editor))
+        editor.insertText("PRIVATE-DRAFT", replacementRange: NSRange(location: 0, length: 0))
+        editor.breakUndoCoalescing()
+        try await Task.sleep(for: .milliseconds(80))
+        editor.selectAll(nil)
+        editor.deleteBackward(nil)
+        XCTAssertTrue(chat.draft.isEmpty)
+        let undo = try XCTUnwrap(editor.undoManager)
+        XCTAssertTrue(undo.canUndo)
+        chat.clear()
+        try await Task.sleep(for: .milliseconds(100))
+        if undo.canUndo { undo.undo() }
+        XCTAssertEqual(editor.string, "")
+        XCTAssertTrue(chat.draft.isEmpty)
+        XCTAssertFalse(undo.canUndo)
+        XCTAssertFalse(undo.canRedo)
+    }
+
+    func testSyntheticMeetingInChat() async throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"],
+            Store.root.path == URL(fileURLWithPath: dir).appendingPathComponent("sandbox").path
+        else { throw XCTSkip("Set MEETING_ME_PREVIEW to an empty temporary directory") }
+        _ = NSApplication.shared
+        let session = Session()
+        session.settings.uiLanguage = .ptBR
+        session.settings.autoSummary = false
+        let panel = FloatingPanel.chatWindow()
+        let chat = Chat()
+        panel.host(SessionChat(chat: chat, session: session))
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        let content = try XCTUnwrap(panel.contentView)
+        func labels() throws -> [String: CGRect] {
+            let bitmap = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+            content.cacheDisplay(in: content.bounds, to: bitmap)
+            if let path = ProcessInfo.processInfo.environment["MEETING_ME_CHAT_PREVIEW"] {
+                try bitmap.representation(using: .png, properties: [:])?.write(
+                    to: URL(fileURLWithPath: path + (session.recording ? ".active.png" : ".idle.png")))
+            }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLanguages = ["pt-BR"]
+            request.customWords = ["Chat flutuante", "Encerrar reunião", "Gravando"]
+            try VNImageRequestHandler(cgImage: XCTUnwrap(bitmap.cgImage)).perform([request])
+            var frames: [String: CGRect] = [:]
+            for line in request.results ?? [] {
+                if let text = line.topCandidates(1).first?.string {
+                    // Vision may read an adjacent SF Symbol as punctuation.
+                    let label = text.drop(while: { !$0.isLetter })
+                    frames[String(label)] = line.boundingBox
+                }
+            }
+            return frames
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertNotNil(findEditor(content))
+        let idle = try labels()
+        XCTAssertNotNil(idle["Chat flutuante"])
+        XCTAssertNil(idle["Gravando"])
+        XCTAssertNil(idle["Encerrar reunião"])
+        session.lines = [Line(time: 1, speaker: "Demo", text: "MEETING-ONLY")]
+        session.recording = true
+        chat.draft = "CHAT-ONLY"
+        try await Task.sleep(for: .milliseconds(180))
+        XCTAssertFalse(chat.sending)
+        XCTAssertTrue(chat.history.isEmpty)
+        chat.send(settings: session.settings) { prompt, image, _ in
+            XCTAssertEqual(prompt.user, "CHAT-ONLY")
+            XCTAssertTrue(prompt.prior.isEmpty)
+            XCTAssertFalse(prompt.system.contains("MEETING-ONLY"))
+            XCTAssertNil(image)
+            return "DEMO-REPLY"
+        }
+        try await settle(chat)
+        XCTAssertEqual(session.lines.map(\.text), ["MEETING-ONLY"])
+        XCTAssertTrue(session.recording)
+        try await Task.sleep(for: .milliseconds(100))
+        let active = try labels()
+        XCTAssertNotNil(active["Gravando"])
+        let end = try XCTUnwrap(active["Encerrar reunião"], "Missing end button in \(active.keys)")
+        let point = NSPoint(x: end.midX * content.bounds.width, y: end.midY * content.bounds.height)
+        func click(_ type: NSEvent.EventType) throws -> NSEvent {
+            try XCTUnwrap(
+                NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: panel.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 1))
+        }
+        panel.sendEvent(try click(.leftMouseDown))
+        panel.sendEvent(try click(.leftMouseUp))
+        for _ in 0..<100 where session.recording { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertFalse(session.recording)
+        let stopped = try labels()
+        XCTAssertNotNil(stopped["DEMO-REPLY"])
+        XCTAssertNil(stopped["Gravando"])
+        XCTAssertNil(stopped["Encerrar reunião"])
+        XCTAssertNotNil(stopped["Chat flutuante"], "Observed labels: \(stopped.keys)")
+        XCTAssertEqual(chat.history.last?.answer, "DEMO-REPLY")
     }
 
     func testLiveChatWhenEnabled() async throws {
