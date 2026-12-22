@@ -6,18 +6,17 @@ enum Store {
     static let root: URL = {
         #if DEBUG
             if AudioCheck.enabled { return AudioCheck.scratch }
-            if let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"]
-                ?? ProcessInfo.processInfo.environment["MEETING_ME_SHOWCASE"]
-            {
+            if let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"] {
                 return URL(fileURLWithPath: dir).appendingPathComponent("sandbox")
             }
-            // Unit tests build live sessions, which persist on every change.
-            if NSClassFromString("XCTestCase") != nil {
-                atexit { try? FileManager.default.removeItem(at: Store.root) }
-                return FileManager.default.temporaryDirectory
-                    .appendingPathComponent("meeting-me-tests-\(getpid())", isDirectory: true)
-            }
         #endif
+        // Unit tests build live sessions, which persist on every change. Not DEBUG-only: optimized test
+        // builds must not reach the user's meetings either.
+        if NSClassFromString("XCTestCase") != nil {
+            atexit { try? FileManager.default.removeItem(at: Store.root) }
+            return FileManager.default.temporaryDirectory
+                .appendingPathComponent("meeting-me-tests-\(getpid())", isDirectory: true)
+        }
         return URL.documentsDirectory.appendingPathComponent("Meeting Me", isDirectory: true)
     }()
     static func prepare(_ url: URL) throws {
@@ -37,13 +36,7 @@ enum Store {
     static var preferences: URL { settingsDirectory.appendingPathComponent("settings.json") }
     static var draft: URL { settingsDirectory.appendingPathComponent("draft.json") }
     static func settings() throws -> Settings {
-        var defaults = try object(JSONEncoder().encode(Settings()))
-        let saved = try object(Data(contentsOf: preferences))
-        defaults.merge(saved) { _, value in value }
-        if saved["normalIcon"] == nil, saved["activityIcon"] as? Bool == true {
-            defaults["normalIcon"] = DockIcon.activity.rawValue
-        }
-        var decoded = try JSONDecoder().decode(Settings.self, from: encoded(defaults))
+        var decoded = try Settings.decode(Data(contentsOf: preferences))
         decoded.normalizeForPlatform()
         if decoded.asr.isOnlineService && !decoded.enabledOnlineASR.contains(decoded.asr) {
             decoded.enabledOnlineASR.append(decoded.asr)
@@ -99,7 +92,12 @@ enum Store {
     }
     static func rows<T: Decodable>(_ type: T.Type, _ name: String, _ m: Meeting) -> [T] {
         guard let data = try? Data(contentsOf: m.folder.appendingPathComponent(name + ".jsonl")) else { return [] }
-        return data.split(separator: 10).compactMap { try? JSONDecoder().decode(type, from: $0) }
+        let decoder = JSONDecoder()
+        // One array decodes far faster than thousands of documents. A raw newline never occurs inside JSON text.
+        let array = Data("[".utf8) + data.map { $0 == 10 ? 44 : $0 }.dropLast(data.last == 10 ? 1 : 0) + Data("]".utf8)
+        if let rows = try? decoder.decode([T].self, from: array) { return rows }
+        // A crash can leave a partial row. Keep every complete one.
+        return data.split(separator: 10).compactMap { try? decoder.decode(type, from: $0) }
     }
     static func transcript(_ m: Meeting) -> [Line] {
         let final = rows(Line.self, "transcript", m)

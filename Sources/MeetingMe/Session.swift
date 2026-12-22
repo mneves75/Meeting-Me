@@ -48,154 +48,39 @@ struct InactivityAutoStop {
 
 enum Page: Hashable { case home, documents, settings, history }
 @MainActor final class Session: ObservableObject {
-    @Published var settings = Settings() {
-        didSet {
-            persist { try Store.save(settings, to: Store.preferences) }
-            if settings.uiLanguage != oldValue.uiLanguage {
-                L10n.current = settings.resolvedLanguage
-                sourceCache = nil
-                targetCache = nil
-                windows?.updateLanguage()
-            }
-            if settings.mode != oldValue.mode || settings.showMic != oldValue.showMic { sourceCache = nil }
-            if settings.translationLineBreaks != oldValue.translationLineBreaks { targetCache = nil }
-            if settings.stealth != oldValue.stealth
-                || settings.zeroFocus != oldValue.zeroFocus
-                || settings.hideDockIcon != oldValue.hideDockIcon
-            {
-                windows?.privacy()
-                publishCompanionState()
-            }
-            if settings.remoteCompanionEnabled != oldValue.remoteCompanionEnabled
-                || settings.remoteCompanionBindLAN != oldValue.remoteCompanionBindLAN
-                || settings.remoteCompanionPort != oldValue.remoteCompanionPort
-            {
-                syncCompanionServer()
-            }
-            let displayChanged =
-                settings.display != oldValue.display && settings.screenWatch.targetKind == .display
-            if displayChanged || settings.screenWatch.targetKind != oldValue.screenWatch.targetKind {
-                screenTargetChanged()
-            }
-            if settings.screenResearch != oldValue.screenResearch { research.contextChanged() }
-            if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
-            if settings.asr != oldValue.asr { prepareMLX() }
-            if settings.translator != oldValue.translator
-                || settings.micTranslator != oldValue.micTranslator
-                || settings.translateMic != oldValue.translateMic
-                || settings.mode != oldValue.mode
-            {
-                prepareHyMT()
-            }
-            if settings.bindings != oldValue.bindings || settings.hotkeys != oldValue.hotkeys
-                || settings.shortcutStyle != oldValue.shortcutStyle
-                || settings.hideKey != oldValue.hideKey || settings.hideModifiers != oldValue.hideModifiers
-            {
-                windows?.registerShortcuts()
-            }
-            if settings.minimumPanelWidth != oldValue.minimumPanelWidth || settings.lines != oldValue.lines
-                || settings.translatedLines != oldValue.translatedLines
-                || settings.subtitleLines != oldValue.subtitleLines
-                || settings.subtitleTranslatedLines != oldValue.subtitleTranslatedLines
-                || settings.fontSize != oldValue.fontSize
-                || settings.subtitleFontSize != oldValue.subtitleFontSize
-                || settings.windowTranslation != oldValue.windowTranslation
-                || settings.translator != oldValue.translator
-            {
-                windows?.sizePanels()
-            }
-            if settings.normalIcon != oldValue.normalIcon || settings.stealthIcon != oldValue.stealthIcon {
-                windows?.updateIcon()
-            }
-            if settings.subtitles != oldValue.subtitles && recording {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.recording else { return }
-                    self.windows?.switchOverlay()
-                }
-            }
-            if (settings.translationVisible != oldValue.translationVisible
-                || settings.translator != oldValue.translator
-                || settings.micTranslator != oldValue.micTranslator
-                || settings.translateMic != oldValue.translateMic
-                || settings.source != oldValue.source
-                || settings.target != oldValue.target
-                || settings.localTranslationSoftLimit != oldValue.localTranslationSoftLimit)
-                && recording && !changing
-            {
-                configureTranslation(resuming: true)
-            }
-            if settings.autoStopMinutes != oldValue.autoStopMinutes && recording {
-                noteActivity()
-            }
-            if displayChanged || settings.screenWatch.targetKind != oldValue.screenWatch.targetKind
-                || settings.screenWatch.captureMode != oldValue.screenWatch.captureMode
-            {
-                if screenWatchActive && screenWatchPhase != .pausedHidden {
-                    Task { await self.restartScreenWatcher() }
-                }
-            }
-            if settings.screenWatch.profile != oldValue.screenWatch.profile {
-                publishCompanionState()
-            }
-            if settings.screenWatch.autoPauseWhenHidden != oldValue.screenWatch.autoPauseWhenHidden {
-                let effect = screenWatchLifecycle.setAutoPauseWhenHidden(settings.screenWatch.autoPauseWhenHidden)
-                if screenWatchActive {
-                    screenWatchPhase = screenWatchLifecycle.phase
-                }
-                applyScreenWatchLifecycleEffect(effect)
-            }
-            if settings.ragModuleEnabled != oldValue.ragModuleEnabled {
-                if !settings.ragModuleEnabled {
-                    ragSearch = false
-                    Task { await rag.shutdown() }
-                } else {
-                    rag.refresh(settings: settings)
-                }
-            }
-            if !settings.showsDocumentsTab && page == .documents {
-                page = .home
-            }
-            if (settings.ragEmbeddingModel != oldValue.ragEmbeddingModel || settings.ragChunking != oldValue.ragChunking) && settings.ragModuleEnabled {
-                rag.refresh(settings: settings)
-            }
-            if active && !changing && (settings.mic != oldValue.mic || settings.directMic != oldValue.directMic) {
-                directMic = settings.directMic; restart(.mic)
-            }
-        }
-    }
-    @Published var draft = Meeting() { didSet { persist { try Store.save(draft, to: Store.draft) } } }
+    @Published var settings = Settings() { didSet { settingsChanged(from: oldValue) } }
+    @Published var draft = Meeting() { didSet { save(.draft) } }
     @Published var page = Page.home
     @Published var prefTab = PrefTab.audio
     @Published var archives = [Meeting]()
     @Published var meeting: Meeting?
-    @Published var recording = false {
+    @Published private(set) var phase = MeetingPhase.idle {
         didSet {
-            if recording && !oldValue {
-                _ = screenWatchLifecycle.startRecording()
-            }
-            publishCompanionState()
+            assert(oldValue.canMove(to: phase), "\(oldValue) cannot become \(phase)")
+            if recording && oldValue.kind == nil { _ = screenWatchLifecycle.startRecording() }
         }
     }
+    var recording: Bool { phase.kind == .meeting }
+    var preview: Bool { phase.kind == .test }
+    var changing: Bool { phase.isChanging }
     @Published private(set) var savingCurrentMeeting = true
-    @Published var preview = false
-    @Published var changing = false
     @Published private(set) var currentASR = [Source: ASR]()
-    @Published var levels = [Source: Double]()
-    @Published var elapsed = 0.0
+    let meters = Meters()
+    private var elapsed = 0.0
     @Published var silent = [Source]()
-    @Published var lines = [Line]() { didSet { sourceCache = nil; publishCompanionState() } }
-    @Published var translations = [Line]() { didSet { targetCache = nil; publishCompanionState() } }
-    @Published var pending = [Source: Line]() { didSet { sourceCache = nil; publishCompanionState() } }
-    @Published var translating = [Source: Line]() { didSet { targetCache = nil; publishCompanionState() } }
+    @Published var lines = [Line]() { didSet { sourceCache = nil } }
+    @Published var translations = [Line]() { didSet { targetCache = nil } }
+    @Published var pending = [Source: Line]() { didSet { sourceCache = nil } }
+    @Published var translating = [Source: Line]() { didSet { targetCache = nil } }
     @Published var collapsed = false { didSet { windows?.sizePanels() } }
     @Published var passThrough = false
-    @Published var webSearch = false { didSet { publishCompanionState() } }
-    @Published var ragSearch = false { didSet { publishCompanionState() } }
-    @Published var conceptWatchActive = false { didSet { publishCompanionState() } }
-    @Published var conceptCards = [ConceptCard]() { didSet { publishCompanionState() } }
-    @Published var streamingQuestion = "" { didSet { publishCompanionState() } }
-    @Published var streamingAnswer = "" { didSet { publishCompanionState() } }
-    @Published var streamingModel = "" { didSet { publishCompanionState() } }
+    @Published var webSearch = false
+    @Published var ragSearch = false
+    @Published var conceptWatchActive = false
+    @Published var conceptCards = [ConceptCard]()
+    @Published var streamingQuestion = ""
+    @Published var streamingAnswer = ""
+    @Published var streamingModel = ""
     @Published var screenWatchActive = false {
         didSet {
             if screenWatchActive != screenWatchLifecycle.watchActive {
@@ -209,12 +94,11 @@ enum Page: Hashable { case home, documents, settings, history }
                     _ = screenWatchLifecycle.disableWatch()
                 }
             }
-            publishCompanionState()
         }
     }
-    @Published var screenWatchPhase: ScreenWatchPhase = .off { didSet { publishCompanionState() } }
-    @Published var screenInsight: ScreenInsight? { didSet { publishCompanionState() } }
-    @Published var slideTimeline = [SlideKeyframe]() { didSet { publishCompanionState() } }
+    @Published var screenWatchPhase: ScreenWatchPhase = .off
+    @Published var screenInsight: ScreenInsight?
+    @Published var slideTimeline = [SlideKeyframe]()
     @Published var availableWindows = [ShareableWindowInfo]()
     @Published var selectedWindowInfo: ShareableWindowInfo? {
         didSet { if selectedWindowInfo?.id != oldValue?.id { screenTargetChanged() } }
@@ -239,7 +123,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private var screenWatchTask: Task<Void, Never>?
     private var screenWatchTaskID: UUID?
     private var lastCapturedFrame: CapturedScreenFrame?
-    private var screenWatchLifecycle = ScreenWatchLifecycleState()
+    private(set) var screenWatchLifecycle = ScreenWatchLifecycleState()
     private var screenWatchPausedForHide: Bool { screenWatchLifecycle.pausedForHide }
     private var conceptGate = ConceptWatchGate()
     private var conceptBufferedText = ""
@@ -250,6 +134,7 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published private(set) var companionPort: UInt16?
     @Published private(set) var companionError = ""
     @Published private(set) var companionTokenVersion = 0
+    private var companionChanges: AnyCancellable?
     private var companionBroadcastTask: Task<Void, Never>?
     private var companionStartTask: Task<Void, Never>?
     private var companionStartGeneration = UUID()
@@ -518,7 +403,7 @@ enum Page: Hashable { case home, documents, settings, history }
     }
     func researchConcept(_ card: ConceptCard) {
         guard recording else { return }
-        proposeResearch(card.searchQuery.clean.isEmpty ? card.term : card.searchQuery)
+        proposeResearch(card.researchQuery)
     }
 
     // MARK: - Screen research
@@ -667,7 +552,7 @@ enum Page: Hashable { case home, documents, settings, history }
 
     func researchScreenInsight() {
         guard recording, let insight = screenInsight else { return }
-        proposeResearch(insight.searchQuery.clean.isEmpty ? insight.headline : insight.searchQuery)
+        proposeResearch(insight.researchQuery)
     }
 
     func askAboutSlide(_ keyframe: SlideKeyframe) {
@@ -1089,7 +974,6 @@ enum Page: Hashable { case home, documents, settings, history }
     private var lastCheckpoint = -1
     private var previousDraft = [Line]()
     private var changeObserver: NSObjectProtocol?
-    // Audio meters update continuously. Only rebuild a caption history when its text changes.
     private var sourceCache: String?, targetCache: String?
     var sourceText: String {
         if let sourceCache { return sourceCache }
@@ -1113,11 +997,11 @@ enum Page: Hashable { case home, documents, settings, history }
         guard settings.mode == .both && !settings.showMic else { return timeline }
         return timeline.filter { !Mode.allBothMicSpeakers.contains($0.speaker) }
     }
-    @Published var replies = [Reply]() { didSet { publishCompanionState() } }
+    @Published var replies = [Reply]()
     @Published var question = "" {
         didSet { if recording && question != oldValue && !question.isEmpty { noteActivity() } }
     }
-    @Published var progress = "" { didSet { publishCompanionState() } }
+    @Published var progress = ""
     @Published var notices = [String]()
     weak var windows: Windows?
     private var origin = 0.0, heard = [Source: Double](), received = [Source: Double]()
@@ -1127,7 +1011,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private var captions = [Source: Captions](), generation = UUID()
     private var questionTask: Task<Void, Never>?, requestID = UUID()
     private var timer: Timer?
-    var active: Bool { recording || preview }
+    var active: Bool { phase.kind != nil }
     var timeline: [Line] { ordered(lines + Array(pending.values)) }
     var busy: Bool { !progress.isEmpty }
     init() {
@@ -1151,7 +1035,8 @@ enum Page: Hashable { case home, documents, settings, history }
             return try await rag.retrieveForChat(question: query, projectID: project, settings: settings).snippets
         }
         research.onAnswer = { [weak self] in self?.addResearchReply($0, $1, $2) }
-        configureCompanionHandlers()
+        companion.setHandler { [weak self] in self?.perform($0) ?? .conflict("unavailable") }
+        companionChanges = objectWillChange.merge(with: research.objectWillChange).sink { [weak self] in self?.publishCompanionState() }
         refresh()
         if settings.remoteCompanionEnabled {
             syncCompanionServer()
@@ -1167,88 +1052,6 @@ enum Page: Hashable { case home, documents, settings, history }
         let token = companion.authToken
         guard !token.isEmpty else { return nil }
         return "\(base)/#token=\(token)"
-    }
-    private func configureCompanionHandlers() {
-        companion.setHandlers(
-            CompanionHandlers(
-                onAsk: { [weak self] payload in
-                    await MainActor.run { [weak self] in
-                        guard let self else { return .conflict("unavailable") }
-                        guard self.recording else { return .conflict("not_recording") }
-                        guard !self.busy else { return .conflict("busy") }
-                        self.ask(
-                            .chat,
-                            overrideQuestion: payload.question,
-                            forceWebSearch: payload.webSearch == true,
-                            forceRAGSearch: payload.ragSearch == true
-                        )
-                        return .accepted
-                    }
-                },
-                onAction: { [weak self] action in
-                    await MainActor.run { [weak self] in
-                        guard let self else { return .conflict("unavailable") }
-                        switch action {
-                        case .explainConcept:
-                            guard self.recording else { return .conflict("not_recording") }
-                            guard !self.busy else { return .conflict("busy") }
-                            self.ask(.explainConcept)
-                        case .webResearch:
-                            guard self.recording else { return .conflict("not_recording") }
-                            guard !self.busy else { return .conflict("busy") }
-                            self.ask(.webResearch)
-                        case .explainSlide:
-                            guard self.recording else { return .conflict("not_recording") }
-                            guard !self.busy else { return .conflict("busy") }
-                            self.ask(.explainSlide)
-                        case .recap:
-                            guard self.recording else { return .conflict("not_recording") }
-                            guard !self.busy else { return .conflict("busy") }
-                            self.ask(.recap)
-                        case .summary:
-                            guard self.recording else { return .conflict("not_recording") }
-                            guard !self.busy else { return .conflict("busy") }
-                            self.ask(.summary)
-                        case .toggleHidden:
-                            guard self.windows?.sharingLocked != true else { return .conflict("sharing_locked") }
-                            self.windows?.toggleHidden()
-                        case .toggleWeb:
-                            guard self.recording else { return .conflict("not_recording") }
-                            self.toggleWebSearch()
-                        case .toggleRAG:
-                            guard self.recording else { return .conflict("not_recording") }
-                            self.toggleRAGSearch()
-                        case .toggleConceptWatch:
-                            guard self.recording else { return .conflict("not_recording") }
-                            self.toggleConceptWatch()
-                        case .toggleZeroFocus:
-                            self.windows?.toggleZeroFocus()
-                        case .toggleScreenWatch:
-                            guard self.recording else { return .conflict("not_recording") }
-                            self.toggleScreenWatch()
-                        case .cycleScreenProfile:
-                            self.cycleScreenProfile()
-                        case .cancelAsk:
-                            self.cancelQuestion()
-                        case .analyzeScreenNow:
-                            guard self.recording else { return .conflict("not_recording") }
-                            self.analyzeScreenNow()
-                        }
-                        return .accepted
-                    }
-                },
-                onDismissConcept: { [weak self] id in
-                    await MainActor.run { [weak self] in
-                        self?.dismissConcept(id)
-                    }
-                },
-                onDismissScreenInsight: { [weak self] in
-                    await MainActor.run { [weak self] in
-                        self?.dismissScreenInsight()
-                    }
-                }
-            )
-        )
     }
     func syncCompanionServer() {
         guard settings.remoteCompanionEnabled else {
@@ -1273,7 +1076,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 self.companionRunning = true
                 self.companionPort = bound
                 self.companionTokenVersion &+= 1
-                self.companion.broadcastState(self.companionSnapshot())
+                self.companion.broadcast(self.companionSnapshot())
             } catch is CancellationError {
                 return
             } catch {
@@ -1300,65 +1103,6 @@ enum Page: Hashable { case home, documents, settings, history }
         companionRunning = false
         companionPort = nil
     }
-    func companionSnapshot() -> CompanionState {
-        let tx = timeline.suffix(80).map {
-            CompanionLineDTO(id: $0.id.uuidString, time: $0.time, speaker: SpeakerLabel.display($0.speaker), text: $0.text, partial: $0.partial)
-        }
-        let trLines = ordered(translations + Array(translating.values)).suffix(40).map {
-            CompanionLineDTO(id: $0.id.uuidString, time: $0.time, speaker: SpeakerLabel.display($0.speaker), text: $0.text, partial: $0.partial)
-        }
-        let concepts = conceptCards.map {
-            CompanionConceptDTO(id: $0.id.uuidString, term: $0.term, summary: $0.summary, whyItMatters: $0.whyItMatters, searchQuery: $0.searchQuery, model: $0.model)
-        }
-        let replyItems = replies.suffix(30).map {
-            CompanionReplyDTO(id: $0.id.uuidString, question: $0.question, answer: $0.answer, model: $0.model)
-        }
-        let insightDTO = screenInsight.map {
-            CompanionScreenInsightDTO(
-                id: $0.id.uuidString,
-                headline: $0.headline,
-                bullets: $0.bullets,
-                suggestedQuestion: $0.suggestedQuestion,
-                searchQuery: $0.searchQuery,
-                profile: $0.profile.rawValue,
-                lod: $0.lod.rawValue,
-                model: $0.model
-            )
-        }
-        let slidesDTO = slideTimeline.map {
-            CompanionSlideDTO(
-                id: $0.id.uuidString,
-                timestamp: $0.timestamp,
-                title: $0.title,
-                ocrSummary: String($0.ocrSummary.prefix(240)),
-                insightHeadline: $0.insightHeadline
-            )
-        }
-        return CompanionState(
-            recording: recording,
-            stealth: settings.stealth,
-            zeroFocus: settings.zeroFocus,
-            overlayHidden: windows?.isOverlayHidden ?? false,
-            webSearch: webSearch,
-            ragSearch: ragSearch,
-            conceptWatch: conceptWatchActive,
-            busy: busy,
-            progress: progress,
-            streamingQuestion: streamingQuestion,
-            streamingAnswer: streamingAnswer,
-            streamingModel: streamingModel,
-            screenWatchActive: screenWatchActive,
-            screenWatchPhase: screenWatchPhase.rawValue,
-            screenWatchProfile: settings.screenWatch.profile.rawValue,
-            screenInsight: insightDTO,
-            slideTimeline: slidesDTO,
-            lang: lang.localeIdentifier,
-            transcript: Array(tx),
-            translations: Array(trLines),
-            concepts: concepts,
-            replies: Array(replyItems)
-        )
-    }
     func publishCompanionState() {
         guard companionRunning, companionBroadcastTask == nil else { return }
         companionBroadcastTask = Task { @MainActor [weak self] in
@@ -1366,7 +1110,7 @@ enum Page: Hashable { case home, documents, settings, history }
             guard !Task.isCancelled, let self else { return }
             self.companionBroadcastTask = nil
             guard self.companionRunning else { return }
-            self.companion.broadcastState(self.companionSnapshot())
+            self.companion.broadcast(self.companionSnapshot())
         }
     }
     func toggleTranslation() {
@@ -1398,6 +1142,23 @@ enum Page: Hashable { case home, documents, settings, history }
         }
         settings = next
     }
+    private enum Savable { case settings, draft }
+    private var unsaved = Set<Savable>()
+    /// Writes once per burst of changes: a slider or a text field changes many times a second, and a draft carries
+    /// the text of its attachments.
+    private func save(_ item: Savable) {
+        guard unsaved.insert(item).inserted, unsaved.count == 1 else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            self?.saveNow()
+        }
+    }
+    func saveNow() {
+        let items = unsaved
+        unsaved = []
+        if items.contains(.settings) { persist { try Store.save(settings, to: Store.preferences) } }
+        if items.contains(.draft) { persist { try Store.save(draft, to: Store.draft) } }
+    }
     func persist(_ work: () throws -> Void) {
         do { try work() } catch {
             warn(tr("保存失败 · ", en: "Save failed · ", fr: "Échec de l'enregistrement · ", es: "Error al guardar · ", in: lang) + error.localizedDescription)
@@ -1413,6 +1174,94 @@ enum Page: Hashable { case home, documents, settings, history }
         if !notices.contains(text) { notices.append(text); if notices.count > 8 { notices.removeFirst() } }
     }
     func refresh() { do { archives = try Store.meetings() } catch { warn(error.localizedDescription) } }
+    private func settingsChanged(from oldValue: Settings) {
+        func changed<each Value: Equatable>(_ path: repeat KeyPath<Settings, each Value>) -> Bool {
+            for path in repeat each path {
+                if settings[keyPath: path] != oldValue[keyPath: path] { return true }
+            }
+            return false
+        }
+        save(.settings)
+        if changed(\.uiLanguage) {
+            L10n.current = settings.resolvedLanguage
+            sourceCache = nil
+            targetCache = nil
+            windows?.updateLanguage()
+        }
+        if changed(\.mode, \.showMic) { sourceCache = nil }
+        if changed(\.translationLineBreaks) { targetCache = nil }
+        if changed(\.stealth, \.zeroFocus, \.hideDockIcon) {
+            windows?.privacy()
+        }
+        if changed(\.remoteCompanionEnabled, \.remoteCompanionBindLAN, \.remoteCompanionPort) {
+            syncCompanionServer()
+        }
+        if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
+        if changed(\.asr) { prepareMLX() }
+        if changed(\.translator, \.micTranslator, \.translateMic, \.mode) {
+            prepareHyMT()
+        }
+        if changed(\.bindings, \.hotkeys, \.shortcutStyle, \.hideKey, \.hideModifiers) {
+            windows?.registerShortcuts()
+        }
+        if changed(
+            \.minimumPanelWidth, \.lines, \.translatedLines, \.subtitleLines, \.subtitleTranslatedLines, \.fontSize,
+            \.subtitleFontSize, \.windowTranslation, \.translator)
+        {
+            windows?.sizePanels()
+        }
+        if changed(\.normalIcon, \.stealthIcon) {
+            windows?.updateIcon()
+        }
+        if changed(\.subtitles) && recording {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.recording else { return }
+                self.windows?.switchOverlay()
+            }
+        }
+        if recording, !changing,
+            changed(
+                \.translationVisible, \.translator, \.micTranslator, \.translateMic, \.source, \.target,
+                \.localTranslationSoftLimit)
+        {
+            configureTranslation(resuming: true)
+        }
+        if changed(\.autoStopMinutes) && recording {
+            noteActivity()
+        }
+        let displayChanged = settings.screenWatch.targetKind == .display && changed(\.display)
+        if displayChanged || changed(\.screenWatch.targetKind) { screenTargetChanged() }
+        if changed(\.screenResearch) { research.contextChanged() }
+        if screenWatchActive, screenWatchPhase != .pausedHidden,
+            displayChanged || changed(\.screenWatch.targetKind, \.screenWatch.captureMode)
+        {
+            Task { await self.restartScreenWatcher() }
+        }
+        if changed(\.screenWatch.autoPauseWhenHidden) {
+            let effect = screenWatchLifecycle.setAutoPauseWhenHidden(settings.screenWatch.autoPauseWhenHidden)
+            if screenWatchActive {
+                screenWatchPhase = screenWatchLifecycle.phase
+            }
+            applyScreenWatchLifecycleEffect(effect)
+        }
+        if changed(\.ragModuleEnabled) {
+            if !settings.ragModuleEnabled {
+                ragSearch = false
+                Task { await rag.shutdown() }
+            } else {
+                rag.refresh(settings: settings)
+            }
+        }
+        if !settings.showsDocumentsTab && page == .documents {
+            page = .home
+        }
+        if settings.ragModuleEnabled, changed(\.ragEmbeddingModel, \.ragChunking) {
+            rag.refresh(settings: settings)
+        }
+        if active, !changing, changed(\.mic, \.directMic) {
+            directMic = settings.directMic; restart(.mic)
+        }
+    }
     func removeMeetings(_ items: [Meeting], trashFiles: Bool) {
         guard !items.isEmpty else { return }
         guard !active, !changing, !importing, !busy else {
@@ -1439,31 +1288,11 @@ enum Page: Hashable { case home, documents, settings, history }
         if removedCount > 0 {
             flash(
                 trashFiles
-                    ? tr("已将 \(removedCount) 个会议文件夹移到废纸篓", en: "Moved \(removedCount) meeting folders to Trash", fr: "\(removedCount) dossier(s) déplacé(s) dans la Corbeille", es: "Se movieron \(removedCount) carpetas a la Papelera", in: lang)
-                    : tr("已从历史移除 \(removedCount) 条记录，文件保存在原目录", en: "Removed \(removedCount) records from history; files kept on disk", fr: "\(removedCount) réunion(s) retirée(s) de l'historique ; fichiers conservés", es: "Se quitaron \(removedCount) registros del historial; archivos conservados", in: lang))
+                    ? tr("已移到废纸篓：", en: "Moved to Trash: ", fr: "Déplacé dans la Corbeille : ", es: "Movido a la Papelera: ", pt: "Movido para a Lixeira: ", in: lang) + "\(removedCount)"
+                    : tr("已从历史移除（文件保留）：", en: "Removed from history, files kept: ", fr: "Retiré de l'historique, fichiers conservés : ", es: "Quitado del historial, archivos conservados: ", pt: "Removido do histórico, arquivos mantidos: ", in: lang) + "\(removedCount)")
         }
         if !failures.isEmpty {
             warn(tr("部分删除失败 · ", en: "Some deletions failed · ", fr: "Certaines suppressions ont échoué · ", es: "Algunas eliminaciones fallaron · ", in: lang) + failures.prefix(2).joined(separator: " / "))
-        }
-    }
-    func removeMeeting(_ item: Meeting, trashFiles: Bool) {
-        guard !active, !changing, !importing, !busy else {
-            warn(tr("请等待当前任务结束后删除。", en: "Wait for the current task to finish before deleting.", fr: "Attends la fin de la tâche en cours avant de supprimer.", es: "Espera a que termine la tarea actual antes de eliminar.", in: lang))
-            return
-        }
-        do {
-            try Store.removeMeeting(item, trashFiles: trashFiles)
-            if meeting?.id == item.id {
-                meeting = nil; detail = false; lines = []; translations = []; replies = []
-                pending = [:]; translating = [:]; question = ""
-            }
-            refresh()
-            flash(
-                trashFiles
-                    ? tr("会议文件夹已移到废纸篓", en: "Meeting folder moved to Trash", fr: "Dossier de réunion déplacé dans la Corbeille", es: "Carpeta de reunión movida a la Papelera", in: lang)
-                    : tr("已从历史移除，文件保存在原目录", en: "Removed from history; files kept on disk", fr: "Retiré de l'historique ; fichiers conservés sur le disque", es: "Eliminado del historial; archivos conservados en disco", in: lang))
-        } catch {
-            warn(tr("删除失败 · ", en: "Delete failed · ", fr: "Échec de la suppression · ", es: "Error al eliminar · ", in: lang) + error.localizedDescription)
         }
     }
     func open(_ m: Meeting) {
@@ -1502,10 +1331,12 @@ enum Page: Hashable { case home, documents, settings, history }
             return
         }
         guard !active, !changing, !importing else { return }
-        changing = true; defer { changing = false }
+        phase = .preparing
+        defer { if phase == .preparing { phase = .idle } }
+        let kind = test ? MeetingPhase.Kind.test : .meeting
         let s = settings
         currentASR = [:]
-        notices = []; levels = [:]; silent = []; elapsed = 0; heard = [:]; received = [:]
+        notices = []; meters.reset(); silent = []; elapsed = 0; heard = [:]; received = [:]
         if s.mode.sources.contains(.mic), !(await AVCaptureDevice.requestAccess(for: .audio)) {
             warn(tr(
                 "未获麦克风权限，请在系统设置的「隐私与安全性」中允许 Meeting Me。",
@@ -1535,14 +1366,14 @@ enum Page: Hashable { case home, documents, settings, history }
             }
             cancelQuestion(); meeting = m; lines = []; translations = []; replies = []; pending = [:];
             translating = [:]; question = ""
-            recording = true; windows?.registerShortcuts()
+            phase = .opening(kind); windows?.registerShortcuts()
             if s.asr == .nemo { preparation.prepare() }
             if s.asr.localModel != nil { prepareMLX() }
             if usesHyMTTranslator && HyMTLocal.ready { prepareHyMT() }
             await GoogleAuth.shared.reset()
             configureTranslation(resuming: false)
         } else {
-            preview = true
+            phase = .opening(kind)
         }
         do {
             signatures = [:]; retries = [:]; switching = []; queuedRestarts = []; probing = []; unstable = [:];
@@ -1610,6 +1441,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 Task { @MainActor in self?.tick() }
             }
             if let timer { RunLoop.main.add(timer, forMode: .common) }
+            phase = .running(kind)
             if !test {
                 if savingCurrentMeeting { draft = Meeting() }
                 if settings.ragModuleEnabled {
@@ -1618,7 +1450,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 } else {
                     ragSearch = false
                 }
-                windows?.showOverlay()
+                windows?.startedMeeting()
             }
         } catch {
             warn(error.localizedDescription)
@@ -1721,9 +1553,9 @@ enum Page: Hashable { case home, documents, settings, history }
                 }
             })
     }
-    private func receive(_ src: Source, _ frame: Frame) {
+    func receive(_ src: Source, _ frame: Frame) {
         let rms = frame.data.level
-        levels[src] = min(1, max(0, (20 * log10(max(0.00001, rms)) + 60) / 54))
+        meters.set(min(1, max(0, (20 * log10(max(0.00001, rms)) + 60) / 54)), for: src)
         received[src] = frame.end
         if rms > 0.002 { heard[src] = frame.end }
         if src == .mic { observeMicrophone(rms, start: frame.start, end: frame.end) }
@@ -1742,8 +1574,12 @@ enum Page: Hashable { case home, documents, settings, history }
     func tick() {
         guard active else { return }
         elapsed = ProcessInfo.processInfo.systemUptime - origin
-        for src in devices.keys where elapsed - (received[src] ?? 0) > 1 { levels[src] = 0 }
-        silent = devices.keys.filter { elapsed - (heard[$0] ?? 0) >= Double(settings.silence) }
+        meters.set(elapsed: elapsed)
+        for src in devices.keys where elapsed - (received[src] ?? 0) > 1 { meters.set(0, for: src) }
+        let quiet = Source.allCases.filter {
+            devices[$0] != nil && elapsed - (heard[$0] ?? 0) >= Double(settings.silence)
+        }
+        if silent != quiet { silent = quiet }
         if recording, savingCurrentMeeting, let m = meeting, Int(elapsed) != lastCheckpoint {
             lastCheckpoint = Int(elapsed)
             let current = ordered(Array(pending.values))
@@ -1863,9 +1699,11 @@ enum Page: Hashable { case home, documents, settings, history }
     }
     func stop(autoStopped: Bool = false) async {
         guard active, !changing else { return }
-        changing = true; await shutdown(autoStopped: autoStopped); changing = false
+        await shutdown(autoStopped: autoStopped)
     }
     private func shutdown(autoStopped: Bool = false) async {
+        guard let kind = phase.kind else { return }
+        phase = .closing(kind)
         let wasRecording = recording, wasSaved = savingCurrentMeeting, end = Date()
         autoStopRemaining = nil; webSearch = false; ragSearch = false
         conceptWatchActive = false; conceptWatchTask?.cancel(); conceptWatchTask = nil; conceptWatchTaskID = nil
@@ -1900,7 +1738,7 @@ enum Page: Hashable { case home, documents, settings, history }
         for (src, line) in pending { transcript(src, line.text, line.time, true) }
         for (src, line) in translating { caption(src, line.text, line.time, true) }
         workers.removeAll(); captions.removeAll(); generation = UUID(); translationEpoch = UUID()
-        preview = false; recording = false; windows?.registerShortcuts(); silent = []; levels = [:]
+        phase = .idle; windows?.registerShortcuts(); silent = []; meters.reset()
         if wasRecording {
             if wasSaved {
                 meeting?.end = end; lines = ordered(lines); translations = ordered(translations)
@@ -2143,3 +1981,20 @@ func connectWithDeadline(seconds: Double = 7, _ work: @escaping () async throws 
     defer { operation.cancel(); timeout.cancel() }
     try await gate.wait()
 }
+
+#if DEBUG
+    extension Session {
+        /// Puts the session in or out of a meeting without opening audio devices, for tests.
+        func simulate(_ kind: MeetingPhase.Kind?) {
+            guard phase.kind != kind else { return }
+            if let old = phase.kind {
+                phase = .closing(old)
+                phase = .idle
+            }
+            guard let kind else { return }
+            phase = .preparing
+            phase = .opening(kind)
+            phase = .running(kind)
+        }
+    }
+#endif

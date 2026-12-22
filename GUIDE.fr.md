@@ -2,7 +2,7 @@
 
 [简体中文](GUIDE.md) · [English](GUIDE.en.md) · Français · [Español](GUIDE.es.md) · [← Retour au README](README.fr.md)
 
-## Chat flottant · v2.7.1 (build 21)
+## Chat flottant · v2.9.0 (build 23)
 
 Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Le modèle par défaut est **Codex App Server · `gpt-6.3-astra` · `medium`** ; le sélecteur en bas bascule vers toute route activée dans **Réglages → Modèles** (CLI local, Ollama/point de terminaison compatible OpenAI, OpenAI, Anthropic, Gemini, etc.). Saisissez ou collez du texte et **jusqu’à 4 images** avec **⌘V** (chacune devient un JPEG jusqu’à 1600 px), vérifiez les vignettes puis envoyez avec **⌘↩**. Les raccourcis **Expliquer le concept**, **Résumer la diapositive** et **Traduire en PT-BR** remplissent le prompt. Le bouton de repli transforme le panneau en barre compacte sur une ligne ; elle s’étend automatiquement pendant le streaming de la réponse puis se replie à la fin.
 

@@ -736,44 +736,6 @@ public enum RAGCatalog {
         ),
     ]
 
-    public static let onlineEmbeddingPresets: [EmbeddingModelSpec] = [
-        EmbeddingModelSpec(
-            backend: .openai,
-            modelId: "text-embedding-3-small",
-            displayName: "OpenAI · text-embedding-3-small (1536d)",
-            dimensions: 1536,
-            endpoint: "https://api.openai.com/v1/embeddings"
-        ),
-        EmbeddingModelSpec(
-            backend: .openai,
-            modelId: "text-embedding-3-large",
-            displayName: "OpenAI · text-embedding-3-large (3072d)",
-            dimensions: 3072,
-            endpoint: "https://api.openai.com/v1/embeddings"
-        ),
-        EmbeddingModelSpec(
-            backend: .gemini,
-            modelId: "gemini-embedding-001",
-            displayName: "Gemini · gemini-embedding-001 (3072d)",
-            dimensions: 3072,
-            endpoint: "https://generativelanguage.googleapis.com/v1beta"
-        ),
-        EmbeddingModelSpec(
-            backend: .openrouter,
-            modelId: "openai/text-embedding-3-small",
-            displayName: "OpenRouter · openai/text-embedding-3-small (1536d)",
-            dimensions: 1536,
-            endpoint: "https://openrouter.ai/api/v1/embeddings"
-        ),
-        EmbeddingModelSpec(
-            backend: .nvidia,
-            modelId: "nvidia/llama-3.2-nv-embedqa-1b-v2",
-            displayName: "NVIDIA NIM · nv-embedqa-1b-v2 (2048d)",
-            dimensions: 2048,
-            endpoint: "https://integrate.api.nvidia.com/v1/embeddings"
-        ),
-    ]
-
     public static let localRerankerModels: [LocalRerankerSpec] = [
         LocalRerankerSpec(
             id: "bge-reranker-v2-m3-q4",

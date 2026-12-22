@@ -44,6 +44,43 @@ import XCTest
         XCTAssertFalse(s.busy)
     }
 
+    /// A paired browser used to send the whole meeting when its "Search the web" button was tapped.
+    func testPairedBrowserSendsOnlyTheQueryAndSeesTheResult() async throws {
+        let s = session(.openai)
+        var sent = [URLRequest]()
+        var failing = true
+        s.research.search = { route, settings, query in
+            if failing { throw URLError(.timedOut) }
+            return try await Models.research(route, settings, query: query, key: "test-key") {
+                sent.append($0)
+                return Self.response(.openai, cited: true)
+            }
+        }
+        XCTAssertEqual(s.perform(.research("QUIC loss recovery")), .accepted)
+        XCTAssertEqual(s.companionSnapshot().research?.status, .searching)
+        XCTAssertEqual(s.perform(.research("another")), .conflict("research_open"), "One search at a time")
+        try await waitUntil { s.companionSnapshot().research?.status == .searchFailed }
+
+        failing = false
+        XCTAssertEqual(s.perform(.research("QUIC loss recovery")), .accepted)
+        try await waitUntil { s.companionSnapshot().replies.count == 2 }
+        let shown = s.companionSnapshot()
+        XCTAssertNil(shown.research)
+        XCTAssertEqual(shown.replies.last?.sources?.map(\.url.absoluteString), ["https://example.com/a"])
+        XCTAssertNil(shown.replies.first?.sources)
+        let body = String(decoding: try XCTUnwrap(sent.first?.httpBody), as: UTF8.self)
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertFalse(body.contains("SECRET"), body)
+
+        s.research.propose("draft")
+        s.research.edit("typed on the Mac")
+        XCTAssertEqual(s.perform(.research("QUIC")), .conflict("research_open"))
+        XCTAssertEqual(s.research.state.request?.query, "typed on the Mac")
+        s.research.dismiss()
+        s.settings.routes = []
+        XCTAssertEqual(s.perform(.research("QUIC")), .conflict("no_web_model"))
+    }
+
     func testFailureNeverTriesAnotherProvider() async throws {
         let s = session(.openai)
         s.settings.routes.append(ModelRoute(provider: .deepseek, model: "deepseek-flash", enabled: true))
@@ -330,7 +367,7 @@ import XCTest
 
     func testUnknownModeFromANewerVersionStaysOff() throws {
         let json = #"{"screenResearch":{"mode":"teleport","maxPerMinute":99,"maxPerMeeting":999}}"#
-        let settings = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        let settings = try Settings.decode(Data(json.utf8))
         XCTAssertEqual(settings.effectiveResearchMode, .off)
         XCTAssertEqual(settings.screenResearch.clampedPerMinute, 3)
         XCTAssertEqual(settings.screenResearch.clampedPerMeeting, 30)
@@ -400,7 +437,7 @@ import XCTest
         s.meeting = Meeting(title: "M", mode: .listen, context: "BACKGROUND-SECRET")
         s.lines = [Line(time: 1, speaker: "Other", text: "TRANSCRIPT-SECRET")]
         s.replies = [Reply(question: "q", answer: "ANSWER-SECRET", model: "m")]
-        s.recording = true
+        s.simulate(.meeting)
         return s
     }
 

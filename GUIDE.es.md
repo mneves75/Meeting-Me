@@ -2,7 +2,7 @@
 
 [简体中文](GUIDE.md) · [English](GUIDE.en.md) · [Français](GUIDE.fr.md) · Español · [← Volver al README](README.es.md)
 
-## Chat flotante · v2.7.1 (build 21)
+## Chat flotante · v2.9.0 (build 23)
 
 Abre **Chat flotante** en la barra lateral o el menú de Meeting Me. El modelo predeterminado es **Codex App Server · `gpt-6.3-astra` · `medium`**; el selector inferior cambia a cualquier ruta habilitada en **Ajustes → Modelos** (CLI local, Ollama/endpoint compatible con OpenAI, OpenAI, Anthropic, Gemini, etc.). Escribe o pega texto y **hasta 4 imágenes** con **⌘V** (cada una se convierte en JPEG de hasta 1600 px), revisa las miniaturas y envía con **⌘↩**. Los botones **Explicar concepto**, **Resumir diapositiva** y **Traducir a PT-BR** rellenan el prompt. El botón de plegar convierte el panel en una barra compacta de una fila; se expande automáticamente mientras llega la respuesta en streaming y vuelve a plegarse al terminar.
 

@@ -206,7 +206,7 @@ struct AudioSettings: View {
             }
             Section(tr("实时电平", en: "Live Levels", fr: "Niveaux en direct", es: "Niveles en vivo", in: l)) {
                 ForEach(s.settings.mode.sources, id: \.self) { src in
-                    Meter(s: s, src: src)
+                    Meter(meters: s.meters, src: src, lang: s.lang)
                     if s.recording {
                         LabeledContent(
                             src.label(in: l) + tr("转录", en: " ASR", fr: " · Transcription", es: " · Transcripción", in: l),

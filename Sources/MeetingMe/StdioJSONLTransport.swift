@@ -44,10 +44,6 @@ final class StdioJSONLTransport: @unchecked Sendable {
         stopSync()
     }
 
-    var transportState: StdioTransportState {
-        lock.withLock { state }
-    }
-
     var activePID: Int32? {
         lock.withLock {
             guard let proc = process, proc.isRunning else { return nil }

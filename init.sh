@@ -19,43 +19,39 @@ check_toolchain() {
 
 run_tla() {
   if ! command -v everystate >/dev/null 2>&1; then
-    echo "everystate not installed; skipping TLA+ formal checks" >&2
+    echo "everystate not installed; skipping TLA+ checks (brew install mattzcarey/tap/everystate)" >&2
     return 0
   fi
-  echo "everystate: $(everystate --version 2>&1 | head -n 1 || echo installed)"
-  for spec in specs/tla/*.tla; do
-    [[ -f "$spec" ]] || continue
-    echo "==> everystate $spec"
-    everystate -workers auto "$spec"
-  done
+  scripts/tla.py
 }
 
 case "$cmd" in
   --test|"")
     check_toolchain
-    if [[ -d specs/tla ]] && command -v everystate >/dev/null 2>&1; then
-      run_tla
-    fi
-    swift test --parallel
+    run_tla
+    scripts/test.py
     ;;
   --tla)
     run_tla
     ;;
   --lint)
-    check_toolchain
-    if swift format --version >/dev/null 2>&1; then
-      swift format lint --configuration .swift-format --recursive Sources Tests
-    else
-      echo "swift format not available; running strict compile check"
-    fi
-    swift build
+    # Layout is advisory: enforcing it would only re-wrap long lines. Every other rule must pass.
+    layout='\[(LineLength|Indentation|AddLines|RemoveLine|Spacing|SpacingComment|TrailingComma|TrailingWhitespace)\]'
+    findings=$(swift format lint --parallel --configuration .swift-format --recursive Sources Tests 2>&1)
+    problems=$(grep -vE "$layout" <<<"$findings" || true)
+    [[ -z "$problems" ]] || { echo "$problems" >&2; exit 1; }
+    echo "lint: no rule violations, $(grep -cE "$layout" <<<"$findings" || true) layout suggestions"
+    ;;
+  --windows)
+    scripts/test.py --windows
+    ;;
+  --bench)
+    scripts/test.py --bench
     ;;
   --build)
     check_toolchain
-    if [[ -d specs/tla ]] && command -v everystate >/dev/null 2>&1; then
-      run_tla
-    fi
-    swift test --parallel
+    run_tla
+    scripts/test.py
     scripts/build.sh
     ;;
   --clean)
@@ -69,7 +65,7 @@ case "$cmd" in
     echo "Cleaned Swift and Cargo build caches."
     ;;
   *)
-    echo "Usage: ./init.sh [--test|--tla|--lint|--build|--clean]" >&2
+    echo "Usage: ./init.sh [--test|--tla|--lint|--windows|--bench|--build|--clean]" >&2
     exit 2
     ;;
 esac

@@ -472,11 +472,6 @@ enum SystemCapabilities {
         if #available(macOS 26.0, *) { return true }
         return false
     }
-    /// Low-latency `Translation` strategy (`preferredStrategy: .lowLatency`) requires macOS 26.4+.
-    static var supportsLowLatencyTranslation: Bool {
-        if #available(macOS 26.4, *) { return true }
-        return false
-    }
 }
 extension ASR {
     var isLocal: Bool { self == .apple || self == .nemo || localModel != nil }
@@ -595,21 +590,6 @@ struct ScreenWatchConfig: Codable, Equatable, Sendable {
     var clampedCooldown: Int { min(max(cooldownSeconds, 5), 180) }
     var clampedDwell: Double { min(max(dwellSeconds, 0.3), 10.0) }
     var clampedBudgetPerMinute: Int { min(max(maxAnalysesPerMinute, 1), 12) }
-
-    init() {}
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .enabled) { enabled = v }
-        if let v = try c.decodeIfPresent(ScreenCaptureMode.self, forKey: .captureMode) { captureMode = v }
-        if let v = try c.decodeIfPresent(ScreenTargetKind.self, forKey: .targetKind) { targetKind = v }
-        if let v = try c.decodeIfPresent(ScreenWatchProfile.self, forKey: .profile) { profile = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .cooldownSeconds) { cooldownSeconds = v }
-        if let v = try c.decodeIfPresent(Double.self, forKey: .dwellSeconds) { dwellSeconds = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .maxAnalysesPerMinute) { maxAnalysesPerMinute = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .autoPauseWhenHidden) { autoPauseWhenHidden = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .useLowEffortForWatch) { useLowEffortForWatch = v }
-    }
 }
 
 struct Settings: Codable {
@@ -729,107 +709,6 @@ struct Settings: Codable {
     var piStrictPrivacyBlockNonZDR = false
     var screenWatch = ScreenWatchConfig()
     var screenResearch = ScreenResearchConfig()
-    init() {}
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        if let v = try c.decodeIfPresent(AppLanguage.self, forKey: .uiLanguage) { uiLanguage = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .replyLanguage) { replyLanguage = v }
-        if let v = try c.decodeIfPresent(Mode.self, forKey: .mode) { mode = v }
-        if let v = try c.decodeIfPresent(ASR.self, forKey: .asr) { asr = v }
-        if let v = try c.decodeIfPresent(Translator.self, forKey: .translator) { translator = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .mic) { mic = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .output) { output = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .speech) { speech = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .micSpeech) { micSpeech = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .source) { source = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .target) { target = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .endpoint) { endpoint = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .whisper) { whisper = v }
-        if let v = try c.decodeIfPresent([String: String].self, forKey: .providerEndpoints) { providerEndpoints = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .ollama) { ollama = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .translationModel) { translationModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .translationPrompt) { translationPrompt = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .liveModel) { liveModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .project) { project = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .sonioxModel) { sonioxModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .deepgramModel) { deepgramModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .openaiSTTModel) { openaiSTTModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .elevenlabsModel) { elevenlabsModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .azureSpeechRegion) { azureSpeechRegion = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .ibmWatsonURL) { ibmWatsonURL = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .ibmWatsonModel) { ibmWatsonModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .nvidiaRivaURL) { nvidiaRivaURL = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .nvidiaRivaModel) { nvidiaRivaModel = v }
-        if let v = try c.decodeIfPresent([ASR].self, forKey: .enabledOnlineASR) { enabledOnlineASR = v }
-        if let v = try c.decodeIfPresent([ModelRoute].self, forKey: .routes) { routes = v }
-        if let v = try c.decodeIfPresent([String: String].self, forKey: .prompts) { prompts = v }
-        if let v = try c.decodeIfPresent(UInt32.self, forKey: .display) { display = v }
-        if let v = try c.decodeIfPresent(Double.self, forKey: .opacity) { opacity = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .stealth) { stealth = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .lines) { lines = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .translatedLines) { translatedLines = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .silence) { silence = v }
-        if let v = try c.decodeIfPresent(Double.self, forKey: .fontSize) { fontSize = v }
-        if let v = try c.decodeIfPresent(Double.self, forKey: .subtitleFontSize) { subtitleFontSize = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .subtitleLines) { subtitleLines = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .subtitleTranslatedLines) { subtitleTranslatedLines = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .translationLineBreaks) { translationLineBreaks = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .autoSummary) { autoSummary = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .translateMic) { translateMic = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .showMic) { showMic = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .light) { light = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .originalImage) { originalImage = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .primaryAccount) { primaryAccount = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .useScreenAudio) { useScreenAudio = v }
-        if let v = try c.decodeIfPresent([String: Int].self, forKey: .hotkeys) { hotkeys = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .shortcutStyle) { shortcutStyle = v }
-        if let v = try c.decodeIfPresent(Translator.self, forKey: .micTranslator) { micTranslator = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .directMic) { directMic = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .subtitles) { subtitles = v }
-        if let v = try c.decodeIfPresent(DockIcon.self, forKey: .normalIcon) { normalIcon = v }
-        if let v = try c.decodeIfPresent(DockIcon.self, forKey: .stealthIcon) { stealthIcon = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .zeroFocus) { zeroFocus = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .hideDockIcon) { hideDockIcon = v }
-        if let v = try c.decodeIfPresent(ASR.self, forKey: .backupASR) { backupASR = v }
-        if let v = try c.decodeIfPresent([String: KeyBinding].self, forKey: .bindings) { bindings = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .minimumPanelWidth) { minimumPanelWidth = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .appleBackupLanguage) { appleBackupLanguage = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .hideSeconds) { hideSeconds = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .hideKey) { hideKey = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .hideModifiers) { hideModifiers = v }
-        preferredRoute = try c.decodeIfPresent(UUID.self, forKey: .preferredRoute)
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .windowTranslation) { windowTranslation = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .trashMeetingFiles) { trashMeetingFiles = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .saveListenHistory) { saveListenHistory = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .echoCancellation) { echoCancellation = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .autoStopMinutes) { autoStopMinutes = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .ragModuleEnabled) { ragModuleEnabled = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .showDocumentsWhenRAGDisabled) { showDocumentsWhenRAGDisabled = v }
-        if let v = try c.decodeIfPresent(EmbeddingModelSpec.self, forKey: .ragEmbeddingModel) { ragEmbeddingModel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .ragCustomLocalEmbeddingPath) { ragCustomLocalEmbeddingPath = v }
-        if let v = try c.decodeIfPresent(ChunkingConfig.self, forKey: .ragChunking) { ragChunking = v }
-        if let v = try c.decodeIfPresent(RerankConfig.self, forKey: .ragRerank) { ragRerank = v }
-        ragSelectedProjectID = try c.decodeIfPresent(UUID.self, forKey: .ragSelectedProjectID)
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .ragIncludePastMeetings) { ragIncludePastMeetings = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .ragDefaultOnInMeeting) { ragDefaultOnInMeeting = v }
-        if let v = try c.decodeIfPresent(ConceptWatchConfig.self, forKey: .conceptWatch) { conceptWatch = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .remoteCompanionEnabled) { remoteCompanionEnabled = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .remoteCompanionBindLAN) { remoteCompanionBindLAN = v }
-        if let v = try c.decodeIfPresent(UInt16.self, forKey: .remoteCompanionPort) { remoteCompanionPort = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .autoCheckUpdates) { autoCheckUpdates = v }
-        if let v = try c.decodeIfPresent(Int.self, forKey: .localTranslationSoftLimit) { localTranslationSoftLimit = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .codexBinaryPath) { codexBinaryPath = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .codexUseAutoHome) { codexUseAutoHome = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .codexCustomHome) { codexCustomHome = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .codexReasoningEffort) { codexReasoningEffort = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .codexWatchEffort) { codexWatchEffort = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .piBinaryPath) { piBinaryPath = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .piThinkingLevel) { piThinkingLevel = v }
-        if let v = try c.decodeIfPresent(String.self, forKey: .piWatchThinkingLevel) { piWatchThinkingLevel = v }
-        if let v = try c.decodeIfPresent(Bool.self, forKey: .piStrictPrivacyBlockNonZDR) { piStrictPrivacyBlockNonZDR = v }
-        if let v = try c.decodeIfPresent(ScreenWatchConfig.self, forKey: .screenWatch) { screenWatch = v }
-        if let v = try c.decodeIfPresent(ScreenResearchConfig.self, forKey: .screenResearch) { screenResearch = v }
-    }
     var clampedLocalTranslationSoftLimit: Int { min(max(localTranslationSoftLimit, 120), 600) }
     var showsDocumentsTab: Bool { ragModuleEnabled || showDocumentsWhenRAGDisabled }
     var shouldSaveCurrentMeeting: Bool { mode != .listen || saveListenHistory }

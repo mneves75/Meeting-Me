@@ -1,4 +1,42 @@
-# Meeting Me v2.7.0 · build 20
+# Meeting Me v2.9.0 · build 23
+
+Goal: help with what is on the screen without sending the meeting to a search provider. Behaviour, design and limits are in
+[docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md); checks and their results are in [tests.json](tests.json).
+
+- [x] Research carries one reviewed query to one provider, and only cited pages count as sources
+- [x] A result is accepted only for the slide, window and settings that asked for it
+- [x] Automatic modes: off, suggest, local documents, web; explicit budget and state machine with a TLA+ model
+- [x] Open questions
+- [x] The paired phone uses the same path
+
+## Previous: v2.8.0 · build 22
+
+Goal: less lag, fewer bytes on the wire, less code, faster checks, without losing a feature. Every claim is measured
+with `scripts/test.py --bench` (two-hour synthetic meeting, optimized build) before and after. Raw numbers live in
+[docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
+
+### Plan
+
+| # | Work | Why | Done when |
+|---|---|---|---|
+| 1 | Tests never touch real user data; one process per test class | Every run since v2.1 overwrote the user's `settings.json` | Isolation test red, then green; optimized builds covered too |
+| 2 | Dependencies to the newest safe release | Requested | Lockfile, pins and Actions bumped; each verified by running it |
+| 3 | Audio meters leave `Session` | Each 100 ms audio chunk re-rendered every window | Session invalidations during audio near 0 |
+| 4 | Timeline stays sorted; settings and draft writes coalesce; meeting files decode once | O(n) work per partial, per keystroke, per slider step | Bench lines drop, order property test holds |
+| 5 | Companion protocol v2: one compressed stream, per-client diffs, backpressure | The full 80-line transcript was resent 8 times a second | At least 50% fewer bytes in the live-minute bench |
+| 6 | Companion UI: keyed rendering, then break-ui, fix-layout-shift, mobile-native, review-animations, emil-design-eng | Buttons were rebuilt under the finger; iOS zoomed on focus | CLS 0 on slow network at phone and desktop widths, before and after interaction |
+| 7 | Explicit state machines and TLA+ models: meeting lifecycle, companion stream | Four booleans allowed impossible combinations | everystate exhausts each model; each model has a mutation that fails |
+| 8 | Past bugs become property tests; trim tests that guard nothing | Requested | Every fix in CHANGELOG has an owner test or a recorded reason |
+| 9 | Delete dead code and duplicated code | Requested | Line count reported as measured |
+| 10 | CI: one build, parallel checks | 2.5 min per push | Measured on GitHub |
+| 11 | Reviews, security gate, release v2.8.0 | Requested | Signed ZIP downloads, verifies and launches |
+
+Not applicable: ui-sdk, TLA-ts, Electron and Cloudflare staging (this is a native Swift app with one embedded HTML
+page and no hosted backend).
+
+Decision for the owner: upstream v3.x is now GPL-3.0-only. This fork stays on its MIT base and does not merge it.
+
+## Previous: v2.7.0 · build 20
 
 See [the privacy audit](docs/CHAT_PRIVACY_AUDIT.md) for the recording controls, editor reset, cancellation checks, and explicit context isolation.
 

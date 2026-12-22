@@ -108,15 +108,6 @@ public enum VectorMath {
     public static func encodeFloat32(_ vector: [Float]) -> Data {
         vector.withUnsafeBufferPointer { Data(buffer: $0) }
     }
-
-    public static func decodeFloat32(_ data: Data) -> [Float] {
-        let count = data.count / MemoryLayout<Float>.size
-        guard count > 0 else { return [] }
-        return data.withUnsafeBytes { raw in
-            let ptr = raw.bindMemory(to: Float.self)
-            return Array(ptr.prefix(count))
-        }
-    }
 }
 
 public struct StoreStats: Equatable, Sendable {

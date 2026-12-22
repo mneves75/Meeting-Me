@@ -39,6 +39,7 @@ struct ScreenInsight: Identifiable, Codable, Equatable, Sendable {
     let lod: ImageDetail
     let model: String
     let createdAt: Date
+    var researchQuery: String { searchQuery.clean.isEmpty ? headline : searchQuery.clean }
 
     init(
         id: UUID = UUID(),

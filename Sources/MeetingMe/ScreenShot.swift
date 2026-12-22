@@ -1,5 +1,5 @@
 import AppKit
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 
 struct RegionCapture {
     let display: UInt32
@@ -8,6 +8,29 @@ struct RegionCapture {
 }
 enum ScreenShot {
     static let follow = UInt32.max
+
+    /// ScreenCaptureKit sometimes loses a request and never answers, even after cancellation. Without a limit the
+    /// chat could not send again and Analyze Now would stay busy.
+    static func answered<T: Sendable>(
+        within limit: Duration = .seconds(10), _ request: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        let (answers, answer) = AsyncThrowingStream<T, Error>.makeStream()
+        let work = Task {
+            do { answer.yield(try await request()) } catch { answer.finish(throwing: error) }
+        }
+        let timer = Task {
+            try await Task.sleep(for: limit)
+            answer.finish(throwing: Failure(tr(
+                "macOS 未响应截图请求，请重试。", en: "macOS did not answer the screen capture. Try again.",
+                fr: "macOS n'a pas répondu à la capture d'écran. Réessaie.",
+                es: "macOS no respondió a la captura de pantalla. Inténtalo de nuevo.",
+                pt: "O macOS não respondeu à captura de tela. Tente de novo.", in: L10n.current)))
+        }
+        defer { work.cancel(); timer.cancel() }
+        for try await value in answers { return value }
+        throw CancellationError()
+    }
+
     static func crop(_ rect: CGRect, screen: CGSize, pixels: CGSize) -> CGRect {
         let sx = pixels.width / screen.width, sy = pixels.height / screen.height
         return CGRect(
@@ -17,7 +40,9 @@ enum ScreenShot {
     static func capture(_ s: Settings, overlay: UInt32, region: CGRect? = nil, screen: CGSize? = nil) async throws
         -> Data
     {
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try await answered {
+            try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        }
         let id = region != nil || s.display == follow ? overlay : (s.display == 0 ? CGMainDisplayID() : s.display)
         let l = s.resolvedLanguage
         guard let display = content.displays.first(where: { $0.displayID == id }) else {
@@ -30,7 +55,9 @@ enum ScreenShot {
         let scale = Double(filter.pointPixelScale)
         config.width = Int(Double(display.width) * scale); config.height = Int(Double(display.height) * scale)
         config.showsCursor = false
-        var image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        var image = try await answered {
+            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        }
         if let region, let screen {
             let bounds = crop(region, screen: screen, pixels: CGSize(width: image.width, height: image.height))
             guard !bounds.isEmpty, let cropped = image.cropping(to: bounds) else { throw Failure(tr("选区为空", en: "Selection is empty", fr: "Sélection vide", es: "La selección está vacía", in: l)) }
@@ -41,7 +68,9 @@ enum ScreenShot {
 
     static func captureWindow(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
         let l = s.resolvedLanguage
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try await answered {
+            try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        }
         guard let window = content.windows.first(where: { $0.windowID == windowID }), window.frame.width >= 1,
             window.frame.height >= 1
         else {
@@ -59,7 +88,9 @@ enum ScreenShot {
         config.width = max(1, Int((window.frame.width * scale).rounded()))
         config.height = max(1, Int((window.frame.height * scale).rounded()))
         config.showsCursor = false
-        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let image = try await answered {
+            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        }
         return try encodeJPEG(image, settings: s)
     }
 

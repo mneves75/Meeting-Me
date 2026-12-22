@@ -2,7 +2,7 @@ import AppKit
 import CoreMedia
 import CoreVideo
 import Foundation
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 
 struct ShareableWindowInfo: Identifiable, Equatable, Sendable {
     let id: CGWindowID
@@ -76,7 +76,9 @@ struct CapturedScreenFrame: @unchecked Sendable {
     }
 
     static func listWindows() async throws -> [ShareableWindowInfo] {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let content = try await ScreenShot.answered {
+            try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        }
         let ownPID = ProcessInfo.processInfo.processIdentifier
         return content.windows.compactMap { win in
             guard win.isOnScreen else { return nil }
@@ -147,7 +149,9 @@ struct CapturedScreenFrame: @unchecked Sendable {
         startToken = token
         frameGate.reset()
 
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try await ScreenShot.answered {
+            try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        }
         guard startToken == token else { return }
 
         let (filter, size, cropRegion) = try makeFilter(
@@ -215,10 +219,9 @@ struct CapturedScreenFrame: @unchecked Sendable {
                 while !Task.isCancelled {
                     guard let self, self.startToken == token else { break }
                     do {
-                        let image = try await SCScreenshotManager.captureImage(
-                            contentFilter: filter,
-                            configuration: config
-                        )
+                        let image = try await ScreenShot.answered {
+                            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                        }
                         try Task.checkCancellation()
                         guard self.startToken == token else { break }
                         let finalImage = Self.applyRegionCrop(to: image, region: cropRegion)

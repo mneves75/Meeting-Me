@@ -18,6 +18,9 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
 ## Behaviour
 
 - **Manual research** ("Deepen", concept "Web"): shows the query and the destination, editable, before anything is sent.
+- **From a paired phone**: the button shows the exact query, so the tap is the review. `POST /api/research` carries that
+  text and nothing else. The phone sees the search running, a failure, or the answer with its cited pages. It never
+  replaces text typed on the Mac, and automatic results stay on the Mac.
 - **Automatic mode**, in Settings, `Off` by default:
   - `Off`: no automatic work.
   - `Suggest`: prepares the query for review. Sends nothing.
@@ -60,12 +63,13 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
 3. State machine, budget, query policy, TLA+ model.
 4. Automatic modes, settings and card.
 5. Open questions.
-6. Companion: the "search web" button uses the same path (after v2.8.0 lands, which rewrites that page).
+6. Companion: the "Search the web" buttons on a paired phone use the same path.
 
 ## Meeting questions with web search
 
 The toolbar's "Research" action, the "Web" switch and questions typed in the panel ask about the discussion, so they send
-the meeting like any other question and may fail over between enabled models. The "Research" button says so.
+the meeting like any other question and may fail over between enabled models. The Mac button says so.
+The phone has the same three controls and they behave the same way.
 
 ## Not adopted
 

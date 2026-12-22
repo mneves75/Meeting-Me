@@ -3,7 +3,7 @@
 \* A cancelled request can still answer later, so `wire` keeps every request that may respond.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS PerMinute, PerMeeting, MaxRequests
+CONSTANTS PerMinute, PerMeeting, MaxRequests, Fault
 
 VARIABLES
     phase,      \* what the card shows
@@ -29,7 +29,7 @@ Modes == {"off", "suggest", "local", "web"}
 Sending == {"local", "web"}
 
 \* Web without a chosen provider only suggests.
-Effective == IF mode = "web" /\ ~chosen THEN "suggest" ELSE mode
+Effective == IF mode = "web" /\ ~chosen /\ Fault # "webWithoutConsent" THEN "suggest" ELSE mode
 
 TypeOK ==
     /\ phase \in {"idle", "reviewing", "searching", "finished"}
@@ -69,20 +69,20 @@ Clear ==
     /\ live' = 0 /\ shown' = 0
 
 OfferSuggestion ==
-    /\ Effective = "suggest" /\ ~UserBusy
+    /\ Effective = "suggest" /\ (~UserBusy \/ Fault = "slideReplacesUser")
     /\ New("reviewing", "automatic", FALSE)
     /\ UNCHANGED <<setup, budget, wire>>
 
 OfferSearch ==
     /\ Effective \in Sending /\ ~UserBusy
-    /\ minute < PerMinute /\ total < PerMeeting
+    /\ (minute < PerMinute /\ total < PerMeeting) \/ Fault = "ignoreBudget"
     /\ New("searching", "automatic", FALSE)
     /\ wire' = wire \cup {issued + 1}
     /\ minute' = minute + 1 /\ total' = total + 1
     /\ UNCHANGED <<setup, aging>>
 
 Propose ==
-    /\ ~HoldsUserWork
+    /\ ~HoldsUserWork \/ Fault = "discardTypedText"
     /\ New("reviewing", "manual", FALSE)
     /\ UNCHANGED <<setup, budget, wire>>
 
@@ -104,7 +104,7 @@ Submit ==
 Respond ==
     \E id \in wire:
         /\ wire' = wire \ {id}
-        /\ IF phase = "searching" /\ id = live
+        /\ IF phase = "searching" /\ (id = live \/ Fault = "acceptLateAnswer")
            THEN phase' = "finished" /\ shown' = id /\ content' \in BOOLEAN
            ELSE UNCHANGED <<phase, shown, content>>
         /\ UNCHANGED <<origin, edited, live, setup, budget, issued>>
@@ -121,7 +121,7 @@ ChangeTarget ==
 
 ChangeSettings ==
     /\ mode' \in Modes /\ chosen' \in BOOLEAN /\ setup' # setup
-    /\ DropAutomatic
+    /\ IF Fault = "settingsKeepSearch" THEN UNCHANGED card ELSE DropAutomatic
     /\ UNCHANGED <<budget, wire, issued>>
 
 \* Attempts leave the last minute one by one, not all together.

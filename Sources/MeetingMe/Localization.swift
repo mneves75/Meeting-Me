@@ -88,14 +88,6 @@ enum L10n {
         tr("系统译文", en: "System Translation", fr: "Traduction système", es: "Traducción sistema", pt: "Tradução do sistema", in: lang)
     }
 
-    static let allMicTranslationSpeakers: Set<String> = Set(
-        [AppLanguage.zh, .en, .fr, .es, .ptBR].map { micTranslationSpeaker(in: $0) }
-    )
-
-    static func isMicTranslationSpeaker(_ speaker: String) -> Bool {
-        allMicTranslationSpeakers.contains(speaker)
-    }
-
     static func isSwitchMessage(_ message: String) -> Bool {
         let normalized = message.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
         return normalized.contains("切换") || normalized.contains("switched to")

@@ -6,6 +6,8 @@ One process per class keeps classes isolated and loads the bundle once per class
 The run fails if any declared test did not execute, so a crash cannot look like a pass.
 
     scripts/test.py [--skip-build] [--slowest N] [ClassName ...]
+    scripts/test.py --windows  # opens real windows over an empty temporary store
+    scripts/test.py --bench    # optimized build, prints BENCH lines
 """
 
 import argparse
@@ -14,6 +16,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -23,7 +26,7 @@ TIMEOUT = 180
 
 
 def declared():
-    """Map `Module.Class` to the number of test methods declared in the sources."""
+    """Map `Module.Class` to the names of the test methods declared in the sources."""
     found = {}
     for path in sorted((ROOT / "Tests").glob("*/*.swift")):
         source = path.read_text()
@@ -31,42 +34,69 @@ def declared():
         if len(parts) // 2 != source.count(": XCTestCase"):
             sys.exit(f"{path}: unrecognized XCTestCase declaration, its tests would be skipped")
         for name, body in zip(parts[1::2], parts[2::2]):
-            found[f"{path.parent.name}.{name}"] = len(re.findall(r"\bfunc test\w*\(\)", body))
+            found[f"{path.parent.name}.{name}"] = re.findall(r"\bfunc (test\w*)\(\)", body)
     return found
 
 
-def run(target):
-    bundle = ROOT / ".build/debug" / f"{target.split('.')[0]}.xctest"
+def run(target, products=ROOT / ".build/debug", **environment):
+    bundle = products / f"{target.split('.')[0]}.xctest"
     started = time.monotonic()
     try:
         done = subprocess.run(
             ["xcrun", "xctest", "-XCTest", target, str(bundle)],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=TIMEOUT)
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=TIMEOUT,
+            env={**os.environ, **environment})
         code, output = done.returncode, done.stdout.decode(errors="replace")
     except subprocess.TimeoutExpired as error:
         code, output = "timeout", (error.stdout or b"").decode(errors="replace")
     return target, code, output, time.monotonic() - started
 
 
+def run_window_test(target):
+    """Window tests change app-wide state, so each gets a process and an empty store of its own."""
+    with tempfile.TemporaryDirectory() as store:
+        return run(target, MEETING_ME_PREVIEW=store)
+
+
+def bench(skip_build):
+    scratch = ROOT / ".build/bench"
+    if not skip_build:
+        # DEBUG keeps the helpers the tests call. The optimizer still runs.
+        subprocess.run(["swift", "build", "--build-tests", "-c", "release", "-Xswiftc", "-enable-testing",
+                        "-Xswiftc", "-DDEBUG", "--scratch-path", str(scratch)], check=True, stdout=sys.stderr)
+    _, code, output, _ = run("MeetingMeTests.BenchmarkTests", scratch / "release", MEETING_ME_BENCH="1")
+    print("\n".join(re.findall(r"^BENCH .*$", output, re.M)) if code == 0 else output[-6000:])
+    sys.exit(0 if code == 0 else 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skip-build", action="store_true")
+    parser.add_argument("--bench", action="store_true")
+    parser.add_argument("--windows", action="store_true")
     parser.add_argument("--slowest", type=int, default=0)
     parser.add_argument("classes", nargs="*")
     options = parser.parse_args()
     os.chdir(ROOT)
+    if options.bench:
+        bench(options.skip_build)
     if not options.skip_build:
         subprocess.run(["swift", "build", "--build-tests", "-q"], check=True)
 
-    expected = declared()
+    names = declared()
+    if options.windows:
+        window_class = "MeetingMeTests.PanelWindowTests"
+        expected, runner, workers = {f"{window_class}/{test}": 1 for test in names[window_class]}, run_window_test, 1
+    else:
+        expected, runner, workers = {key: len(tests) for key, tests in names.items()}, run, os.cpu_count()
     if options.classes:
         expected = {key: count for key, count in expected.items() if key.split(".")[1] in options.classes}
     if not expected:
         sys.exit("No test classes matched")
 
     started, totals, times, broken = time.monotonic(), {"passed": 0, "failed": 0, "skipped": 0}, [], False
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-        for target, code, output, wall in pool.map(run, expected):
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for target, code, output, wall in pool.map(runner, expected):
             results = RESULT.findall(output)
             for name, test, outcome, seconds in results:
                 totals[outcome] += 1
