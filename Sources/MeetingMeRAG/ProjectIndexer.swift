@@ -87,11 +87,15 @@ public final class ProjectIndexer {
 
     // MARK: - Projects CRUD
 
-    public func loadProjects() -> [RAGProject] {
-        guard let data = try? Data(contentsOf: projectsFileURL),
-            let decoded = try? JSONDecoder().decode([RAGProject].self, from: data)
-        else { return [] }
-        return decoded
+    /// Every change writes the whole list again, so a file that cannot be read must stop it, not read as empty.
+    public func loadProjects() throws -> [RAGProject] {
+        guard fm.fileExists(atPath: projectsFileURL.path) else { return [] }
+        do {
+            return try JSONDecoder().decode([RAGProject].self, from: Data(contentsOf: projectsFileURL))
+        } catch {
+            throw RAGError.invalidConfiguration(
+                "The project list cannot be read, so nothing was changed. Repair or move this file: \(projectsFileURL.path)")
+        }
     }
 
     public func saveProjects(_ projects: [RAGProject]) throws {
@@ -103,7 +107,7 @@ public final class ProjectIndexer {
     }
 
     public func createProject(name: String, folderPaths: [String] = []) throws -> RAGProject {
-        var list = loadProjects()
+        var list = try loadProjects()
         let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { throw RAGError.invalidConfiguration("Project name cannot be empty.") }
         let project = RAGProject(name: cleaned, folderPaths: Array(NSOrderedSet(array: folderPaths).compactMap { $0 as? String }))
@@ -113,7 +117,7 @@ public final class ProjectIndexer {
     }
 
     public func updateProject(_ project: RAGProject) throws {
-        var list = loadProjects()
+        var list = try loadProjects()
         guard let idx = list.firstIndex(where: { $0.id == project.id }) else {
             throw RAGError.invalidConfiguration("Project not found.")
         }
@@ -125,7 +129,7 @@ public final class ProjectIndexer {
 
     /// Deletes the project configuration AND deletes its vector database files across ALL model spaces.
     public func deleteProject(id: UUID) throws {
-        var list = loadProjects()
+        var list = try loadProjects()
         list.removeAll { $0.id == id }
         try saveProjects(list)
 
@@ -140,6 +144,37 @@ public final class ProjectIndexer {
             let dbBase = dir.appendingPathComponent("projects", isDirectory: true).appendingPathComponent(suffix)
             removeSQLiteArtifacts(at: dbBase)
         }
+    }
+
+    /// Search must not find the files of a folder the user removed, whichever model indexed them.
+    public func forgetFolder(_ path: String, projectId: UUID) throws {
+        for space in listModelSpaces() {
+            let url = projectDatabaseURL(projectId: projectId, spaceKey: space.spaceKey)
+            guard fm.fileExists(atPath: url.path) else { continue }
+            try store(at: url, spaceKey: space.spaceKey, dimensions: space.spec?.dimensions ?? 0).deleteFiles(inside: path)
+        }
+    }
+
+    // MARK: - Consent for online services
+
+    /// The index records the address the user agreed to send its documents to. Without that record, as in an index
+    /// made before 2.9.0, or for another address, the user is asked. No project means past meetings.
+    public func hasOnlineConsent(projectId: UUID?, spec: EmbeddingModelSpec) -> Bool {
+        let url = indexURL(projectId: projectId, spaceKey: spec.spaceKey)
+        guard fm.fileExists(atPath: url.path) else { return false }
+        return (try? store(at: url, spaceKey: spec.spaceKey, dimensions: spec.dimensions))?
+            .metaValue(for: "online_consent") == spec.endpoint
+    }
+
+    public func recordOnlineConsent(projectId: UUID?, spec: EmbeddingModelSpec) throws {
+        try ensureModelSpace(spec: spec)
+        let url = indexURL(projectId: projectId, spaceKey: spec.spaceKey)
+        try store(at: url, spaceKey: spec.spaceKey, dimensions: spec.dimensions)
+            .setMetaValue(spec.endpoint, for: "online_consent")
+    }
+
+    private func indexURL(projectId: UUID?, spaceKey: String) -> URL {
+        projectId.map { projectDatabaseURL(projectId: $0, spaceKey: spaceKey) } ?? meetingsDatabaseURL(spaceKey: spaceKey)
     }
 
     // MARK: - Model Spaces
@@ -249,18 +284,12 @@ public final class ProjectIndexer {
         spaceKey: String,
         chunking: ChunkingConfig = ChunkingConfig()
     ) -> ProjectChangeSummary {
-        var missingFolders = [String]()
-        for folder in project.folderPaths {
-            var isDir: ObjCBool = false
-            if !fm.fileExists(atPath: folder, isDirectory: &isDir) || !isDir.boolValue {
-                missingFolders.append(folder)
-            }
-        }
         let discovered = DocumentExtractor.discoverFiles(
             in: project.folderPaths,
             ignorePatterns: project.ignorePatterns,
             maxFileSizeMB: project.maxFileSizeMB
         )
+        let missingFolders = unreadableFolders(of: project)
         let dbURL = projectDatabaseURL(projectId: project.id, spaceKey: spaceKey)
         guard fm.fileExists(atPath: dbURL.path),
             let vs = try? store(at: dbURL, spaceKey: spaceKey, dimensions: 0),
@@ -296,7 +325,9 @@ public final class ProjectIndexer {
                 added += 1
             }
         }
-        let deleted = existingList.filter { !currentSet.contains($0.relativePath) }.count
+        let deleted = existingList.filter {
+            !currentSet.contains($0.relativePath) && !Self.isInside($0, missingFolders)
+        }.count
         return ProjectChangeSummary(
             addedCount: added,
             modifiedCount: modified,
@@ -304,6 +335,15 @@ public final class ProjectIndexer {
             unchangedCount: unchanged,
             missingFolders: missingFolders
         )
+    }
+
+    /// An unmounted disk or a missing permission says nothing about the files in a folder.
+    private func unreadableFolders(of project: RAGProject) -> [String] {
+        project.folderPaths.filter { (try? fm.contentsOfDirectory(atPath: $0)) == nil }
+    }
+
+    private static func isInside(_ file: IndexedFileRecord, _ folders: [String]) -> Bool {
+        folders.contains { file.absolutePath.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }
     }
 
     // MARK: - Incremental Indexing (File-Change Scan)
@@ -334,8 +374,9 @@ public final class ProjectIndexer {
         for rec in existingList { existingByRel[rec.relativePath] = rec }
 
         let currentSet = Set(discovered.map(\.relativePath))
+        let unreadable = unreadableFolders(of: project)
         var deletedCount = 0
-        for old in existingList where !currentSet.contains(old.relativePath) {
+        for old in existingList where !currentSet.contains(old.relativePath) && !Self.isInside(old, unreadable) {
             try vs.deleteFile(relPath: old.relativePath)
             deletedCount += 1
         }
@@ -470,9 +511,9 @@ public final class ProjectIndexer {
                     try vs.upsertFile(rec, chunks: pairs)
                 }
                 if prev == nil { addedCount += 1 } else { modifiedCount += 1 }
-            } catch is CancellationError {
-                throw CancellationError()
             } catch {
+                // A cancelled request throws URLError. The file keeps the entry it had.
+                if Task.isCancelled || error is CancellationError { throw CancellationError() }
                 let failRec = IndexedFileRecord(
                     relativePath: file.relativePath,
                     absolutePath: file.absolutePath,

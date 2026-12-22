@@ -113,11 +113,11 @@ final class PiRPCClient: @unchecked Sendable {
             if settings.piStrictPrivacyBlockNonZDR && PiModelPolicy.isNonZDR(provider: split.provider, modelId: split.modelId) {
                 throw Failure(
                     tr(
-                        "已启用「阻止 non-ZDR 模型」，已跳过 \(compositeModel)。",
-                        en: "Blocked non-ZDR model \(compositeModel) (strict privacy toggle enabled).",
+                        "已阻止 non-ZDR 模型：\(compositeModel)。",
+                        en: "Blocked non-ZDR model: \(compositeModel).",
                         fr: "Modèle non-ZDR bloqué : \(compositeModel).",
                         es: "Modelo non-ZDR bloqueado: \(compositeModel).",
-                        pt: "Modelo non-ZDR bloqueado: \(compositeModel) (modo confidencial ativo).",
+                        pt: "Modelo non-ZDR bloqueado: \(compositeModel).",
                         in: settings.resolvedLanguage
                     )
                 )

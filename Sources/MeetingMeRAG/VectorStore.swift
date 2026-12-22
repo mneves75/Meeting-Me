@@ -464,6 +464,37 @@ public final class VectorStore {
         }
     }
 
+    /// Reads the text index once. Deleting file by file would read all of it for each one.
+    public func deleteFiles(inside folder: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let prefix = folder.hasSuffix("/") ? folder : folder + "/"
+        try execLocked("BEGIN IMMEDIATE;")
+        do {
+            for sql in [
+                """
+                DELETE FROM chunks_fts WHERE chunk_id IN (
+                    SELECT c.id FROM chunks c JOIN files f ON f.id = c.file_id
+                    WHERE substr(f.abs_path, 1, length(?1)) = ?1);
+                """,
+                "DELETE FROM files WHERE substr(abs_path, 1, length(?1)) = ?1;",
+            ] {
+                var stmt: OpaquePointer?
+                defer { sqlite3_finalize(stmt) }
+                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK,
+                    sqlite3_bind_text(stmt, 1, prefix, -1, SQLITE_TRANSIENT) == SQLITE_OK,
+                    sqlite3_step(stmt) == SQLITE_DONE
+                else { throw RAGError.databaseError(String(cString: sqlite3_errmsg(db))) }
+            }
+            try writeMetaLocked("updated_at", String(Date().timeIntervalSince1970))
+            try execLocked("COMMIT;")
+            invalidateCacheLocked()
+        } catch {
+            try? execLocked("ROLLBACK;")
+            throw error
+        }
+    }
+
     private func deleteFileLocked(relPath: String) throws {
         guard let db else { throw RAGError.databaseError("Database closed") }
         var idStmt: OpaquePointer?

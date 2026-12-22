@@ -124,7 +124,7 @@ public struct UniversalEmbeddingClient: EmbeddingClientProtocol {
         let endpoint = baseURL.appendingPathComponent("v1/embeddings")
         return try await postOpenAIEmbeddings(
             endpoint: endpoint,
-            apiKey: "",
+            apiKey: serverHost.apiKey,
             model: spec.modelId,
             inputs: batch,
             extraFields: [:]

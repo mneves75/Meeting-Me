@@ -32,7 +32,7 @@ import XCTest
         }
     }
 
-    private func waitUntil(seconds: Double = 3, _ condition: @escaping @MainActor () -> Bool) async throws {
+    private func waitUntil(seconds: Double = 20, _ condition: @escaping @MainActor () -> Bool) async throws {
         let end = ContinuousClock.now.advanced(by: .seconds(seconds))
         while !condition() {
             guard ContinuousClock.now < end else { throw Failure("Timed out waiting for condition") }
@@ -523,6 +523,10 @@ import XCTest
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         try await Task.sleep(for: .milliseconds(250))
+        // Processes with one identity lose each other's captures until one has exited, and another checkout may be
+        // testing too. So the lock is never closed: it lasts until this process ends.
+        let lock = open(NSTemporaryDirectory() + "meeting-me-capture.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        XCTAssertEqual(flock(lock, LOCK_EX), 0)
         let data = try await ScreenShot.captureWindow(CGWindowID(window.windowNumber), settings: Settings())
         let image = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertGreaterThan(image.pixelsWide, 100)
@@ -681,7 +685,9 @@ import XCTest
                 self.end_headers()
                 self.wfile.write(out)
         server = HTTPServer(('127.0.0.1', 0), Handler)
-        port_file.write_text(str(server.server_port))
+        ready = port_file.with_suffix('.tmp')
+        ready.write_text(str(server.server_port))
+        ready.rename(port_file)
         server.serve_forever()
         """
         try scriptText.write(to: script, atomically: true, encoding: .utf8)

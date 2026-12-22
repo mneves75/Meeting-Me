@@ -87,7 +87,8 @@ def main():
     if options.bench:
         bench(options.skip_build)
     if not options.skip_build:
-        subprocess.run(["swift", "build", "--build-tests", "-q"], check=True)
+        # SwiftPM may reuse a cached Package.swift that predates Vendor/AEC3 and leave the echo canceller out.
+        subprocess.run(["swift", "build", "--build-tests", "-q", "--manifest-cache", "none"], check=True)
 
     names = declared()
     if options.windows:

@@ -29,6 +29,8 @@ enum UpdateState: Equatable {
 @MainActor final class AppUpdater: ObservableObject {
     static let repo = "mneves75/Meeting-Me"
     nonisolated static let expectedBundleID = "local.meetingme.desktop"
+    /// The ZIP and its checksum come from the same release, so only the signature says who made the app.
+    nonisolated private static let signedByUs = #"=anchor apple generic and certificate leaf[subject.OU] = "Q96FUTC5G8""#
     private static let lastCheckDefaultsKey = "MeetingMe.lastUpdateCheckAt"
 
     @Published private(set) var state: UpdateState = .idle
@@ -36,7 +38,7 @@ enum UpdateState: Equatable {
     private var activeTask: Task<Void, Never>?
 
     var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.8.1"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.9.0"
     }
 
     var isBusy: Bool {
@@ -364,7 +366,7 @@ enum UpdateState: Equatable {
         return nil
     }
 
-    nonisolated private static func validateAppBundle(_ appURL: URL, expectedMinVersion: String) throws {
+    nonisolated static func validateAppBundle(_ appURL: URL, expectedMinVersion: String) throws {
         let plistURL = appURL.appendingPathComponent("Contents/Info.plist")
         guard let data = try? Data(contentsOf: plistURL),
             let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
@@ -382,10 +384,10 @@ enum UpdateState: Equatable {
         {
             throw Failure("Downloaded bundle version (\(ver)) is older than expected (\(expectedMinVersion)).")
         }
-        try runTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", appURL.path])
+        try runTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", "-R", signedByUs, appURL.path])
     }
 
-    nonisolated private static func runTool(_ path: String, _ args: [String]) throws {
+    nonisolated static func runTool(_ path: String, _ args: [String]) throws {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: path)
         p.arguments = args

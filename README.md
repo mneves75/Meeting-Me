@@ -1,8 +1,12 @@
-# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.8.1`)
+# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.9.0`)
 
 **Compartilhamento de tela.** Com o app visível, pressione **⌃⌥M** (ou o atalho configurado) e confira se as janelas sumiram antes de compartilhar. O Companion não pode restaurá-las. Encerre o compartilhamento antes de usar o atalho novamente. Prefira compartilhar apenas outra janela ou aba. O modo discreto e a transparência não impedem capturas.
 
 **Screen sharing.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
+
+**v2.9.0 · PT-BR.** Pesquisa na web a partir da tela, com fontes. Na pesquisa manual, confira o texto e o destino antes de enviar. A pesquisa envia a consulta, o idioma e instruções fixas. A análise inicial do slide é separada e pode enviar a imagem e trechos da reunião. O modo automático vem desligado e pode só sugerir, consultar documentos locais ou pesquisar com um provedor escolhido. A análise de um slide anterior passa a ter esse aviso. Detalhes em [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
+
+**v2.9.0 · EN.** Web research from the screen, with sources. Manual research shows the query and destination before sending. Research sends the query, language and fixed instructions. The separate slide analysis can send an image and meeting excerpts. The automatic mode is off by default and can only suggest, look in local documents, or search with one chosen provider. An analysis of an earlier slide now says so. Details in [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
 
 **v2.8.1 · Português (Brasil).** Em **Ajustes → Geral**, escolha **Português (Brasil)**. A atualização traduz mais 756 textos, incluindo avisos sobre gravação, envio de áudio e exclusão de arquivos. O idioma das respostas da IA continua configurável separadamente.
 
@@ -16,7 +20,11 @@
 
 **Appearance · EN.** At 0%, meeting, caption and chat panels have a clear background and no border. Reduce Transparency keeps the background opaque. The Stealth Dock preference applies across all windows. macOS controls the Force Quit list.
 
-## Floating Chat / Chat flutuante (v2.8.0 · build 22)
+**Indexação online.** Confirme o destino de cada projeto e das reuniões passadas, inclusive em índices antigos e no Ollama remoto. Se o endereço mudar, o app pede nova confirmação.
+
+**[v2.9.0](SECURITY.md)** · Before online indexing, confirm the destination for each project and for past meetings. This also applies to remote Ollama and older indexes. A new address requires fresh approval. Automatic web research is off by default.
+
+## Floating Chat / Chat flutuante (v2.9.0 · build 23)
 
 **PT-BR.** Abra **Chat flutuante** na barra lateral ou no menu do Meeting Me. O modelo padrão é **Codex App Server · `gpt-6.3-astra` · `medium`** (exige o Codex 0.179 ou mais recente); o seletor no rodapé permite trocar para qualquer rota habilitada em **Configurações → Modelos** (CLI local, Ollama/endpoint compatível, OpenAI, Anthropic, Gemini etc.). Digite ou cole texto e **até 4 imagens** com **⌘V** (cada uma vira JPEG de até 1600 px), confira as miniaturas e envie com **⌘↩**. Os atalhos **Explicar conceito**, **Resumir slide** e **Traduzir para PT-BR** preenchem o prompt. O botão de recolher transforma o painel em uma barra de uma linha; ela se expande automaticamente enquanto uma resposta chega em streaming e volta a recolher ao terminar.
 
@@ -32,18 +40,18 @@
 
 [Security, data handling and reporting](SECURITY.md) · [Privacy checks and limitations](docs/CHAT_PRIVACY_AUDIT.md)
 
-> **Fork summary (`v2.8.1`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
+> **Fork summary (`v2.9.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
 >
 > - **Floating Chat context controls (`v2.7.0`):** Multi-provider model selector with the Codex `gpt-6.3-astra`/`medium` default, up to 4 pasted images, manual region/window capture, opt-in local RAG project and recent transcript excerpts with visible badges, quick prompt presets, and a compact single-row bar that auto-expands during streaming.
 >
 > - **State machines and models:** The meeting, the windows, Screen Watch, the CLI transport and the companion stream are explicit state machines with TLA+ models in `specs/tla/`. `./init.sh --tla` checks them and checks that a deliberate mistake in each new model is caught.
 > - **Companion stream (`v2.8.0`):** One gzip stream per browser, the full state once, then differences. A slow phone skips states instead of queueing them. Native `<dialog>` sign-in, `PT/EN`, light and dark, strict `textContent` rendering.
 > - **CI & dependencies:** `.github/workflows/ci.yml` (`macos-26`) checks models and lint in one job and builds and tests in another, with actions and tools pinned by hash.
-> - **Local CLI Runtimes:** First-class **Codex App Server** (`codex app-server --listen stdio://` with `~/bin/codex-auto home`, a new isolated thread per question without tools, servers or personal instructions, `0600` temp image cleanup, unconditional approval denial; needs Codex 0.179 or later) and **Pi CLI** (`pi --mode rpc`, sandboxed flags, multi-slash OpenRouter IDs, `non-ZDR` badges with opt-in confidentiality block), both with real-time token streaming and cancel support.
+> - **Local CLI Runtimes:** First-class **Codex App Server** (`codex app-server --listen stdio://` with `~/bin/codex-auto home`, a new isolated thread per question without tools, servers or personal instructions, `0600` temp image cleanup, unconditional approval denial; needs Codex 0.179 or later) and **Pi CLI** (`pi --mode rpc`, sandboxed flags, multi-slash OpenRouter IDs, `non-ZDR` badges on DeepSeek and OpenCode Go with an opt-in block), both with real-time token streaming and cancel support.
 > - **Live Screen Copilot (`v2.4.0`, `⌃⌥W`):** Event-driven `ScreenCaptureKit` watcher (**Window**, **Region/ROI**, or **Display**) using **`SCStream` 1 FPS + `dirtyRects` + 500ms settle heartbeat** (default) or optional **Discrete Snapshot 2.5s**, Apple Vision `VisualChangeGate` (dwell stabilization, cooldown, rolling 60s budget cap, flick-back dedup with 1-char token fidelity, adaptive `.low`/`.high` LOD), 3 switchable profiles (`Apresentação / Estudo`, `Assistente Geral de Tela`, `Revisão / Código`), rolling 10-keyframe RAM **Slide Timeline**, and **auto-pause on overlay hide (`⌃⌥M`)**.
 > - **Native `pt-BR` & Presentation Study Actions:** `Explicar conceito`, `Pesquisar na web` (one-shot forced web search), and `Explicar slide` (`⌃⌥E`).
 > - **Strict Zero-Focus `NSPanel` (`zeroFocus = true`):** Overlay & popovers never become key windows (`window.onblur` / `document.hasFocus()` protection), with `FirstMouseHostingView` for reliable single-click buttons, clean `.accessory` Dock policy (`hideDockIcon = true`), no Dock icon spoofing, and `⌃⌥F` to toggle typing on demand.
-> - **Proactive Concept Watch (`ConceptWatcher`):** Automatically detects non-trivial terms in live presentation speech (`.both` and `.room` modes) and shows compact, dismissible concept cards with 1-click web research.
+> - **Proactive Concept Watch (`ConceptWatcher`):** Automatically detects non-trivial terms in live presentation speech (`.both` and `.room` modes) and shows compact, dismissible concept cards with web research that shows the query and its destination first.
 > - **Authenticated Local LAN Remote Companion:** Opt-in, zero-dependency HTTP/1.1 + SSE web app (`127.0.0.1:17890` default, optional `0.0.0.0` LAN bind) with ephemeral in-memory random token, QR code `#token=` fragment pairing, `HttpOnly; SameSite=Strict` cookies, strict XSS-free DOM rendering, live **Streaming Card + Cancel**, **Screen Insight Card + Dismiss/Analyze Now**, **Slide Timeline chips**, profile cycling, and free-text Q&A from a phone/iPad.
 > - **macOS 15+ / 27.4 `ScreenCaptureKit` notice:** Chrome/Safari `getDisplayMedia()` uses `ScreenCaptureKit`, which can ignore `NSWindow.sharingType = .none` in full-display captures. When sharing your screen, share only a single tab/window — or hide the Mac overlay (`⌃⌥M`) completely (auto-pausing Screen Watch) and follow the session on your phone via the Remote Companion.
 > - **Quick start:** `./init.sh` (models and tests), `./init.sh --lint` (lint), `./init.sh --build` (build & sign `dist/Meeting Me.app`), `./init.sh --clean` (free build caches). `Settings.autoCheckUpdates` defaults to `false`.
@@ -227,7 +235,7 @@ Requires **macOS 15.0+ (Sequoia)** on **Apple Silicon**. *(Built-in Apple Speech
 
 ### Option 1 · Download Prebuilt App *(Recommended — No Xcode needed)*
 
-1. Download [`MeetingMe-v2.8.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.8.0).
+1. Download [`MeetingMe-v2.9.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.9.0).
 2. Verify the ZIP against the accompanying `.sha256` file.
 3. Extract the ZIP, move `Meeting Me.app` to `/Applications` and open it.
 

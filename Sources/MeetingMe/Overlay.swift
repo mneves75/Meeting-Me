@@ -83,6 +83,8 @@ struct RichAnswer: View {
                 }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+            // Answers are untrusted text: a link in one may only open a web page.
+            .environment(\.openURL, OpenURLAction { ResearchSource.isWebLink($0) ? .systemAction : .discarded })
     }
 }
 struct AnswerView: View {
@@ -101,6 +103,7 @@ struct AnswerView: View {
             if let citations = reply.ragCitations, !citations.isEmpty {
                 RAGCitationsBadge(citations: citations, lang: lang)
             }
+            if let sources = reply.webSources, !sources.isEmpty { ResearchSourceLinks(sources: sources, lang: lang) }
             Text(reply.model).font(.caption)
         }.padding(.vertical, 8)
     }

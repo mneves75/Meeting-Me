@@ -52,7 +52,7 @@ When attending an online presentation via a proprietary website in a desktop bro
 - Triggers asynchronously on finalized `.system` transcript lines without blocking main `ask()` requests, respecting cooldown, min chars, single in-flight guard, and cancellation on `stop()`.
 - `parseCandidate(from:)` handles raw JSON and ` ```json ... ``` ` fences safely; rejects malformed output, `shouldSurface == false`, or empty `term`/`summary`.
 - Deduplicates case-insensitively and diacritic-insensitively; dismissing remembers key; evicts oldest above `maxCards`.
-- Overlay adds `Auto` toggle beside `Web`/`RAG` and compact dismissible cards with one-click `Web` research (`researchConcept(_:)`).
+- Overlay adds `Auto` toggle beside `Web`/`RAG` and compact dismissible cards with a `Web` button that opens the query for review (`researchConcept(_:)`).
 - Settings exposes Concept Watch defaults and cooldown/min-char controls.
 
 ### R4 — Authenticated Local LAN Remote Companion (`RemoteCompanionServer.swift` + `RemoteCompanionUI.swift`)
@@ -62,7 +62,7 @@ When attending an online presentation via a proprietary website in a desktop bro
 - Constant-time comparison for auth tokens. Accepts `Authorization: Bearer <token>` or `Cookie: mm_session=<token>` (`HttpOnly; SameSite=Strict; Path=/` set via `POST /api/auth`). Rejects query-param `?token=...`.
 - QR code pairing URL uses fragment `/#token=<token>`; client JS strips hash immediately via `history.replaceState(null, "", "/")` and exchanges via `POST /api/auth`.
 - HTTP hardening: max headers `8192` bytes (`431`), max body `65536` bytes (`413`), fragmented TCP assembly, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, strict CSP on `GET /`. `Host` must name loopback or, in LAN mode, the served address, `POST` needs the same origin or none.
-- Endpoints: `GET /` (unauthenticated static shell, zero session data/token), `GET /health`, `POST /api/auth`, `POST /api/logout`, `GET /api/state`, `GET /api/events`, `POST /api/ask`, `POST /api/action` (strict allowlist), `POST /api/concepts/dismiss`, `POST /api/screen/dismiss`.
+- Endpoints: `GET /` (unauthenticated static shell, zero session data/token), `GET /health`, `POST /api/auth`, `POST /api/logout`, `GET /api/state`, `GET /api/events`, `POST /api/ask`, `POST /api/research` (reviewed query and target), `POST /api/action` (strict allowlist), `POST /api/concepts/dismiss`, `POST /api/screen/dismiss`.
 - `GET /api/events` (v2.8.0): `text/event-stream`, compressed as one gzip stream when the browser accepts it. The first event, `state`, is the whole `CompanionState`. Every later event is a difference, `{"set":{field:value},"more":"answer text to append","lists":{"transcript":[skip,keep,[rows]]}}`, where a list becomes `old[skip ..< skip + keep] + rows`. The server keeps the last state sent to each browser and sends the next difference only after the previous frame was accepted, so a slow link skips intermediate states. At most 8 streams and 64 connections.
 - Page: light/dark, `textContent` rendering only, sign-in dialog, quick actions, context cards, transcript, answers in chat order with the live answer last, and a question composer whose Send button becomes Cancel while an answer streams.
 - Stop server cleanly on `applicationWillTerminate`.

@@ -212,7 +212,9 @@ enum Models {
     static func requestBody(_ route: ModelRoute, _ prompt: Prompt, _ jpeg: Data?, webSearch: Bool = false) -> JSON {
         requestBody(route, prompt, images: jpeg.map { [$0] } ?? [], webSearch: webSearch)
     }
-    static func requestBody(_ route: ModelRoute, _ prompt: Prompt, images: [Data], webSearch: Bool = false) -> JSON {
+    static func requestBody(
+        _ route: ModelRoute, _ prompt: Prompt, images: [Data], webSearch: Bool = false
+    ) -> JSON {
         let p = route.provider
         let model = route.model.clean
         if p == .gemini {
@@ -253,10 +255,8 @@ enum Models {
         }
         var body: JSON = ["model": model, "messages": prompt.openAI(images: images)]
         if p == .deepseek && webSearch {
-            body["tools"] = [
-                ["type": "deepseek_web_search"],
-                ["type": "deepseek_read_url"],
-            ]
+            // Never `deepseek_read_url`: a link in the prompt may come from a hostile slide.
+            body["tools"] = [["type": "deepseek_web_search"]]
         } else if p == .openrouter && webSearch {
             body["plugins"] = [["id": "web"]]
         }
@@ -305,16 +305,18 @@ enum Models {
         _ route: ModelRoute, _ settings: Settings, _ prompt: Prompt, _ jpeg: Data?,
         webSearch: Bool = false,
         options: InferenceRequestOptions = .init(),
+        onSources: (@MainActor ([ResearchSource]) -> Void)? = nil,
         onDelta: (@MainActor (String) -> Void)? = nil
     ) async throws -> String {
         try await run(
             route, settings, prompt, images: jpeg.map { [$0] } ?? [], webSearch: webSearch, options: options,
-            onDelta: onDelta)
+            onSources: onSources, onDelta: onDelta)
     }
     static func run(
         _ route: ModelRoute, _ settings: Settings, _ prompt: Prompt, images: [Data],
         webSearch: Bool = false,
         options: InferenceRequestOptions = .init(),
+        onSources: (@MainActor ([ResearchSource]) -> Void)? = nil,
         onDelta: (@MainActor (String) -> Void)? = nil
     ) async throws -> String {
         let p = route.provider
@@ -338,21 +340,42 @@ enum Models {
                 onDelta: onDelta
             )
         }
-        let base = p.base(settings).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let body = requestBody(route, prompt, images: images, webSearch: webSearch)
-        let timeout: Double = webSearch ? 60 : 35
-        let path = endpointPath(p, model: route.model.clean, webSearch: webSearch)
-        let result = try await HTTP.json(base + path, body, headers: headers(p), timeout: timeout)
+        let result = try await HTTP.send(
+            request(route, settings, prompt, images: images, webSearch: webSearch))
         let text = try extractResponse(p, result, webSearch: webSearch)
+        if webSearch { await onSources?(ResearchEvidence.sources(p, result)) }
         if let onDelta {
             await onDelta(text)
         }
         return text
     }
+    private static func request(
+        _ route: ModelRoute, _ settings: Settings, _ prompt: Prompt, images: [Data] = [], webSearch: Bool,
+        key: String? = nil
+    ) throws -> URLRequest {
+        let p = route.provider
+        let base = p.base(settings).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return try HTTP.request(
+            base + endpointPath(p, model: route.model.clean, webSearch: webSearch),
+            headers: headers(p, candidate: key),
+            body: encoded(requestBody(route, prompt, images: images, webSearch: webSearch)),
+            timeout: webSearch ? 60 : 35)
+    }
+    /// One query to one provider. Unlike `answer`, it never carries meeting content and never fails over.
+    static func research(
+        _ route: ModelRoute, _ settings: Settings, query: String, key: String? = nil,
+        send: (URLRequest) async throws -> JSON = { try await HTTP.send($0) }
+    ) async throws -> ResearchEvidence {
+        let prompt = ResearchPrompt.build(query: query, settings: settings)
+        return ResearchEvidence(
+            route.provider,
+            try await send(request(route, settings, prompt, webSearch: true, key: key)))
+    }
     static func answer(
         _ settings: Settings, _ prompt: Prompt, _ jpeg: Data?, webSearch: Bool = false,
         options: InferenceRequestOptions = .init(),
         call: ((ModelRoute, Settings, Prompt, Data?) async throws -> String)? = nil,
+        onSources: (@MainActor ([ResearchSource]) -> Void)? = nil,
         onDelta: (@MainActor (String) -> Void)? = nil,
         onReset: (@MainActor () -> Void)? = nil,
         progress: @escaping @MainActor (String) -> Void
@@ -384,6 +407,7 @@ enum Models {
                         r, settings, prompt, jpeg,
                         webSearch: webSearch,
                         options: options,
+                        onSources: onSources,
                         onDelta: onDelta
                     )
                 }

@@ -1,8 +1,134 @@
 {
-  "version": "2.8.1",
-  "branch": "main",
-  "baseCommit": "64cf589e06d5fb47e734fdff429dcf4aab8b46c0",
+  "version": "2.9.0",
+  "branch": "feat/screen-research",
+  "baseCommit": "74c427059679a8b1e9d4a4cce693871bd42c9d3d",
   "gates": [
+    {
+      "id": "saved-model-v29",
+      "name": "Refresh bundled download metadata in older settings",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/test.py PresentationStealthTests",
+      "evidence": "The existing settings test failed on all three saved catalog models with a mutable URL and no checksum or file size. All five tests passed after restoring the current catalog metadata on load.",
+      "updatedAt": "2026-12-22T20:13:30-03:00"
+    },
+    {
+      "id": "suite-v29",
+      "name": "Full suite, one process per class",
+      "category": "test",
+      "status": "pass",
+      "command": "./init.sh --build",
+      "evidence": "159 passed, 19 optional skipped, 0 failed in 5.20 s on f3234b9, with the echo canceller linked.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
+    },
+    {
+      "id": "windows-v29",
+      "name": "Real windows over an empty store",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py --skip-build --windows",
+      "evidence": "4 passed on f3234b9.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
+    },
+    {
+      "id": "tla-v29",
+      "name": "8 TLA+ models and 15 deliberate mistakes",
+      "category": "formal",
+      "status": "pass",
+      "command": "./init.sh --tla",
+      "evidence": "Every model passes and all 15 mistakes are caught by a property.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
+    },
+    {
+      "id": "lint-v29",
+      "name": "Lint rules",
+      "category": "lint",
+      "status": "pass",
+      "command": "./init.sh --lint",
+      "evidence": "No rule violations on f3234b9.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
+    },
+    {
+      "id": "review-regressions-v29",
+      "name": "Screen and indexing regressions",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py ScreenResearchTests RecoveryTests MeetingMeRAGTests InvariantPropertyTests LiveScreenAndCLITests",
+      "evidence": "A single cut while busy, minimized selection, stale insight on stop and remote Ollama consent failed before the fixes. All passed afterwards. Offline folder and explicit removal checked across two indexes.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
+    },
+    {
+      "id": "faults-v29",
+      "name": "Faults planted in the research, capture and freshness guards",
+      "category": "test",
+      "status": "pass",
+      "command": "Edit, run the owning classes, undo",
+      "evidence": "Every planted fault is caught. The first pass caught 7 of 9 and showed two weak tests, which were strengthened. On the companion page, 8 of 8 are caught, each by its own assertion. In the rules for sites and invisible text, 2 of 2. The random run did not reach web mode with a site at first. Now it must, and the model without that rule rejects it.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
+    },
+    {
+      "id": "research-sites-v29",
+      "name": "A model cannot send meeting text to a site by naming it in a query",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/test.py ScreenResearchTests ReliabilityTests InvariantPropertyTests",
+      "evidence": "Failed before the change: links without https:// were accepted, a host name left without review, and DeepSeek got a tool that opens links. Now links are refused, a site name waits for approval, and only visible text is sent. A later check found that emoji and loose accents hid a host name. Those forms are covered too. An address spelled out in words can still pass. Not run against a live provider.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
+    },
+    {
+      "id": "phone-approval-v29",
+      "name": "A tap on the phone sends only text that was on screen",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/test.py CompanionPageTests",
+      "evidence": "With a 160-character query at 390 px, the pane cut the button off between two lines and the first tap sent all of it. Now that tap shows the rest and sends nothing. The test failed before the change and passes at 390x844 and, with a pane shorter than the button, at 568x320.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
+    },
+    {
+      "id": "echo-canceller-v29",
+      "name": "The echo canceller is in the build that is tested",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py ReliabilityTests",
+      "evidence": "Local test builds had left it out, so its test was skipped until 2026-12-22. SwiftPM reused an old manifest and old objects. Both are fixed, and the test passes. The published v2.7.1 and v2.8.0 contain it.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
+    },
+    {
+      "id": "capture-conflict-v29",
+      "name": "Tests never cut off each other's screen captures",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py, then the macOS log of the capture service",
+      "evidence": "Test processes share one identity, and macOS lets each cut off the captures of the others. First fix: a lock around the one real capture. It was not enough: on 2026-12-22 a full run lost that capture because ScreenResearchTests had opened the live watcher. The watcher now does nothing under XCTest, and testWatcherNeverStreamsThisScreenDuringTests failed before that change.",
+      "updatedAt": "2026-12-22T12:25:00-03:00"
+    },
+    {
+      "id": "review-v29",
+      "name": "Independent review of the diff, two rounds",
+      "category": "review",
+      "status": "fixed-not-rereviewed",
+      "command": "Fresh-context review",
+      "evidence": "Round two said hold, with nine findings. All nine were fixed in 1005c09, 044ab5c, 154bec4 and 1122ebb. There was no third review round. The security gate reads those fixes closely.",
+      "updatedAt": "2026-12-22T11:20:00-03:00"
+    },
+    {
+      "id": "updater-v29",
+      "name": "The updater installs only apps signed by this developer",
+      "category": "security",
+      "status": "pass",
+      "command": "MEETING_ME_RELEASE_APP=<app> scripts/test.py ReliabilityTests",
+      "evidence": "Failed before the fix. Now the published v2.7.1 app is accepted, and the same app signed again without a certificate is refused. Runs again on the 2.9.0 app before it is published.",
+      "updatedAt": "2026-12-22T12:20:00-03:00"
+    },
+    {
+      "id": "security-v29",
+      "name": "Pre-release security gate",
+      "category": "security",
+      "status": "see-tag",
+      "command": "Fresh-context, cross-model audit of the release diff",
+      "evidence": "Audits the exact released tree, so its verdict cannot be written here. It is in the message of tag v2.9.0.",
+      "updatedAt": "2026-12-22T12:00:00-03:00"
+    },
     {
       "id": "localization-v281",
       "name": "Portuguese interface and XCTest bundle discovery",

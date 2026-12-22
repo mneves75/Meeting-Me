@@ -25,7 +25,9 @@
 
 </div>
 
-## 浮动聊天 · v2.8.0（build 22）
+**[v2.9.0](SECURITY.md)** · 在线建立索引前，请分别确认每个项目和历史会议的发送地址。远程 Ollama 和旧索引也需要确认。地址变更后需要重新确认。自动网页搜索默认关闭。
+
+## 浮动聊天 · v2.9.0（build 23）
 
 在侧栏或 Meeting Me 菜单打开**浮动聊天**。默认模型为 **Codex App Server · `gpt-6.3-astra` · `medium`**（需要 Codex 0.179 或更高版本）；底部选择器可切换到 **设置 → 模型** 中已启用的任意路由（本机 CLI、Ollama/OpenAI 兼容端点、OpenAI、Anthropic、Gemini 等）。输入或按 **⌘V** 粘贴文字和**最多 4 张图片**（每张转为最长 1600 px 的 JPEG），检查缩略图后按 **⌘↩** 发送。快捷按钮**解释概念**、**总结幻灯片**、**翻译成葡语**可填入提示词。收起按钮把面板变成单行紧凑栏；回复流式返回时自动展开，完成后恢复单行。
 
@@ -183,7 +185,7 @@
 
 ### 方式一 · 直接下载免编译版 *（推荐，无需 Xcode）*
 
-1. 下载 [`MeetingMe-v2.8.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.8.0).
+1. 下载 [`MeetingMe-v2.9.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.9.0).
 2. 使用随附的 `.sha256` 文件核对 ZIP。
 3. 解压 ZIP，把 `Meeting Me.app` 移至 `/Applications` 并打开。
 

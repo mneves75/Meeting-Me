@@ -169,7 +169,7 @@ enum Provider: String, CaseIterable, Codable {
         case .gemini:
             return tr("Google Gemini 原生 · 支持 Google 搜索", en: "Native Google Gemini · Google Search grounding", fr: "Google Gemini natif · Recherche Google", es: "Google Gemini nativo · Búsqueda Google", pt: "Google Gemini nativo · Respostas com base na Pesquisa Google", in: lang)
         case .deepseek:
-            return tr("DeepSeek 官方 · 支持联网搜索与读网页", en: "Official DeepSeek · Web search & URL reader", fr: "DeepSeek officiel · Recherche web", es: "DeepSeek oficial · Búsqueda web", pt: "DeepSeek oficial · Busca na web e leitura de URLs", in: lang)
+            return tr("DeepSeek 官方 · 支持联网搜索", en: "Official DeepSeek · Web search", fr: "DeepSeek officiel · Recherche web", es: "DeepSeek oficial · Búsqueda web", pt: "DeepSeek oficial · Pesquisa na web", in: lang)
         case .openrouter:
             return tr("多模型统一聚合 · 支持联网插件", en: "Multi-model gateway · Web search plugin", fr: "Passerelle multi-modèles · Recherche web", es: "Pasarela multimodelo · Búsqueda web", pt: "Gateway para vários modelos · Plugin de busca na web", in: lang)
         case .groq:
@@ -708,6 +708,7 @@ struct Settings: Codable {
     var piWatchThinkingLevel = "low"
     var piStrictPrivacyBlockNonZDR = false
     var screenWatch = ScreenWatchConfig()
+    var screenResearch = ScreenResearchConfig()
     var clampedLocalTranslationSoftLimit: Int { min(max(localTranslationSoftLimit, 120), 600) }
     var showsDocumentsTab: Bool { ragModuleEnabled || showDocumentsWhenRAGDisabled }
     var shouldSaveCurrentMeeting: Bool { mode != .listen || saveListenHistory }
@@ -934,6 +935,7 @@ struct Reply: Codable, Identifiable {
     var image: String?
     var isSummary: Bool?
     var ragCitations: [String]?
+    var webSources: [ResearchSource]?
 }
 func clockText(_ seconds: Double) -> String {
     let n = max(0, Int(seconds))

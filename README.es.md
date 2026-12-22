@@ -25,7 +25,9 @@ Traducción local casi humana · Transcripción GPU en vivo · Micro-RAG local �
 
 </div>
 
-## Chat flotante · v2.8.0 (build 22)
+**[v2.9.0](SECURITY.md)** · Antes de indexar en línea, confirma el destino de cada proyecto y de las reuniones anteriores. Esto incluye Ollama remoto y los índices antiguos. Si cambia la dirección, vuelve a confirmar. La búsqueda web automática está desactivada de forma predeterminada.
+
+## Chat flotante · v2.9.0 (build 23)
 
 Abre **Chat flotante** en la barra lateral o el menú de Meeting Me. El modelo predeterminado es **Codex App Server · `gpt-6.3-astra` · `medium`** (requiere Codex 0.179 o posterior); el selector inferior cambia a cualquier ruta habilitada en **Ajustes → Modelos** (CLI local, Ollama/endpoint compatible con OpenAI, OpenAI, Anthropic, Gemini, etc.). Escribe o pega texto y **hasta 4 imágenes** con **⌘V** (cada una se convierte en JPEG de hasta 1600 px), revisa las miniaturas y envía con **⌘↩**. Los botones **Explicar concepto**, **Resumir diapositiva** y **Traducir a PT-BR** rellenan el prompt. El botón de plegar convierte el panel en una barra compacta de una fila; se expande automáticamente mientras llega la respuesta en streaming y vuelve a plegarse al terminar.
 
@@ -164,7 +166,7 @@ Requiere un Mac **Apple Silicon** con **macOS 15.0+ (Sequoia)**. *(Apple Speech 
 
 ### Opción 1 · Descargar app precompilada *(sin Xcode)*
 
-1. Descarga [`MeetingMe-v2.8.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.8.0).
+1. Descarga [`MeetingMe-v2.9.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.9.0).
 2. Comprueba el ZIP con el archivo `.sha256` adjunto.
 3. Descomprime el ZIP, mueve `Meeting Me.app` a `/Applications` y abre la aplicación.
 

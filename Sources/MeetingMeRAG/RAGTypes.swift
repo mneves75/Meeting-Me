@@ -716,9 +716,9 @@ public enum RAGCatalog {
             queryPrefix: "",
             documentPrefix: "",
             maxInputChars: 12_000,
-            downloadURL: "https://huggingface.co/gpustack/bge-m3-GGUF/resolve/main/bge-m3-Q4_K_M.gguf",
-            expectedBytes: 438_000_000,
-            sha256: nil,
+            downloadURL: "https://huggingface.co/gpustack/bge-m3-GGUF/resolve/2d48f1737679ad900d5c26c5aad5410e9c70fdca/bge-m3-Q4_K_M.gguf",
+            expectedBytes: 437_778_496,
+            sha256: "6d39681b26c61279ac1f82db35a04a05009e94c415b51c858ff571489a82fc06",
             localFileName: "bge-m3-Q4_K_M.gguf"
         ),
         EmbeddingModelSpec(
@@ -729,9 +729,9 @@ public enum RAGCatalog {
             queryPrefix: "search_query: ",
             documentPrefix: "search_document: ",
             maxInputChars: 8000,
-            downloadURL: "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf",
-            expectedBytes: 84_100_000,
-            sha256: nil,
+            downloadURL: "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/0188c9bf409793f810680a5a431e7b899c46104c/nomic-embed-text-v1.5.Q4_K_M.gguf",
+            expectedBytes: 84_106_624,
+            sha256: "d4e388894e09cf3816e8b0896d81d265b55e7a9fff9ab03fe8bf4ef5e11295ac",
             localFileName: "nomic-embed-text-v1.5.Q4_K_M.gguf"
         ),
     ]
@@ -741,9 +741,9 @@ public enum RAGCatalog {
             id: "bge-reranker-v2-m3-q4",
             displayName: "BGE Reranker v2 M3 (Q4_K_M)",
             localFileName: "bge-reranker-v2-m3-Q4_K_M.gguf",
-            downloadURL: "https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF/resolve/main/bge-reranker-v2-m3-Q4_K_M.gguf",
-            expectedBytes: 438_000_000,
-            sha256: nil,
+            downloadURL: "https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF/resolve/3093af03b1a635e67b084b1d8c03c5f5e020fd05/bge-reranker-v2-m3-Q4_K_M.gguf",
+            expectedBytes: 438_376_864,
+            sha256: "e186a244ed455b4ab66ec64339ce7427a6ae13f5c0b5e544de96e50f0f8b3673",
             note: "MIT licensed, multilingual cross-encoder for llama-server --reranking."
         ),
     ]

@@ -5,6 +5,44 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-22
+
+Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
+
+### Added
+- **Screen research:** "Deepen" on a screen insight and "Web" on a concept show the query and the provider first. You can edit the query, send it or close it. The answer lists the pages it cites.
+- **Automatic research**, off by default: suggest a query, search one local document project, or search the web with one provider chosen for it. Limited to 1 per minute and 10 per meeting unless changed. A web query that names a site waits for your approval.
+- **Open questions:** questions suggested by the screen analysis stay in the panel until asked, dismissed or answered by a later slide. This adds no requests.
+- **Paired phone:** the search buttons show the exact query and the provider that receives it, and send only that query. When part of that text is out of view, a tap shows it first. If the provider changed on the Mac, nothing is searched. The phone sees progress, failures, the cited pages and which insight is from the previous slide.
+
+### Changed
+- Asking something on the phone opens the Answers tab, where the answer appears.
+- A manual web answer without citations is labelled as having no sources. Automatic answers without citations are discarded.
+- Web search with DeepSeek no longer includes its tool that opens links from the question, because a link may come from a hostile slide.
+
+### Fixed
+- Searching the web about a slide or a concept sent the transcript, background, attachments and earlier answers to the search provider, and could repeat that with other enabled providers. It now sends the query alone, to one provider.
+- Online indexing now requires approval for each project and for past meetings, including old indexes and remote Ollama servers. A different endpoint requires fresh approval.
+- Removing a folder clears its indexed excerpts across models. An unavailable root folder keeps its entries during a scan. Cancelling a request preserves the previous entry.
+- A static slide arriving during another analysis could be missed. Minimized windows now stay selected. A model can close only the questions it received.
+- Local embedding, reranking and translation workers now require a temporary key. New downloads of llama.cpp, uv and the bundled GGUF models use fixed versions and checksums.
+- A bundled embedding model chosen in an older version now uses the current catalog URL, size and checksum when downloaded. Custom model settings stay intact.
+- Analyze Now could send the previous window, or the whole display, after the target changed or its window closed.
+- An analysis of an earlier slide looked current. It now says "previous slide".
+- Links inside answers open only when they are web pages.
+- Pressing Analyze Now twice could run two captures, and the older one could win.
+- With "follow the panel", moving the panel to another display kept capturing the old one.
+- The in-app updater accepted an app with any valid signature. It now installs only an app signed by this developer.
+- The installer for local speech models skipped the check of the `uv` download when its checksum was unavailable. It now stops.
+- One setting that could not be read, such as a language or speech engine from another version, reset all settings, and the next change replaced the file. The affected top-level setting returns to its default. This can be a whole list, such as the model routes. The app names it and keeps the old file as `settings-unreadable.json`.
+- The switch "Block non-ZDR models (confidential mode)" for Pi blocks only DeepSeek and OpenCode Go. Its label now says so.
+- A meeting folder copied from elsewhere could make the app read and write files in another folder.
+- An Azure Speech region with unusual characters could send the audio and the key to another address. It is now refused.
+- A failed check of a new key could show the key if it was pasted with spaces around it.
+- A stalled download of the local speech tools never ended, and the meeting did not start. It now stops after a minute without data and tries up to three more times.
+- The released app contained the path of the folder it was built in. It no longer does, which also makes the download smaller.
+- When macOS never answers a screen capture, the app says so after 10 seconds. The chat could not send again, and Analyze Now stayed busy.
+
 ## [2.8.1] - 2026-12-22
 
 Build 22.1 for macOS 15+ on Apple silicon.

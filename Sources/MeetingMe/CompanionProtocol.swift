@@ -10,6 +10,8 @@ enum CompanionAction: String, CaseIterable, Codable, Sendable {
 /// Everything a paired browser may ask the app to do.
 enum CompanionCommand: Equatable, Sendable {
     case ask(CompanionAskPayload)
+    /// Searches the web for this text alone, with the provider the browser showed next to it.
+    case research(String, CompanionState.ResearchTarget)
     case action(CompanionAction)
     case dismissConcept(UUID)
     case dismissScreenInsight
@@ -39,18 +41,32 @@ struct CompanionState: Codable, Equatable, Sendable {
         let term: String
         let summary: String
         let whyItMatters: String
-        let searchQuery: String
+        let researchQuery: String
     }
     struct Answer: Codable, Equatable, Sendable {
         let question: String
         let answer: String
         let model: String
+        /// Pages the answer cites. Absent when there are none.
+        var sources: [ResearchSource]?
+    }
+    /// Who receives a search. A tap is refused when this has changed since the browser drew it.
+    struct ResearchTarget: Codable, Equatable, Sendable {
+        let id: UUID
+        let name: String
+    }
+    struct Research: Codable, Equatable, Sendable {
+        enum Status: String, Codable, Sendable { case searching, noResults, searchFailed }
+        let query: String
+        let status: Status
     }
     struct Insight: Codable, Equatable, Sendable {
         let headline: String
         let bullets: [String]
         let suggestedQuestion: String
-        let searchQuery: String
+        let researchQuery: String
+        /// False once the presentation has moved on.
+        var isCurrent = true
     }
     struct Slide: Codable, Equatable, Sendable {
         let time: Int
@@ -73,6 +89,8 @@ struct CompanionState: Codable, Equatable, Sendable {
     var screenWatchPhase = "off"
     var screenWatchProfile = "presentation"
     var screenInsight: Insight?
+    var research: Research?
+    var researchTarget: ResearchTarget?
     var slideTimeline = [Slide]()
     var transcript = [Line]()
     var concepts = [Concept]()
@@ -107,6 +125,8 @@ struct CompanionState: Codable, Equatable, Sendable {
             try field(.screenWatchPhase, \.screenWatchPhase)
             try field(.screenWatchProfile, \.screenWatchProfile)
             try field(.screenInsight, \.screenInsight)
+            try field(.research, \.research)
+            try field(.researchTarget, \.researchTarget)
             // Compared as bytes: a new combining mark can merge into the last sent character.
             if new.streamingAnswer.utf8.starts(with: old.streamingAnswer.utf8) {
                 let more = new.streamingAnswer.utf8.dropFirst(old.streamingAnswer.utf8.count)

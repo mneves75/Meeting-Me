@@ -67,6 +67,9 @@ final class PresentationStealthTests: XCTestCase {
         for model in RAGCatalog.localEmbeddingModels {
             var chosen = Settings()
             chosen.ragEmbeddingModel = model
+            chosen.ragEmbeddingModel.downloadURL = "https://example.invalid/resolve/main/model.gguf"
+            chosen.ragEmbeddingModel.sha256 = nil
+            chosen.ragEmbeddingModel.expectedBytes = nil
             XCTAssertEqual(try Settings.decode(JSONEncoder().encode(chosen)).ragEmbeddingModel, model)
         }
     }

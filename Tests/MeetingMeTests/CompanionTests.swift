@@ -123,11 +123,17 @@ final class CompanionTests: XCTestCase {
         let port = try await started(server)
         let auth = ["Authorization": "Bearer \(server.authToken)"]
         let long = String(repeating: "a", count: 4_001)
+        let target = CompanionState.ResearchTarget(id: id, name: "OpenAI · m")
+        let shown = #""target":{"id":"\#(id)","name":"OpenAI · m"}"#
         let cases: [(status: Int, path: String, body: String, command: CompanionCommand?)] = [
             (202, "/api/ask", #"{"question":" Paxos? ","webSearch":true}"#, .ask(.init(question: "Paxos?", webSearch: true))),
             (400, "/api/ask", #"{"question":"   "}"#, nil),
             (400, "/api/ask", #"{"question":"\#(long)"}"#, nil),
             (400, "/api/ask", "{bad json", nil),
+            (202, "/api/research", #"{"query":" QUIC loss recovery ",\#(shown)}"#, .research("QUIC loss recovery", target)),
+            (400, "/api/research", #"{"query":"QUIC loss recovery"}"#, nil),
+            (400, "/api/research", #"{"query":"   ",\#(shown)}"#, nil),
+            (400, "/api/research", #"{"query":"\#(long.prefix(161))",\#(shown)}"#, nil),
             (202, "/api/action", #"{"action":"toggleScreenWatch"}"#, .action(.toggleScreenWatch)),
             (409, "/api/action", #"{"action":"recap"}"#, .action(.recap)),
             (400, "/api/action", #"{"action":"execShell"}"#, nil),
@@ -156,6 +162,7 @@ final class CompanionTests: XCTestCase {
                 action.rawValue)
         }
         XCTAssertEqual(session.perform(.ask(.init(question: "?"))), .conflict("not_recording"))
+        XCTAssertEqual(session.perform(.research("QUIC", .init(id: UUID(), name: "m"))), .conflict("not_recording"))
     }
 
     // MARK: - Event stream
@@ -174,15 +181,15 @@ final class CompanionTests: XCTestCase {
 
     private func randomChange(_ state: inout CompanionState, _ step: Int, _ rng: inout SeededRNG) {
         let text = ["é", "e\u{301}", "\u{301}", "👩‍👩‍👧", " a", "\n\n", "\"\\", "\u{2028}"][rng.int(in: 0..<8)]
-        switch rng.int(in: 0..<12) {
+        switch rng.int(in: 0..<13) {
         case 0, 1: state.streamingAnswer += text
         case 2: state.streamingAnswer = ""; state.replies = (state.replies + [.init(question: "q\(step)", answer: text, model: "m")]).suffix(4)
         case 3: state.transcript = (state.transcript + [.init(time: step, speaker: "S", text: text)]).suffix(6)
         case 4 where !state.transcript.isEmpty:
             let last = state.transcript.removeLast()
             state.transcript.append(.init(time: last.time, speaker: last.speaker, text: last.text + text))
-        case 5: state.screenInsight = rng.bool() ? .init(headline: text, bullets: [text], suggestedQuestion: "", searchQuery: "") : nil
-        case 6: state.concepts = rng.bool() ? [] : [.init(id: UUID(), term: text, summary: "", whyItMatters: "", searchQuery: "")] + state.concepts.prefix(3)
+        case 5: state.screenInsight = rng.bool() ? .init(headline: text, bullets: [text], suggestedQuestion: "", researchQuery: text) : nil
+        case 6: state.concepts = rng.bool() ? [] : [.init(id: UUID(), term: text, summary: "", whyItMatters: "", researchQuery: "")] + state.concepts.prefix(3)
         case 7: state.transcript.shuffle(using: &rng)
         case 8: state.slideTimeline = (state.slideTimeline + [.init(time: step, title: text, ocr: text)]).suffix(3)
         case 9, 10:
@@ -190,6 +197,8 @@ final class CompanionTests: XCTestCase {
                 \.progress, \.streamingQuestion, \.streamingModel, \.screenWatchPhase, \.screenWatchProfile,
             ]
             state[keyPath: texts[rng.int(in: 0..<texts.count)]] = text
+        case 11: state.research = rng.bool() ? .init(query: text, status: .searching) : nil
+            state.researchTarget = rng.bool() ? .init(id: UUID(), name: text) : nil
         default:
             let flags: [WritableKeyPath<CompanionState, Bool>] = [
                 \.recording, \.zeroFocus, \.overlayHidden, \.webSearch, \.ragSearch, \.conceptWatch, \.busy, \.screenWatchActive,

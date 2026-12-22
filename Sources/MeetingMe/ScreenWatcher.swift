@@ -2,7 +2,7 @@ import AppKit
 import CoreMedia
 import CoreVideo
 import Foundation
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 
 struct ShareableWindowInfo: Identifiable, Equatable, Sendable {
     let id: CGWindowID
@@ -76,7 +76,9 @@ struct CapturedScreenFrame: @unchecked Sendable {
     }
 
     static func listWindows() async throws -> [ShareableWindowInfo] {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let content = try await ScreenShot.answered {
+            try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        }
         let ownPID = ProcessInfo.processInfo.processIdentifier
         return content.windows.compactMap { win in
             guard win.isOnScreen else { return nil }
@@ -89,6 +91,21 @@ struct CapturedScreenFrame: @unchecked Sendable {
         }.sorted { lhs, rhs in
             lhs.displayLabel.localizedStandardCompare(rhs.displayLabel) == .orderedAscending
         }
+    }
+
+    /// A minimized window or one on another Space disappears from the picker but still exists.
+    static func windowExists(_ id: CGWindowID) -> Bool {
+        guard let windows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [JSON] else { return true }
+        return windows.contains { $0[kCGWindowNumber as String] as? CGWindowID == id }
+    }
+
+    /// The window in front, which is what the user is looking at because the overlay never takes focus.
+    static func frontmost(of windows: [ShareableWindowInfo]) -> ShareableWindowInfo? {
+        let onScreen =
+            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [JSON] ?? []
+        let candidates = Dictionary(windows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return onScreen.lazy.filter { $0[kCGWindowLayer as String] as? Int == 0 }
+            .compactMap { ($0[kCGWindowNumber as String] as? CGWindowID).flatMap { candidates[$0] } }.first
     }
 
     nonisolated static func encodeJPEG(image: CGImage, lod: ImageDetail) -> Data? {
@@ -133,12 +150,15 @@ struct CapturedScreenFrame: @unchecked Sendable {
         onHeartbeat: (@MainActor (TimeInterval) -> Void)? = nil,
         onStatus: @escaping StatusHandler
     ) async throws {
-        await stop()
         let token = UUID()
-        startToken = token
+        await stop(replacingWith: token)
+        // Tests feed their own frames. A capture opened here would cut off the one in another test process.
+        guard startToken == token, !Store.underTest else { return }
         frameGate.reset()
 
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try await ScreenShot.answered {
+            try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        }
         guard startToken == token else { return }
 
         let (filter, size, cropRegion) = try makeFilter(
@@ -177,8 +197,8 @@ struct CapturedScreenFrame: @unchecked Sendable {
                 onStopWithError: { [weak self] error in
                     Task { @MainActor [weak self] in
                         guard let self, self.startToken == token else { return }
-                        await self.stop()
                         onStatus(.error, error.localizedDescription)
+                        await self.stop()
                     }
                 }
             )
@@ -206,10 +226,9 @@ struct CapturedScreenFrame: @unchecked Sendable {
                 while !Task.isCancelled {
                     guard let self, self.startToken == token else { break }
                     do {
-                        let image = try await SCScreenshotManager.captureImage(
-                            contentFilter: filter,
-                            configuration: config
-                        )
+                        let image = try await ScreenShot.answered {
+                            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                        }
                         try Task.checkCancellation()
                         guard self.startToken == token else { break }
                         let finalImage = Self.applyRegionCrop(to: image, region: cropRegion)
@@ -239,8 +258,8 @@ struct CapturedScreenFrame: @unchecked Sendable {
         }
     }
 
-    func stop() async {
-        startToken = UUID()
+    func stop(replacingWith token: UUID = UUID()) async {
+        startToken = token
         heartbeatTask?.cancel()
         heartbeatTask = nil
         snapshotTask?.cancel()
@@ -380,9 +399,7 @@ struct CapturedScreenFrame: @unchecked Sendable {
             let id = settings.display == ScreenShot.follow
                 ? fallbackDisplayID
                 : (settings.display == 0 ? CGMainDisplayID() : settings.display)
-            guard let display = content.displays.first(where: { $0.displayID == id })
-                ?? content.displays.first
-            else {
+            guard let display = content.displays.first(where: { $0.displayID == id }) else {
                 throw Failure(
                     tr(
                         "未找到可用显示器。",

@@ -8,6 +8,7 @@ struct ConceptCard: Identifiable, Codable, Equatable, Sendable {
     let searchQuery: String
     let createdAt: Date
     let model: String
+    var researchQuery: String { ResearchQueryPolicy.visible(searchQuery.clean.isEmpty ? term : searchQuery) }
 
     init(
         id: UUID = UUID(),
@@ -83,7 +84,7 @@ struct ConceptCandidate: Codable, Equatable, Sendable {
             term: String(cleanTerm.prefix(80)),
             summary: String(cleanSummary.prefix(280)),
             whyItMatters: String(whyItMatters.clean.prefix(200)),
-            searchQuery: String(searchQuery.clean.prefix(160))
+            searchQuery: ResearchQueryPolicy.accepted(searchQuery)
         )
     }
 }

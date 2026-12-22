@@ -19,34 +19,31 @@ emit_stage() {
   printf '[STAGE] %s\n' "$1"
 }
 
+# A stalled download blocks starting a meeting and quitting, so curl gives up after a minute without data.
+fetch() {
+  curl --retry 3 --connect-timeout 20 --speed-limit 100 --speed-time 60 -fsSL "$1" -o "$2"
+}
+
 install_uv_if_missing() {
   if command -v uv >/dev/null 2>&1; then
     return 0
   fi
   emit_stage "uv"
-  local arch target archive sha_url tmp
-  arch="$(uname -m)"
-  if [[ "$arch" == "arm64" ]]; then
-    target="uv-aarch64-apple-darwin"
-  else
-    target="uv-x86_64-apple-darwin"
-  fi
-  archive="https://github.com/astral-sh/uv/releases/latest/download/${target}.tar.gz"
-  sha_url="${archive}.sha256"
+  local archive expected actual found_uv tmp
+  # Change the version and its checksum together.
+  archive="https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz"
+  expected=9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1
   TMP_UV_DIR="$(mktemp -d)"
   tmp="$TMP_UV_DIR"
 
-  if ! curl --retry 3 --connect-timeout 20 -fsSL "$archive" -o "$tmp/uv.tar.gz"; then
+  if ! fetch "$archive" "$tmp/uv.tar.gz"; then
     echo "[UV_DOWNLOAD_FAILED] Failed to download uv from GitHub Releases ($archive)." >&2
     exit 2
   fi
-  if curl --retry 2 --connect-timeout 15 -fsSL "$sha_url" -o "$tmp/uv.sha256"; then
-    expected="$(awk '{print $1}' "$tmp/uv.sha256")"
-    actual="$(shasum -a 256 "$tmp/uv.tar.gz" | awk '{print $1}')"
-    if [[ -n "$expected" && "$expected" != "$actual" ]]; then
-      echo "[CHECKSUM_FAILED] uv SHA-256 verification failed." >&2
-      exit 3
-    fi
+  actual="$(shasum -a 256 "$tmp/uv.tar.gz" | awk '{print $1}')"
+  if [[ "$expected" != "$actual" ]]; then
+    echo "[CHECKSUM_FAILED] uv SHA-256 verification failed." >&2
+    exit 3
   fi
   tar -xzf "$tmp/uv.tar.gz" -C "$tmp"
   found_uv="$(find "$tmp" -type f -name uv | head -n 1)"
@@ -71,7 +68,8 @@ if [[ ! -x "$env/bin/python" ]]; then
 fi
 
 emit_stage "mlx"
-if ! "$uv_bin" pip install --python "$env/bin/python" 'mlx-audio==0.6.11' >/dev/null; then
+# The date fixes the versions of everything mlx-audio needs, not only its own.
+if ! "$uv_bin" pip install --python "$env/bin/python" --exclude-newer 2026-12-20T00:00:00Z 'mlx-audio==0.6.11' >/dev/null; then
   echo "[MLX_ENV_FAILED] Failed to install mlx-audio dependencies." >&2
   exit 4
 fi
@@ -92,7 +90,7 @@ while read -r expected file; do
     continue
   fi
   emit_stage "file:$file"
-  if ! curl --retry 3 --connect-timeout 20 -fsSL "https://huggingface.co/mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit/resolve/$rev/$file" -o "$model/$file.part"; then
+  if ! fetch "https://huggingface.co/mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit/resolve/$rev/$file" "$model/$file.part"; then
     echo "[MODEL_DOWNLOAD_FAILED] Failed to download $file from Hugging Face." >&2
     exit 5
   fi

@@ -1,4 +1,19 @@
-# Meeting Me v2.8.1 · build 22.1
+# Meeting Me v2.9.0 · build 23
+
+Goal: help with what is on the screen without sending the meeting to a search provider. Behaviour, design and limits are in
+[docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md); checks and their results are in [tests.json](tests.json).
+
+- [x] Research carries one reviewed query to one provider, and only cited pages count as sources
+- [x] A result is accepted only for the slide, window and settings that asked for it
+- [x] Automatic modes: off, suggest, local documents, web; explicit budget and state machine with a TLA+ model
+- [x] Open questions
+- [x] The paired phone uses the same path
+
+- [x] Preserve static slide changes during inference and keep minimized targets selected
+- [x] Bind online indexing consent to the model and endpoint, including remote Ollama
+- [x] Authenticate local inference workers and pin new runtime and model downloads
+
+## Previous release v2.8.1 · build 22.1
 
 A SwiftSyntax inventory of v2.8.0 found 756 calls to `tr` without `pt:` across 28 files (669 distinct English strings).
 All 1,085 calls now supply Portuguese. Comparing parsed arguments before and after the change confirmed that existing
@@ -12,7 +27,7 @@ Goal: less lag, fewer bytes on the wire, less code, faster checks, without losin
 with `scripts/test.py --bench` (two-hour synthetic meeting, optimized build) before and after. Raw numbers live in
 [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
 
-## Plan
+### Plan
 
 | # | Work | Why | Done when |
 |---|---|---|---|

@@ -11,7 +11,9 @@
             screenInsight: .init(
                 headline: "Arquitetura QUIC / HTTP/3 \(probe)",
                 bullets: ["Multiplexação sem bloqueio na fila", "0-RTT reduz a latência de reconexão"],
-                suggestedQuestion: "Como o QUIC lida com perda de pacotes?", searchQuery: "QUIC HTTP/3"),
+                suggestedQuestion: "Como o QUIC lida com perda de pacotes?", researchQuery: "QUIC HTTP/3",
+                isCurrent: false),
+            researchTarget: .init(id: UUID(), name: "OpenAI · smoke"),
             slideTimeline: [
                 .init(time: 12, title: "Kubernetes Ingress", ocr: "Ingress controller e TLS"),
                 .init(time: 48, title: "QUIC & HTTP/3 \(probe)", ocr: "UDP 443 e multiplexação"),
@@ -22,7 +24,7 @@
             concepts: [
                 .init(
                     id: UUID(), term: "ScreenCaptureKit", summary: "Captura de tela nativa do macOS. \(probe)",
-                    whyItMatters: "", searchQuery: "ScreenCaptureKit")
+                    whyItMatters: "", researchQuery: "ScreenCaptureKit")
             ],
             replies: [.init(question: "O que é QUIC?", answer: "Um transporte **sobre UDP**.\n\n- Rápido\n- Seguro", model: "smoke")])
 
@@ -59,6 +61,9 @@
         private static func perform(_ command: CompanionCommand, _ server: RemoteCompanionServer) -> CompanionDispatchResult {
             switch command {
             case .ask(let payload): stream(payload.question, server)
+            case .research(let query, let target):
+                guard target == state.researchTarget else { return .conflict("target_changed") }
+                research(query, server)
             case .dismissConcept(let id): state.concepts.removeAll { $0.id == id }
             case .dismissScreenInsight: state.screenInsight = nil
             case .action(let action):
@@ -86,6 +91,21 @@
             streaming?.cancel(); streaming = nil
             state.busy = false; state.progress = ""
             state.streamingQuestion = ""; state.streamingAnswer = ""; state.streamingModel = ""
+        }
+        /// Queries that contain "fail" fail.
+        private static func research(_ query: String, _ server: RemoteCompanionServer) {
+            state.research = .init(query: query, status: .searching)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                let failed = query.contains("fail")
+                state.research = failed ? .init(query: query, status: .searchFailed) : nil
+                if !failed {
+                    let source = ResearchSource(link: "https://www.rfc-editor.org/rfc/rfc9000", title: "RFC 9000 \(probe)")
+                    state.replies.append(
+                        .init(question: query, answer: "Resposta com fonte.", model: "smoke · Web", sources: source.map { [$0] }))
+                }
+                server.broadcast(state)
+            }
         }
         private static func stream(_ question: String, _ server: RemoteCompanionServer) {
             finish()

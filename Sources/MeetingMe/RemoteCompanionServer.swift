@@ -289,6 +289,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
         "/api/state": Route(method: "GET", run: serveState),
         "/api/events": Route(method: "GET", run: openStream),
         "/api/ask": Route(method: "POST", run: ask),
+        "/api/research": Route(method: "POST", run: research),
         "/api/action": Route(method: "POST", run: act),
         "/api/concepts/dismiss": Route(method: "POST", run: dismissConcept),
         "/api/screen/dismiss": Route(method: "POST") { server in { server.perform(.dismissScreenInsight, for: $1) } },
@@ -373,6 +374,17 @@ final class RemoteCompanionServer: @unchecked Sendable {
             return respond(client, 400, ["error": "invalid_question"])
         }
         perform(.ask(payload), for: client)
+    }
+
+    private func research(_ request: HTTPRequest, _ client: Client) {
+        struct Body: Decodable {
+            let query: String
+            let target: CompanionState.ResearchTarget
+        }
+        guard let body = request.json(Body.self), ResearchQueryPolicy.canSend(body.query) else {
+            return respond(client, 400, ["error": "invalid_query"])
+        }
+        perform(.research(body.query.clean, body.target), for: client)
     }
 
     private func act(_ request: HTTPRequest, _ client: Client) {

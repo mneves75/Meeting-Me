@@ -210,11 +210,12 @@ enum Recognition {
             return text
 
         case .azure:
-            let key = try Vault.require("Azure Speech")
+            // The region is part of the host name, and that host gets the key.
             let region = s.azureSpeechRegion.clean
-            guard !region.isEmpty else {
+            guard !region.isEmpty, region.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else {
                 throw Failure(tr("请在「设置 → 转录」填写 Azure Speech 区域（如 eastus）", en: "Set the Azure Speech region (e.g. eastus) in Settings → Speech", fr: "Renseigne la région Azure Speech (ex. eastus) dans Réglages → Dictée", es: "Configura la región de Azure Speech (p. ej. eastus) en Ajustes → Voz", pt: "Defina a região do Azure Speech (por exemplo, eastus) em Ajustes → Fala", in: s.resolvedLanguage))
             }
+            let key = try Vault.require("Azure Speech")
             let def: JSON = lang == "auto" ? [:] : ["locales": [azureLocale(lang)]]
             let defJSON = String(decoding: try encoded(def), as: UTF8.self)
             let body = multipartWAV(pcm, fields: [("definition", defJSON)], fileField: "audio")

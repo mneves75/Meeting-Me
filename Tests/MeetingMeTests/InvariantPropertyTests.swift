@@ -22,7 +22,7 @@ struct SeededRNG: RandomNumberGenerator {
 }
 
 final class InvariantPropertyTests: XCTestCase {
-    private func runEverystateConform(spec: String, traceLines: [String]) throws {
+    private func runEverystateConform(spec: String, traceLines: [String], config: String? = nil) throws {
         let everystate = "/opt/homebrew/bin/everystate"
         guard FileManager.default.isExecutableFile(atPath: everystate) else {
             throw XCTSkip("everystate not installed")
@@ -40,7 +40,11 @@ final class InvariantPropertyTests: XCTestCase {
         let proc = Process()
         let pipe = Pipe()
         proc.executableURL = URL(fileURLWithPath: everystate)
-        proc.arguments = ["conform", "-trace", traceURL.path, specURL.path]
+        let configURL = traceURL.appendingPathExtension("cfg")
+        defer { try? FileManager.default.removeItem(at: configURL) }
+        try config?.write(to: configURL, atomically: true, encoding: .utf8)
+        proc.arguments = ["conform"] + (config == nil ? [] : ["-config", configURL.path])
+            + ["-trace", traceURL.path, specURL.path]
         proc.standardOutput = pipe
         proc.standardError = pipe
         try proc.run()
@@ -201,6 +205,17 @@ final class InvariantPropertyTests: XCTestCase {
             }
         }
         XCTAssertTrue(analyzedUnderMotion, "Bounded motion wait must prevent continuous animation starvation")
+
+        // A single cut while the first response is in flight may be the last dirty frame for minutes.
+        var delayed = VisualChangeGate()
+        XCTAssertEqual(delayed.evaluate(features: baseF, now: 0, isBusy: false, config: config), .analyze(lod: .low))
+        let next = feat("Consensus and quorums", 190)
+        XCTAssertEqual(delayed.evaluate(features: next, now: 1, isBusy: true, config: config), .skip(reason: "busy"))
+        delayed.completeAnalysis(features: baseF, now: 2, succeeded: true)
+        if case .analyze = delayed.evaluateIdleHeartbeat(now: 3, isBusy: false, config: config) {
+            XCTFail("A queued slide must respect cooldown")
+        }
+        XCTAssertEqual(delayed.evaluateIdleHeartbeat(now: 23, isBusy: false, config: config), .analyze(lod: .low))
 
         // Real conform trace derived directly from VisualChangeGate state (no hardcoded phases)
         var g = VisualChangeGate()
@@ -392,6 +407,117 @@ final class InvariantPropertyTests: XCTestCase {
         XCTAssertTrue(s.recording, "Disabling Screen Watch must not clear recording flag")
         s.screenWatchActive = true
         XCTAssertEqual(s.screenWatchPhase, .watching)
+    }
+
+    // MARK: - ScreenResearch (random run + everystate conform)
+
+    func testPropertyScreenResearchAndEverystateConform() throws {
+        var rng = SeededRNG(seed: 909)
+        var state = ScreenResearchState(), config = ScreenResearchConfig()
+        config.maxPerMinute = 2
+        config.maxPerMeeting = 3
+        // The real settings decide what automatic research may do.
+        let route = ModelRoute(provider: .openai, model: "m", enabled: true)
+        var settings = Settings(), now = 0.0
+        settings.routes = [route]
+        settings.ragModuleEnabled = true
+        settings.ragSelectedProjectID = UUID()
+        var number = [UUID: Int](), wire = [UUID](), shown = 0
+        var trace = [String](), counts = [String: Int](), typed = ""
+
+        func log(_ action: String?) throws {
+            if let request = state.request, number[request.id] == nil { number[request.id] = number.count + 1 }
+            let live = state.request.flatMap { number[$0.id] } ?? 0
+            let phase: String
+            var content = false
+            if case .finished(let request, let outcome, _) = state.phase {
+                content = outcome.hasContent
+                if case .answer(let evidence) = outcome {
+                    XCTAssertEqual(evidence.text, request.id.uuidString, "Another request's answer is shown")
+                }
+            }
+            if let request = state.request, request.isEdited { XCTAssertEqual(request.query, typed) }
+            switch state.phase {
+            case .idle: phase = "idle"; shown = 0
+            case .reviewing: phase = "reviewing"; shown = 0
+            case .searching: phase = "searching"; shown = 0
+            case .finished: phase = "finished"; shown = live
+            }
+            var line: [String: Any] = [
+                "state": [
+                    "phase": phase, "origin": state.request?.origin.rawValue ?? "none",
+                    "edited": state.request?.isEdited ?? false, "content": content,
+                    "mode": settings.screenResearch.mode.rawValue,
+                    "chosen": settings.screenResearch.routeID == route.id,
+                    "minute": state.attemptsLastMinute(now), "total": state.attemptsThisMeeting, "live": live,
+                    "wire": wire.map { number[$0]! }, "shown": shown, "issued": number.count,
+                ] as [String: Any]
+            ]
+            if let action { line["action"] = action; counts[action, default: 0] += 1 }
+            trace.append(try jsonLine(line))
+        }
+        try log(nil)
+
+        for step in 0..<500 {
+            switch rng.int(in: 0..<14) {
+            case 0...2:
+                // Half of the queries name a site, which web mode may not send by itself.
+                let mode = settings.effectiveResearchMode
+                let query = (rng.bool() ? "Node.js " : "topic ") + "number \(step)"
+                let offer = ResearchOffer(query: query, reason: .term, isCurrent: true, screenText: "")
+                switch state.offer(offer, mode: mode, config: config, now: now) {
+                case .skip: continue
+                case .review:
+                    if mode == .web { counts["review in web mode"] = 1 }
+                    try log("OfferSuggestion")
+                case .search(let request): wire.append(request.id); try log("OfferSearch")
+                }
+            case 3:
+                let before = state
+                guard state.propose("manual \(step)") else {
+                    XCTAssertEqual(state, before)
+                    continue
+                }
+                try log("Propose")
+            case 4:
+                guard case .reviewing = state.phase else { continue }
+                typed = "edited \(step)"
+                state.edit(typed); try log("Edit")
+            case 5:
+                guard let request = state.submit() else { continue }
+                wire.append(request.id); try log("Submit")
+            case 6, 7:
+                // Any request may answer, including ones the user already left behind.
+                guard !wire.isEmpty else { continue }
+                let id = wire.remove(at: rng.int(in: 0..<wire.count))
+                let isLive = state.request?.id == id
+                let found = ResearchOutcome.answer(ResearchEvidence(text: id.uuidString, sources: []))
+                XCTAssertEqual(state.complete(id, rng.bool() ? .empty : found, model: "m"), isLive)
+                XCTAssertFalse(state.complete(id, .timedOut, model: "m"), "A request answered twice")
+                try log("Respond")
+            case 8: state.dismiss(); try log("Dismiss")
+            case 9: state.contextChanged(); try log("ChangeTarget")
+            case 10:
+                let before = settings.screenResearch
+                settings.screenResearch.mode = ScreenResearchMode.allCases[rng.int(in: 0..<4)]
+                settings.screenResearch.routeID = rng.bool() ? route.id : nil
+                guard settings.screenResearch != before else { continue }
+                state.contextChanged(); try log("ChangeSettings")
+            case 11:
+                guard case .finished(_, let outcome, _) = state.phase, !outcome.hasContent else { continue }
+                state.reviewAgain(); try log("ReviewAgain")
+            case 12: now += 31; try log("HalfMinutePasses")
+            default:
+                guard rng.bool() else { continue }
+                state.reset(); try log("EndMeeting")
+            }
+        }
+        XCTAssertEqual(counts.count, 13, "Every case must be exercised: \(counts)")
+        let specs = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("specs/tla/ScreenResearch.cfg")
+        let model = try String(contentsOf: specs, encoding: .utf8)
+            .replacingOccurrences(of: "MaxRequests = 5", with: "MaxRequests = 500")
+        try runEverystateConform(spec: "ScreenResearch", traceLines: trace, config: model)
     }
 
     // MARK: - Live captions

@@ -231,6 +231,11 @@ enum PiModelPolicy {
         return "\(split.provider)/\(split.modelId)"
     }
 
+    /// Names what is blocked: nothing here checks how long other providers keep data.
+    static func blockLabel(in l: AppLanguage) -> String {
+        tr("阻止 DeepSeek 和 OpenCode Go（non-ZDR）。不检查其他服务商", en: "Block DeepSeek and OpenCode Go (non-ZDR). Other providers are not checked", fr: "Bloquer DeepSeek et OpenCode Go (non-ZDR). Les autres fournisseurs ne sont pas vérifiés", es: "Bloquear DeepSeek y OpenCode Go (non-ZDR). Los demás proveedores no se comprueban", pt: "Bloquear DeepSeek e OpenCode Go (non-ZDR). Os outros provedores não são verificados", in: l)
+    }
+
     static func isNonZDR(provider: String, modelId: String) -> Bool {
         let p = provider.lowercased()
         let m = modelId.lowercased()

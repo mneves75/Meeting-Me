@@ -1179,6 +1179,49 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertGreaterThan(OCRMetrics.jaccardDelta(previous: t1, current: t2), 0.0)
     }
 
+    /// A lost ScreenCaptureKit request ignores cancellation and used to block the chat and Analyze Now forever.
+    func testCaptureThatNeverAnswersFailsAfterItsLimit() async throws {
+        let started = ContinuousClock.now
+        do {
+            let _: Int = try await ScreenShot.answered(within: .milliseconds(50)) { await withUnsafeContinuation { _ in } }
+            XCTFail("Returned without an answer")
+        } catch { XCTAssertTrue(error is Failure, "\(error)") }
+        XCTAssertLessThan(started.duration(to: .now), .seconds(10))
+
+        // An answer after the limit finds nobody waiting, and must neither crash nor reach the next request.
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let late = expectation(description: "late answer")
+        do {
+            _ = try await ScreenShot.answered(within: .milliseconds(50)) {
+                await Task.detached { for await _ in gate { break } }.value
+                defer { late.fulfill() }
+                return 1
+            }
+            XCTFail("Returned the late answer")
+        } catch { XCTAssertTrue(error is Failure, "\(error)") }
+        open.yield()
+        await fulfillment(of: [late], timeout: 20)
+
+        let value = try await ScreenShot.answered { 7 }
+        XCTAssertEqual(value, 7)
+        do {
+            let _: Int = try await ScreenShot.answered { throw URLError(.badURL) }
+            XCTFail("The request's own error was lost")
+        } catch { XCTAssertEqual((error as? URLError)?.code, .badURL) }
+    }
+
+    /// Sessions under test feed their own frames. Test processes share one identity, so asking macOS for real ones
+    /// cuts off the capture of another process, which then never gets an answer.
+    @MainActor func testWatcherNeverStreamsThisScreenDuringTests() async throws {
+        var settings = Settings()
+        settings.screenWatch.targetKind = .display
+        let watcher = ScreenWatcher()
+        try await watcher.start(
+            settings: settings, targetWindowID: nil, region: nil, fallbackDisplayID: CGMainDisplayID(),
+            onFrame: { _ in }, onStatus: { phase, _ in XCTFail("Started a real stream: \(phase)") })
+        await watcher.stop()
+    }
+
     @MainActor func testRegressionTurningOffAutoPauseResumesAtOnce() {
         let session = Session()
         session.settings.routes = [ModelRoute(provider: .openai, model: "gpt-4o", enabled: true)]

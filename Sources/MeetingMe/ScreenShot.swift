@@ -1,5 +1,5 @@
 import AppKit
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 
 struct RegionCapture {
     let display: UInt32
@@ -8,6 +8,30 @@ struct RegionCapture {
 }
 enum ScreenShot {
     static let follow = UInt32.max
+
+    /// ScreenCaptureKit can lose a request and never answer, even after cancellation: it happens while two
+    /// processes with one identity use it, such as two copies of the app. Without a limit the chat could not send
+    /// again and Analyze Now would stay busy. A late answer is ignored: the caller already has its error.
+    static func answered<T: Sendable>(
+        within limit: Duration = .seconds(10), _ request: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        let (answers, answer) = AsyncThrowingStream<T, Error>.makeStream()
+        let work = Task {
+            do { answer.yield(try await request()) } catch { answer.finish(throwing: error) }
+        }
+        let timer = Task {
+            try await Task.sleep(for: limit)
+            answer.finish(throwing: Failure(tr(
+                "macOS 未响应截图请求，请重试。", en: "macOS did not answer the screen capture. Try again.",
+                fr: "macOS n'a pas répondu à la capture d'écran. Réessaie.",
+                es: "macOS no respondió a la captura de pantalla. Inténtalo de nuevo.",
+                pt: "O macOS não respondeu à captura de tela. Tente de novo.", in: L10n.current)))
+        }
+        defer { work.cancel(); timer.cancel() }
+        for try await value in answers { return value }
+        throw CancellationError()
+    }
+
     static func crop(_ rect: CGRect, screen: CGSize, pixels: CGSize) -> CGRect {
         let sx = pixels.width / screen.width, sy = pixels.height / screen.height
         return CGRect(
@@ -17,6 +41,14 @@ enum ScreenShot {
     static func capture(_ s: Settings, overlay: UInt32, region: CGRect? = nil, screen: CGSize? = nil) async throws
         -> Data
     {
+        try await answered { try await displayImage(s, overlay: overlay, region: region, screen: screen) }
+    }
+
+    static func captureWindow(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
+        try await answered { try await windowImage(windowID, settings: s) }
+    }
+
+    private static func displayImage(_ s: Settings, overlay: UInt32, region: CGRect?, screen: CGSize?) async throws -> Data {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let id = region != nil || s.display == follow ? overlay : (s.display == 0 ? CGMainDisplayID() : s.display)
         let l = s.resolvedLanguage
@@ -39,7 +71,7 @@ enum ScreenShot {
         return try encodeJPEG(image, settings: s)
     }
 
-    static func captureWindow(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
+    private static func windowImage(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
         let l = s.resolvedLanguage
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let window = content.windows.first(where: { $0.windowID == windowID }), window.frame.width >= 1,

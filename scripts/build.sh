@@ -5,7 +5,8 @@ mode=${CONFIGURATION:-release}
 if [[ ! -f Vendor/AEC3/MeetingMeAEC3.xcframework/Info.plist ]] && command -v cargo >/dev/null 2>&1; then
   scripts/build-aec3.sh
 fi
-swift build -c "$mode" -j 6 --product MeetingMe
+# SwiftPM may reuse a cached Package.swift that predates Vendor/AEC3 and leave the echo canceller out.
+swift build -c "$mode" -j 6 --manifest-cache none --product MeetingMe
 bin=$(swift build -c "$mode" --show-bin-path)
 target="$PWD/dist/Meeting Me.app"
 mkdir -p "$PWD/dist"
@@ -16,6 +17,10 @@ mkdir -p "$app/Contents/"{MacOS,Resources}
 cp Resources/{mlx_worker.py,download_qwen.py,qwen-models.json,Launch.icns} scripts/install-mlx.sh "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/"
 cp "$bin/MeetingMe" "$app/Contents/MacOS/"
+if [[ "$mode" == release ]]; then
+  # The debug map lists object files by full path, which would publish the name of this folder.
+  strip -S "$app/Contents/MacOS/MeetingMe"
+fi
 swift scripts/icon.swift "$stage/AppIcon.iconset"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 if [[ -d Vendor/FluidAudio ]]; then

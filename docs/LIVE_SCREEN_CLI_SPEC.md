@@ -13,7 +13,7 @@ Explicit context: `Região`/`Region`, `Janela`/`Window`, `RAG`, and `Transcriç�
 Add two zero-API-key local CLI runtimes and an event-driven multimodal screen copilot to **Meeting Me** (`macOS 15+`, tested on macOS `27.4` arm64, Swift `6.4.4`):
 
 1. **Codex App Server (`codex app-server --listen stdio://`)**: Uses the user's ChatGPT subscription via `~/bin/codex-auto home` (with manual `CODEX_HOME` and binary path overrides), live `model/list` discovery, streaming `item/agentMessage/delta`, `turn/interrupt`, and strict read-only anti-injection sandboxing.
-2. **Pi CLI (`pi --mode rpc`)**: Uses `pi.dev` multi-provider RPC with tools/extensions/MCP/skills/context/sessions disabled, live `get_available_models` discovery (showing vision and `non-ZDR` badges; all models allowed by default with an opt-in confidentiality block toggle), streaming `text_delta` updates, and `abort` cancellation.
+2. **Pi CLI (`pi --mode rpc`)**: Uses `pi.dev` multi-provider RPC with tools/extensions/MCP/skills/context/sessions disabled, live `get_available_models` discovery (showing vision and `non-ZDR` badges; all models allowed by default, with an opt-in switch that blocks the badged ones), streaming `text_delta` updates, and `abort` cancellation.
 3. **Live Screen Copilot (`ScreenWatcher` + `VisualChangeGate` + `LiveCopilotEngine`)**:
    - Capture targets: **Window** (`SCContentFilter(desktopIndependentWindow:)`, default), **Region (ROI)**, and **Display** (excluding Meeting Me PID).
    - Capture backends: **`SCStream` 1 FPS** inspecting `SCStreamFrameInfo.dirtyRects` (default) and optional **Discrete Snapshot 2.5s** (`SCScreenshotManager.captureImage`).
@@ -28,7 +28,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - Spawn: `<codex> app-server --listen stdio://` with enriched `PATH` (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`) and `CODEX_HOME` resolved from `~/bin/codex-auto home` (when enabled) or custom path.
 - Note: Responses and notifications omit `"jsonrpc"` and interleave async notifications (`remoteControl/status/changed`, `account/updated`, `thread/started`, `item/started`, etc.). Match RPC responses strictly by `id`.
 - Handshake:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.8.0"},"capabilities":{"experimentalApi":true}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.9.0"},"capabilities":{"experimentalApi":true}}}`
   2. Notification `{"jsonrpc":"2.0","method":"initialized","params":{}}`
 - Discovery: `model/list` returns `result.data` (fallback `result.models`) with `id`, `model`, `displayName`, `inputModalities` (`"image"` -> vision), `hidden`.
 - Turn start:
@@ -56,7 +56,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 2. **Temp File Hygiene**: Codex `localImage` files are written with mode `0600` inside an isolated `0700` temp dir and deleted immediately in `defer` after each turn.
 3. **Zero Orphan Processes**: Both clients track spawned PIDs, send `SIGTERM` -> wait `400ms` -> `SIGKILL` on stop/error/`applicationShouldTerminate`/`applicationWillTerminate`.
 4. **Companion XSS Safety**: All dynamic streaming answers, Screen Insight cards, and Slide Timeline chips render strictly via DOM APIs / `textContent`. No raw `innerHTML`.
-5. **Privacy Badges**: `pi` models on `opencode-go` or non-local `deepseek` routes are clearly badged `non-ZDR`. All models are allowed by default (`piStrictPrivacyBlockNonZDR = false`) with an opt-in block toggle for confidential sessions.
+5. **Privacy Badges**: `pi` models on `opencode-go` or non-local `deepseek` routes are clearly badged `non-ZDR`. All models are allowed by default (`piStrictPrivacyBlockNonZDR = false`) with an opt-in switch that blocks exactly these routes. It does not check how long other providers keep data, and its label says so.
 
 ## 4. `VisualChangeGate` State Machine & Perception Pipeline
 
@@ -66,6 +66,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - State transitions:
   - `off` -> `watching` -> `changing` (visual distance >= `0.28` or OCR delta >= `0.22`) -> `settling` (frame-to-frame stabilizes: visual < `0.14` and OCR < `0.08`, dwell >= `1.2s`) -> `analyzing` -> `cooldown` (`20s`) / `budgetCapped` (rolling 60s window >= `maxAnalysesPerMinute`, default `3`).
   - `pausedHidden` when overlay is hidden (`⌃⌥M`) and `autoPauseWhenHidden == true`.
+  - Retain the latest dirty frame during inference and reconsider it at the next free heartbeat. Reset pending work when the target changes, preserving the budget.
   - Slide OCR SHA-256 deduplication against the last 5 analyzed slides suppresses immediate flick-backs.
 - Adaptive JPEG LOD: `.low` (`1024px`, quality `0.72`) for general slides; `.high` (`1600px`, quality `0.84`) for dense code/tables/low OCR confidence.
 

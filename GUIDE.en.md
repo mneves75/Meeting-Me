@@ -2,7 +2,9 @@
 
 [简体中文](GUIDE.md) · English · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [← Back to README](README.md)
 
-## Floating Chat · v2.8.0 (build 22)
+**[v2.9.0](SECURITY.md)** · Before online indexing, confirm the destination for each project and for past meetings. This also applies to remote Ollama and older indexes. A new address requires fresh approval. Automatic web research is off by default.
+
+## Floating Chat · v2.9.0 (build 23)
 
 Open **Floating Chat** in the sidebar or Meeting Me menu. The default is **Codex App Server · `gpt-6.3-astra` · `medium`** (needs Codex 0.179 or later); the footer selector switches to any route enabled in **Settings → Models** (local CLI, Ollama/OpenAI-compatible endpoint, OpenAI, Anthropic, Gemini, etc.). Type or paste text and **up to 4 images** with **⌘V** (each becomes a JPEG up to 1,600 px), review the thumbnails and send with **⌘↩**. Quick chips **Explain concept**, **Summarize slide**, and **Translate to PT-BR** fill the prompt. The collapse button turns the panel into a single-row bar; it expands automatically while a reply streams in and returns to the bar when done.
 
@@ -129,7 +131,7 @@ The Home screen supports importing local audio/video files, normalizing them int
   - **Local Ollama (Route C)**: Discovers local Ollama models and calls `/api/embed` directly.
   - **Online APIs**: Reuses saved keys (OpenAI, Gemini, OpenRouter, NVIDIA NIM, compatible endpoints) with a pre-index file/token preview confirmation.
 - **3-Tier Rerank (1.2s Timeout Fallback)**: **L0 Built-in RRF** (default, <1 ms), **L1 Online Rerank API** (OpenRouter / NVIDIA / Jina / Voyage / Cohere), and **L2 Local GGUF** (`bge-reranker-v2-m3` reusing the same `llama-server`).
-- **Past Meetings & Floating Panel Switch**: Optionally index past meetings (summaries + exchange-chunked transcripts only; never indexes AI replies and excludes the live meeting). In the floating panel, a **`📚 RAG`** toggle sits right next to `🌐 Web`—**RAG only runs when switched ON**; leaving it OFF keeps normal answer latency untouched.
+- **Past Meetings & Floating Panel Switch**: Optionally index past meetings (summaries + exchange-chunked transcripts only; never indexes AI replies and excludes the live meeting). With an online embedding model, the app asks before it sends them, and later meetings follow when they end. In the floating panel, a **`📚 RAG`** toggle sits right next to `🌐 Web`—**RAG only runs when switched ON**; leaving it OFF keeps normal answer latency untouched.
 
 ## Automatic Updates from GitHub (v2.0)
 
