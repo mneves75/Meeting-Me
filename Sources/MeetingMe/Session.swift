@@ -1562,7 +1562,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 }
             })
     }
-    private func receive(_ src: Source, _ frame: Frame) {
+    func receive(_ src: Source, _ frame: Frame) {
         let rms = frame.data.level
         levels[src] = min(1, max(0, (20 * log10(max(0.00001, rms)) + 60) / 54))
         received[src] = frame.end

@@ -88,7 +88,8 @@ struct CaptionHistory: NSViewRepresentable {
             reflectScrolledClipView(contentView)
         }
     }
-    func makeNSView(context: Context) -> Scroll {
+    func makeNSView(context: Context) -> Scroll { makeScroll() }
+    func makeScroll() -> Scroll {
         let scroll = Scroll()
         scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true;
         scroll.scrollerStyle = .overlay

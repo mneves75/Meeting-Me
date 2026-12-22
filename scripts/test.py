@@ -6,6 +6,7 @@ One process per class keeps classes isolated and loads the bundle once per class
 The run fails if any declared test did not execute, so a crash cannot look like a pass.
 
     scripts/test.py [--skip-build] [--slowest N] [ClassName ...]
+    scripts/test.py --bench    # optimized build, prints BENCH lines
 """
 
 import argparse
@@ -35,8 +36,8 @@ def declared():
     return found
 
 
-def run(target):
-    bundle = ROOT / ".build/debug" / f"{target.split('.')[0]}.xctest"
+def run(target, products=ROOT / ".build/debug"):
+    bundle = products / f"{target.split('.')[0]}.xctest"
     started = time.monotonic()
     try:
         done = subprocess.run(
@@ -48,13 +49,27 @@ def run(target):
     return target, code, output, time.monotonic() - started
 
 
+def bench(skip_build):
+    scratch = ROOT / ".build/bench"
+    if not skip_build:
+        subprocess.run(["swift", "build", "--build-tests", "-q", "-c", "release", "-Xswiftc", "-enable-testing",
+                        "--scratch-path", str(scratch)], check=True)
+    os.environ["MEETING_ME_BENCH"] = "1"
+    _, code, output, _ = run("MeetingMeTests.BenchmarkTests", scratch / "release")
+    print("\n".join(re.findall(r"^BENCH .*$", output, re.M)) if code == 0 else output[-6000:])
+    sys.exit(0 if code == 0 else 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skip-build", action="store_true")
+    parser.add_argument("--bench", action="store_true")
     parser.add_argument("--slowest", type=int, default=0)
     parser.add_argument("classes", nargs="*")
     options = parser.parse_args()
     os.chdir(ROOT)
+    if options.bench:
+        bench(options.skip_build)
     if not options.skip_build:
         subprocess.run(["swift", "build", "--build-tests", "-q"], check=True)
 
