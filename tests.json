@@ -7,37 +7,37 @@
       "id": "suite-v29",
       "name": "Full suite, one process per class",
       "category": "test",
-      "status": "pending",
+      "status": "pass",
       "command": "./init.sh --test",
-      "evidence": "150 passed, 0 failed on 5e24399, which contains v2.8.0 up to c22d7a1. Runs again on the release commit.",
-      "updatedAt": "2026-12-22T12:00:00-03:00"
+      "evidence": "154 passed, 20 optional skipped, 0 failed in 16.22 s on 0402ad7, which contains all of v2.8.0.",
+      "updatedAt": "2026-12-22T12:30:00-03:00"
     },
     {
       "id": "windows-v29",
       "name": "Real windows over an empty store",
       "category": "test",
-      "status": "pending",
+      "status": "pass",
       "command": "./init.sh --windows",
-      "evidence": "Runs on the release commit.",
-      "updatedAt": "2026-12-22T12:00:00-03:00"
+      "evidence": "4 passed on 0402ad7.",
+      "updatedAt": "2026-12-22T12:30:00-03:00"
     },
     {
       "id": "tla-v29",
       "name": "8 TLA+ models and 15 deliberate mistakes",
       "category": "formal",
-      "status": "pending",
+      "status": "pass",
       "command": "./init.sh --tla",
-      "evidence": "Every model passed and every mistake was caught before the last merge. Runs again on the release commit.",
-      "updatedAt": "2026-12-22T12:00:00-03:00"
+      "evidence": "Every model passes and all 15 mistakes are caught by a property.",
+      "updatedAt": "2026-12-22T12:30:00-03:00"
     },
     {
       "id": "lint-v29",
       "name": "Lint rules",
       "category": "lint",
-      "status": "pending",
+      "status": "pass",
       "command": "./init.sh --lint",
-      "evidence": "Runs on the release commit.",
-      "updatedAt": "2026-12-22T12:00:00-03:00"
+      "evidence": "No rule violations on 0402ad7.",
+      "updatedAt": "2026-12-22T12:30:00-03:00"
     },
     {
       "id": "faults-v29",
