@@ -472,11 +472,6 @@ enum SystemCapabilities {
         if #available(macOS 26.0, *) { return true }
         return false
     }
-    /// Low-latency `Translation` strategy (`preferredStrategy: .lowLatency`) requires macOS 26.4+.
-    static var supportsLowLatencyTranslation: Bool {
-        if #available(macOS 26.4, *) { return true }
-        return false
-    }
 }
 extension ASR {
     var isLocal: Bool { self == .apple || self == .nemo || localModel != nil }

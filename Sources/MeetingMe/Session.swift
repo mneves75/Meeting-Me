@@ -48,111 +48,7 @@ struct InactivityAutoStop {
 
 enum Page: Hashable { case home, documents, settings, history }
 @MainActor final class Session: ObservableObject {
-    @Published var settings = Settings() {
-        didSet {
-            save(.settings)
-            if settings.uiLanguage != oldValue.uiLanguage {
-                L10n.current = settings.resolvedLanguage
-                sourceCache = nil
-                targetCache = nil
-                windows?.updateLanguage()
-            }
-            if settings.mode != oldValue.mode || settings.showMic != oldValue.showMic { sourceCache = nil }
-            if settings.translationLineBreaks != oldValue.translationLineBreaks { targetCache = nil }
-            if settings.stealth != oldValue.stealth
-                || settings.zeroFocus != oldValue.zeroFocus
-                || settings.hideDockIcon != oldValue.hideDockIcon
-            {
-                windows?.privacy()
-            }
-            if settings.remoteCompanionEnabled != oldValue.remoteCompanionEnabled
-                || settings.remoteCompanionBindLAN != oldValue.remoteCompanionBindLAN
-                || settings.remoteCompanionPort != oldValue.remoteCompanionPort
-            {
-                syncCompanionServer()
-            }
-            if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
-            if settings.asr != oldValue.asr { prepareMLX() }
-            if settings.translator != oldValue.translator
-                || settings.micTranslator != oldValue.micTranslator
-                || settings.translateMic != oldValue.translateMic
-                || settings.mode != oldValue.mode
-            {
-                prepareHyMT()
-            }
-            if settings.bindings != oldValue.bindings || settings.hotkeys != oldValue.hotkeys
-                || settings.shortcutStyle != oldValue.shortcutStyle
-                || settings.hideKey != oldValue.hideKey || settings.hideModifiers != oldValue.hideModifiers
-            {
-                windows?.registerShortcuts()
-            }
-            if settings.minimumPanelWidth != oldValue.minimumPanelWidth || settings.lines != oldValue.lines
-                || settings.translatedLines != oldValue.translatedLines
-                || settings.subtitleLines != oldValue.subtitleLines
-                || settings.subtitleTranslatedLines != oldValue.subtitleTranslatedLines
-                || settings.fontSize != oldValue.fontSize
-                || settings.subtitleFontSize != oldValue.subtitleFontSize
-                || settings.windowTranslation != oldValue.windowTranslation
-                || settings.translator != oldValue.translator
-            {
-                windows?.sizePanels()
-            }
-            if settings.normalIcon != oldValue.normalIcon || settings.stealthIcon != oldValue.stealthIcon {
-                windows?.updateIcon()
-            }
-            if settings.subtitles != oldValue.subtitles && recording {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.recording else { return }
-                    self.windows?.switchOverlay()
-                }
-            }
-            if (settings.translationVisible != oldValue.translationVisible
-                || settings.translator != oldValue.translator
-                || settings.micTranslator != oldValue.micTranslator
-                || settings.translateMic != oldValue.translateMic
-                || settings.source != oldValue.source
-                || settings.target != oldValue.target
-                || settings.localTranslationSoftLimit != oldValue.localTranslationSoftLimit)
-                && recording && !changing
-            {
-                configureTranslation(resuming: true)
-            }
-            if settings.autoStopMinutes != oldValue.autoStopMinutes && recording {
-                noteActivity()
-            }
-            if settings.screenWatch.targetKind != oldValue.screenWatch.targetKind
-                || settings.screenWatch.captureMode != oldValue.screenWatch.captureMode
-            {
-                if screenWatchActive && screenWatchPhase != .pausedHidden {
-                    Task { await self.restartScreenWatcher() }
-                }
-            }
-            if settings.screenWatch.autoPauseWhenHidden != oldValue.screenWatch.autoPauseWhenHidden {
-                let effect = screenWatchLifecycle.setAutoPauseWhenHidden(settings.screenWatch.autoPauseWhenHidden)
-                if screenWatchActive {
-                    screenWatchPhase = screenWatchLifecycle.phase
-                }
-                applyScreenWatchLifecycleEffect(effect)
-            }
-            if settings.ragModuleEnabled != oldValue.ragModuleEnabled {
-                if !settings.ragModuleEnabled {
-                    ragSearch = false
-                    Task { await rag.shutdown() }
-                } else {
-                    rag.refresh(settings: settings)
-                }
-            }
-            if !settings.showsDocumentsTab && page == .documents {
-                page = .home
-            }
-            if (settings.ragEmbeddingModel != oldValue.ragEmbeddingModel || settings.ragChunking != oldValue.ragChunking) && settings.ragModuleEnabled {
-                rag.refresh(settings: settings)
-            }
-            if active && !changing && (settings.mic != oldValue.mic || settings.directMic != oldValue.directMic) {
-                directMic = settings.directMic; restart(.mic)
-            }
-        }
-    }
+    @Published var settings = Settings() { didSet { settingsChanged(from: oldValue) } }
     @Published var draft = Meeting() { didSet { save(.draft) } }
     @Published var page = Page.home
     @Published var prefTab = PrefTab.audio
@@ -1125,6 +1021,91 @@ enum Page: Hashable { case home, documents, settings, history }
         if !notices.contains(text) { notices.append(text); if notices.count > 8 { notices.removeFirst() } }
     }
     func refresh() { do { archives = try Store.meetings() } catch { warn(error.localizedDescription) } }
+    private func settingsChanged(from oldValue: Settings) {
+        func changed<each Value: Equatable>(_ path: repeat KeyPath<Settings, each Value>) -> Bool {
+            for path in repeat each path {
+                if settings[keyPath: path] != oldValue[keyPath: path] { return true }
+            }
+            return false
+        }
+        save(.settings)
+        if changed(\.uiLanguage) {
+            L10n.current = settings.resolvedLanguage
+            sourceCache = nil
+            targetCache = nil
+            windows?.updateLanguage()
+        }
+        if changed(\.mode, \.showMic) { sourceCache = nil }
+        if changed(\.translationLineBreaks) { targetCache = nil }
+        if changed(\.stealth, \.zeroFocus, \.hideDockIcon) {
+            windows?.privacy()
+        }
+        if changed(\.remoteCompanionEnabled, \.remoteCompanionBindLAN, \.remoteCompanionPort) {
+            syncCompanionServer()
+        }
+        if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
+        if changed(\.asr) { prepareMLX() }
+        if changed(\.translator, \.micTranslator, \.translateMic, \.mode) {
+            prepareHyMT()
+        }
+        if changed(\.bindings, \.hotkeys, \.shortcutStyle, \.hideKey, \.hideModifiers) {
+            windows?.registerShortcuts()
+        }
+        if changed(
+            \.minimumPanelWidth, \.lines, \.translatedLines, \.subtitleLines, \.subtitleTranslatedLines, \.fontSize,
+            \.subtitleFontSize, \.windowTranslation, \.translator)
+        {
+            windows?.sizePanels()
+        }
+        if changed(\.normalIcon, \.stealthIcon) {
+            windows?.updateIcon()
+        }
+        if changed(\.subtitles) && recording {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.recording else { return }
+                self.windows?.switchOverlay()
+            }
+        }
+        if recording, !changing,
+            changed(
+                \.translationVisible, \.translator, \.micTranslator, \.translateMic, \.source, \.target,
+                \.localTranslationSoftLimit)
+        {
+            configureTranslation(resuming: true)
+        }
+        if changed(\.autoStopMinutes) && recording {
+            noteActivity()
+        }
+        if screenWatchActive, screenWatchPhase != .pausedHidden,
+            changed(\.screenWatch.targetKind, \.screenWatch.captureMode)
+        {
+            Task { await self.restartScreenWatcher() }
+        }
+        if changed(\.screenWatch.autoPauseWhenHidden) {
+            let effect = screenWatchLifecycle.setAutoPauseWhenHidden(settings.screenWatch.autoPauseWhenHidden)
+            if screenWatchActive {
+                screenWatchPhase = screenWatchLifecycle.phase
+            }
+            applyScreenWatchLifecycleEffect(effect)
+        }
+        if changed(\.ragModuleEnabled) {
+            if !settings.ragModuleEnabled {
+                ragSearch = false
+                Task { await rag.shutdown() }
+            } else {
+                rag.refresh(settings: settings)
+            }
+        }
+        if !settings.showsDocumentsTab && page == .documents {
+            page = .home
+        }
+        if settings.ragModuleEnabled, changed(\.ragEmbeddingModel, \.ragChunking) {
+            rag.refresh(settings: settings)
+        }
+        if active, !changing, changed(\.mic, \.directMic) {
+            directMic = settings.directMic; restart(.mic)
+        }
+    }
     func removeMeetings(_ items: [Meeting], trashFiles: Bool) {
         guard !items.isEmpty else { return }
         guard !active, !changing, !importing, !busy else {
@@ -1151,31 +1132,11 @@ enum Page: Hashable { case home, documents, settings, history }
         if removedCount > 0 {
             flash(
                 trashFiles
-                    ? tr("已将 \(removedCount) 个会议文件夹移到废纸篓", en: "Moved \(removedCount) meeting folders to Trash", fr: "\(removedCount) dossier(s) déplacé(s) dans la Corbeille", es: "Se movieron \(removedCount) carpetas a la Papelera", in: lang)
-                    : tr("已从历史移除 \(removedCount) 条记录，文件保存在原目录", en: "Removed \(removedCount) records from history; files kept on disk", fr: "\(removedCount) réunion(s) retirée(s) de l'historique ; fichiers conservés", es: "Se quitaron \(removedCount) registros del historial; archivos conservados", in: lang))
+                    ? tr("已移到废纸篓：", en: "Moved to Trash: ", fr: "Déplacé dans la Corbeille : ", es: "Movido a la Papelera: ", pt: "Movido para a Lixeira: ", in: lang) + "\(removedCount)"
+                    : tr("已从历史移除（文件保留）：", en: "Removed from history, files kept: ", fr: "Retiré de l'historique, fichiers conservés : ", es: "Quitado del historial, archivos conservados: ", pt: "Removido do histórico, arquivos mantidos: ", in: lang) + "\(removedCount)")
         }
         if !failures.isEmpty {
             warn(tr("部分删除失败 · ", en: "Some deletions failed · ", fr: "Certaines suppressions ont échoué · ", es: "Algunas eliminaciones fallaron · ", in: lang) + failures.prefix(2).joined(separator: " / "))
-        }
-    }
-    func removeMeeting(_ item: Meeting, trashFiles: Bool) {
-        guard !active, !changing, !importing, !busy else {
-            warn(tr("请等待当前任务结束后删除。", en: "Wait for the current task to finish before deleting.", fr: "Attends la fin de la tâche en cours avant de supprimer.", es: "Espera a que termine la tarea actual antes de eliminar.", in: lang))
-            return
-        }
-        do {
-            try Store.removeMeeting(item, trashFiles: trashFiles)
-            if meeting?.id == item.id {
-                meeting = nil; detail = false; lines = []; translations = []; replies = []
-                pending = [:]; translating = [:]; question = ""
-            }
-            refresh()
-            flash(
-                trashFiles
-                    ? tr("会议文件夹已移到废纸篓", en: "Meeting folder moved to Trash", fr: "Dossier de réunion déplacé dans la Corbeille", es: "Carpeta de reunión movida a la Papelera", in: lang)
-                    : tr("已从历史移除，文件保存在原目录", en: "Removed from history; files kept on disk", fr: "Retiré de l'historique ; fichiers conservés sur le disque", es: "Eliminado del historial; archivos conservados en disco", in: lang))
-        } catch {
-            warn(tr("删除失败 · ", en: "Delete failed · ", fr: "Échec de la suppression · ", es: "Error al eliminar · ", in: lang) + error.localizedDescription)
         }
     }
     func open(_ m: Meeting) {
