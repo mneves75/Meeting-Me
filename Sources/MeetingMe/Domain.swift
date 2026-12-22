@@ -96,7 +96,7 @@ enum ASR: String, CaseIterable, Codable {
         qwenSmall = "Qwen3-ASR 0.6B · MLX", qwenLarge = "Qwen3-ASR 1.7B · MLX"
     func title(in lang: AppLanguage) -> String {
         self == .whisper
-            ? tr("本地 Whisper", en: "Local Whisper", fr: "Whisper local", es: "Whisper local", in: lang)
+            ? tr("本地 Whisper", en: "Local Whisper", fr: "Whisper local", es: "Whisper local", pt: "Whisper local", in: lang)
             : rawValue
     }
 }
@@ -115,13 +115,13 @@ enum Translator: String, CaseIterable, Codable {
     }
     func title(in lang: AppLanguage) -> String {
         switch self {
-        case .apple: return tr("Apple 离线", en: "Apple Offline", fr: "Apple hors ligne", es: "Apple sin conexión", in: lang)
+        case .apple: return tr("Apple 离线", en: "Apple Offline", fr: "Apple hors ligne", es: "Apple sin conexión", pt: "Apple offline", in: lang)
         case .hyMT: return "Hy-MT3 1.8B"
         case .live: return "Google Live Translate"
-        case .google: return tr("Google 翻译", en: "Google Translate", fr: "Google Traduction", es: "Google Traductor", in: lang)
+        case .google: return tr("Google 翻译", en: "Google Translate", fr: "Google Traduction", es: "Google Traductor", pt: "Google Tradutor", in: lang)
         case .deepl: return "DeepL"
         case .ollama: return "Ollama"
-        case .off: return tr("关闭", en: "Off", fr: "Désactivé", es: "Desactivado", in: lang)
+        case .off: return tr("关闭", en: "Off", fr: "Désactivé", es: "Desactivado", pt: "Desativado", in: lang)
         }
     }
     var isLocalEngine: Bool { self == .apple || self == .hyMT || self == .ollama }
@@ -163,27 +163,27 @@ enum Provider: String, CaseIterable, Codable {
     func subtitle(in lang: AppLanguage) -> String {
         switch self {
         case .openai:
-            return tr("OpenAI 原生 API · 支持联网搜索", en: "Native OpenAI API · Web search supported", fr: "API OpenAI native · Recherche web", es: "API nativa de OpenAI · Búsqueda web", in: lang)
+            return tr("OpenAI 原生 API · 支持联网搜索", en: "Native OpenAI API · Web search supported", fr: "API OpenAI native · Recherche web", es: "API nativa de OpenAI · Búsqueda web", pt: "API nativa da OpenAI · Compatível com busca na web", in: lang)
         case .anthropic:
-            return tr("Claude 原生 Messages API · 支持联网", en: "Native Claude Messages API · Web search", fr: "API Messages Claude native · Recherche web", es: "API Messages de Claude · Búsqueda web", in: lang)
+            return tr("Claude 原生 Messages API · 支持联网", en: "Native Claude Messages API · Web search", fr: "API Messages Claude native · Recherche web", es: "API Messages de Claude · Búsqueda web", pt: "API nativa Claude Messages · Busca na web", in: lang)
         case .gemini:
-            return tr("Google Gemini 原生 · 支持 Google 搜索", en: "Native Google Gemini · Google Search grounding", fr: "Google Gemini natif · Recherche Google", es: "Google Gemini nativo · Búsqueda Google", in: lang)
+            return tr("Google Gemini 原生 · 支持 Google 搜索", en: "Native Google Gemini · Google Search grounding", fr: "Google Gemini natif · Recherche Google", es: "Google Gemini nativo · Búsqueda Google", pt: "Google Gemini nativo · Respostas com base na Pesquisa Google", in: lang)
         case .deepseek:
-            return tr("DeepSeek 官方 · 支持联网搜索与读网页", en: "Official DeepSeek · Web search & URL reader", fr: "DeepSeek officiel · Recherche web", es: "DeepSeek oficial · Búsqueda web", in: lang)
+            return tr("DeepSeek 官方 · 支持联网搜索与读网页", en: "Official DeepSeek · Web search & URL reader", fr: "DeepSeek officiel · Recherche web", es: "DeepSeek oficial · Búsqueda web", pt: "DeepSeek oficial · Busca na web e leitura de URLs", in: lang)
         case .openrouter:
-            return tr("多模型统一聚合 · 支持联网插件", en: "Multi-model gateway · Web search plugin", fr: "Passerelle multi-modèles · Recherche web", es: "Pasarela multimodelo · Búsqueda web", in: lang)
+            return tr("多模型统一聚合 · 支持联网插件", en: "Multi-model gateway · Web search plugin", fr: "Passerelle multi-modèles · Recherche web", es: "Pasarela multimodelo · Búsqueda web", pt: "Gateway para vários modelos · Plugin de busca na web", in: lang)
         case .groq:
-            return tr("超低延迟推理 · 与 Groq 转录共用密钥", en: "Ultra-fast inference · Shares key with Groq STT", fr: "Inférence rapide · Clé partagée avec Groq STT", es: "Inferencia rápida · Comparte clave con Groq STT", in: lang)
+            return tr("超低延迟推理 · 与 Groq 转录共用密钥", en: "Ultra-fast inference · Shares key with Groq STT", fr: "Inférence rapide · Clé partagée avec Groq STT", es: "Inferencia rápida · Comparte clave con Groq STT", pt: "Inferência ultrarrápida · Usa a mesma chave do Groq STT", in: lang)
         case .nvidia:
-            return tr("NVIDIA NIM 推理平台 · 支持自定义端点", en: "NVIDIA NIM platform · Customizable endpoint", fr: "Plateforme NVIDIA NIM · URL personnalisable", es: "Plataforma NVIDIA NIM · URL personalizable", in: lang)
+            return tr("NVIDIA NIM 推理平台 · 支持自定义端点", en: "NVIDIA NIM platform · Customizable endpoint", fr: "Plateforme NVIDIA NIM · URL personnalisable", es: "Plataforma NVIDIA NIM · URL personalizable", pt: "Plataforma NVIDIA NIM · Endpoint personalizável", in: lang)
         case .litellm:
-            return tr("LiteLLM 统一代理 · 支持本地或自建网关", en: "LiteLLM Proxy · Local or self-hosted gateway", fr: "Proxy LiteLLM · Local ou auto-hébergé", es: "Proxy LiteLLM · Local o autoalojado", in: lang)
+            return tr("LiteLLM 统一代理 · 支持本地或自建网关", en: "LiteLLM Proxy · Local or self-hosted gateway", fr: "Proxy LiteLLM · Local ou auto-hébergé", es: "Proxy LiteLLM · Local o autoalojado", pt: "Proxy LiteLLM · Gateway local ou em servidor próprio", in: lang)
         case .sidrune:
-            return tr("Sidrune AI 路由 · 可选国际或国内节点", en: "Sidrune AI router · Global or CN endpoint", fr: "Routeur Sidrune AI · Nœud global ou CN", es: "Router Sidrune AI · Nodo global o CN", in: lang)
+            return tr("Sidrune AI 路由 · 可选国际或国内节点", en: "Sidrune AI router · Global or CN endpoint", fr: "Routeur Sidrune AI · Nœud global ou CN", es: "Router Sidrune AI · Nodo global o CN", pt: "Roteador de IA Sidrune · Endpoint global ou da China", in: lang)
         case .nineRouter:
-            return tr("9Router 多商聚合代理 · 默认本地 20128 端口", en: "9Router proxy · Default localhost:20128", fr: "Proxy 9Router · Port local 20128 par défaut", es: "Proxy 9Router · Puerto local 20128 por defecto", in: lang)
+            return tr("9Router 多商聚合代理 · 默认本地 20128 端口", en: "9Router proxy · Default localhost:20128", fr: "Proxy 9Router · Port local 20128 par défaut", es: "Proxy 9Router · Puerto local 20128 por defecto", pt: "Proxy 9Router · Padrão localhost:20128", in: lang)
         case .agentRouter:
-            return tr("AgentRouter 聚合网关 · 支持自定义地址", en: "AgentRouter gateway · Customizable endpoint", fr: "Passerelle AgentRouter · URL personnalisable", es: "Pasarela AgentRouter · URL personalizable", in: lang)
+            return tr("AgentRouter 聚合网关 · 支持自定义地址", en: "AgentRouter gateway · Customizable endpoint", fr: "Passerelle AgentRouter · URL personnalisable", es: "Pasarela AgentRouter · URL personalizable", pt: "Gateway AgentRouter · Endpoint personalizável", in: lang)
         case .custom:
             return tr("任意 OpenAI 兼容中转、OneAPI、Ollama 或 vLLM", en: "Any 3rd-party OpenAI relay, Ollama, or vLLM", fr: "Tout relais compatible OpenAI, Ollama ou vLLM", es: "Cualquier relay OpenAI, Ollama o vLLM", pt: "Qualquer relay OpenAI, Ollama ou vLLM", in: lang)
         case .codexAppServer:

@@ -10,8 +10,8 @@ struct KeyBinding: Codable, Equatable {
     var enabled: Bool { (0...127).contains(key) }
     var label: String { label(in: L10n.current) }
     func label(in lang: AppLanguage) -> String {
-        guard enabled else { return tr("未设置", en: "Not set", fr: "Non défini", es: "Sin asignar", in: lang) }
-        let keyName = key == kVK_Space ? tr("空格", en: "Space", fr: "Espace", es: "Espacio", in: lang) : name
+        guard enabled else { return tr("未设置", en: "Not set", fr: "Non défini", es: "Sin asignar", pt: "Não definido", in: lang) }
+        let keyName = key == kVK_Space ? tr("空格", en: "Space", fr: "Espace", es: "Espacio", pt: "Espaço", in: lang) : name
         return [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
             .filter { modifiers & $0.0 != 0 }.map { $0.1 }.joined() + keyName
     }
@@ -239,11 +239,12 @@ enum Shortcut {
                     en: "Duplicates \"\(Shortcut.title(other, in: l))\"",
                     fr: "Doublon avec « \(Shortcut.title(other, in: l)) »",
                     es: "Duplicado con «\(Shortcut.title(other, in: l))»",
+                    pt: "Duplicado em “\(Shortcut.title(other, in: l))”",
                     in: l)
             } else if reserved.contains(where: { key.matches($0) }) {
-                errors[id] = tr("系统快捷键已占用", en: "Reserved by macOS", fr: "Réservé par macOS", es: "Reservado por macOS", in: l)
+                errors[id] = tr("系统快捷键已占用", en: "Reserved by macOS", fr: "Réservé par macOS", es: "Reservado por macOS", pt: "Reservado pelo macOS", in: l)
             } else if handler == nil || !(0...Int(UInt32.max)).contains(key.modifiers) {
-                errors[id] = tr("无法注册", en: "Cannot register", fr: "Impossible d'enregistrer", es: "No se puede registrar", in: l)
+                errors[id] = tr("无法注册", en: "Cannot register", fr: "Impossible d'enregistrer", es: "No se puede registrar", pt: "Não foi possível registrar", in: l)
             }
             if errors[id] != nil { remove(id); continue }
             if refs[id] != nil { continue }
@@ -256,8 +257,8 @@ enum Shortcut {
                 if active { refs[id] = (ref, serial, key) } else { UnregisterEventHotKey(ref) }
             } else {
                 errors[id] = result == eventHotKeyExistsErr
-                    ? tr("已被其他快捷键占用", en: "Already in use", fr: "Déjà utilisé", es: "Ya en uso", in: l)
-                    : tr("注册失败（\(result)）", en: "Failed (\(result))", fr: "Échec (\(result))", es: "Error (\(result))", in: l)
+                    ? tr("已被其他快捷键占用", en: "Already in use", fr: "Déjà utilisé", es: "Ya en uso", pt: "Já está em uso", in: l)
+                    : tr("注册失败（\(result)）", en: "Failed (\(result))", fr: "Échec (\(result))", es: "Error (\(result))", pt: "Falha (\(result))", in: l)
             }
         }
         if session.recording {
@@ -293,7 +294,7 @@ enum Shortcut {
             }
             let l = session.lang
             guard let key = KeyBinding.recorded(event) else {
-                self.feedback = tr("请加修饰键，或使用功能键", en: "Add a modifier key or use an F-key", fr: "Ajoute une touche de modification ou une touche F", es: "Añade una tecla modificadora o usa una tecla F", in: l)
+                self.feedback = tr("请加修饰键，或使用功能键", en: "Add a modifier key or use an F-key", fr: "Ajoute une touche de modification ou une touche F", es: "Añade una tecla modificadora o usa una tecla F", pt: "Adicione uma tecla modificadora ou use uma tecla de função", in: l)
                 return nil
             }
             if let other = Shortcut.duplicate(key, for: id, in: session.settings) {
@@ -302,6 +303,7 @@ enum Shortcut {
                     en: "Used by \"\(Shortcut.title(other, in: l))\"",
                     fr: "Utilisé par « \(Shortcut.title(other, in: l)) »",
                     es: "En uso por «\(Shortcut.title(other, in: l))»",
+                    pt: "Em uso por “\(Shortcut.title(other, in: l))”",
                     in: l)
                 return nil
             }
@@ -319,14 +321,14 @@ struct ShortcutEditor: View {
         Form {
             Section {
                 Stepper(
-                    tr("限时隐藏 \(s.settings.hideSeconds) 秒", en: "Hide briefly for \(s.settings.hideSeconds)s", fr: "Masquer pendant \(s.settings.hideSeconds) s", es: "Ocultar durante \(s.settings.hideSeconds) s", in: l),
+                    tr("限时隐藏 \(s.settings.hideSeconds) 秒", en: "Hide briefly for \(s.settings.hideSeconds)s", fr: "Masquer pendant \(s.settings.hideSeconds) s", es: "Ocultar durante \(s.settings.hideSeconds) s", pt: "Ocultar por \(s.settings.hideSeconds) s", in: l),
                     value: $s.settings.hideSeconds, in: 1...60)
                 HStack {
-                    Button(tr("检查冲突", en: "Check Conflicts", fr: "Vérifier les conflits", es: "Comprobar conflictos", in: l)) { keys.reset(s, checkAll: true) }.disabled(keys.editing != nil)
+                    Button(tr("检查冲突", en: "Check Conflicts", fr: "Vérifier les conflits", es: "Comprobar conflictos", pt: "Verificar conflitos", in: l)) { keys.reset(s, checkAll: true) }.disabled(keys.editing != nil)
                     Text(
                         keys.issues.isEmpty
-                            ? tr("未发现注册冲突", en: "No conflicts detected", fr: "Aucun conflit détecté", es: "Sin conflictos detectados", in: l)
-                            : tr("\(keys.issues.count) 项不可用", en: "\(keys.issues.count) unavailable", fr: "\(keys.issues.count) indisponible(s)", es: "\(keys.issues.count) no disponible(s)", in: l)
+                            ? tr("未发现注册冲突", en: "No conflicts detected", fr: "Aucun conflit détecté", es: "Sin conflictos detectados", pt: "Nenhum conflito detectado", in: l)
+                            : tr("\(keys.issues.count) 项不可用", en: "\(keys.issues.count) unavailable", fr: "\(keys.issues.count) indisponible(s)", es: "\(keys.issues.count) no disponible(s)", pt: "\(keys.issues.count) indisponíveis", in: l)
                     ).foregroundStyle(.secondary)
                 }
             }
@@ -353,15 +355,15 @@ struct ShortcutEditor: View {
             } label: {
                 Text(
                     keys.editing == id
-                        ? tr("按组合键 · Esc 取消", en: "Press keys · Esc cancel", fr: "Touches · Esc annuler", es: "Pulsa teclas · Esc", in: l)
+                        ? tr("按组合键 · Esc 取消", en: "Press keys · Esc cancel", fr: "Touches · Esc annuler", es: "Pulsa teclas · Esc", pt: "Pressione as teclas · Esc cancela", in: l)
                         : key.label(in: l)
                 ).frame(width: 165)
             }
-            Button(tr("默认", en: "Default", fr: "Défaut", es: "Defecto", in: l)) {
+            Button(tr("默认", en: "Default", fr: "Défaut", es: "Defecto", pt: "Padrão", in: l)) {
                 keys.cancel(s); s.settings.bindings[String(id)] = Shortcut.binding(id, Settings())
                 keys.reset(s, checkAll: true)
             }
-            Button(tr("清除", en: "Clear", fr: "Effacer", es: "Borrar", in: l)) {
+            Button(tr("清除", en: "Clear", fr: "Effacer", es: "Borrar", pt: "Limpar", in: l)) {
                 keys.cancel(s); s.settings.bindings[String(id)] = .disabled; keys.reset(s, checkAll: true)
             }.disabled(!key.enabled)
         }

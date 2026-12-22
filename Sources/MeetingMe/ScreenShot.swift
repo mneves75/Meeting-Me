@@ -21,10 +21,10 @@ enum ScreenShot {
         let id = region != nil || s.display == follow ? overlay : (s.display == 0 ? CGMainDisplayID() : s.display)
         let l = s.resolvedLanguage
         guard let display = content.displays.first(where: { $0.displayID == id }) else {
-            throw Failure(tr("所选显示器已断开，请重新选择。", en: "Selected display is disconnected. Choose another display.", fr: "L'écran sélectionné est déconnecté. Choisis-en un autre.", es: "La pantalla seleccionada está desconectada. Elige otra.", in: l))
+            throw Failure(tr("所选显示器已断开，请重新选择。", en: "Selected display is disconnected. Choose another display.", fr: "L'écran sélectionné est déconnecté. Choisis-en un autre.", es: "La pantalla seleccionada está desconectada. Elige otra.", pt: "A tela selecionada foi desconectada. Escolha outra tela.", in: l))
         }
         let apps = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        guard !apps.isEmpty else { throw Failure(tr("无法确认已排除 Meeting Me 窗口，已取消截图。", en: "Could not verify Meeting Me windows were excluded; screenshot cancelled.", fr: "Impossible de confirmer l'exclusion des fenêtres Meeting Me ; capture annulée.", es: "No se pudo confirmar la exclusión de ventanas de Meeting Me; captura cancelada.", in: l)) }
+        guard !apps.isEmpty else { throw Failure(tr("无法确认已排除 Meeting Me 窗口，已取消截图。", en: "Could not verify Meeting Me windows were excluded; screenshot cancelled.", fr: "Impossible de confirmer l'exclusion des fenêtres Meeting Me ; capture annulée.", es: "No se pudo confirmar la exclusión de ventanas de Meeting Me; captura cancelada.", pt: "Não foi possível confirmar a exclusão das janelas do Meeting Me. A captura de tela foi cancelada.", in: l)) }
         let filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: [])
         let config = SCStreamConfiguration()
         let scale = Double(filter.pointPixelScale)
@@ -33,7 +33,7 @@ enum ScreenShot {
         var image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         if let region, let screen {
             let bounds = crop(region, screen: screen, pixels: CGSize(width: image.width, height: image.height))
-            guard !bounds.isEmpty, let cropped = image.cropping(to: bounds) else { throw Failure(tr("选区为空", en: "Selection is empty", fr: "Sélection vide", es: "La selección está vacía", in: l)) }
+            guard !bounds.isEmpty, let cropped = image.cropping(to: bounds) else { throw Failure(tr("选区为空", en: "Selection is empty", fr: "Sélection vide", es: "La selección está vacía", pt: "A seleção está vazia", in: l)) }
             image = cropped
         }
         return try encodeJPEG(image, settings: s)
@@ -73,16 +73,16 @@ enum ScreenShot {
                 let ctx = CGContext(
                     data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-            else { throw Failure(tr("无法缩放截图", en: "Could not resize screenshot", fr: "Impossible de redimensionner la capture", es: "No se pudo redimensionar la captura", in: l)) }
+            else { throw Failure(tr("无法缩放截图", en: "Could not resize screenshot", fr: "Impossible de redimensionner la capture", es: "No se pudo redimensionar la captura", pt: "Não foi possível redimensionar a captura de tela", in: l)) }
             ctx.interpolationQuality = .high
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            guard let resized = ctx.makeImage() else { throw Failure(tr("无法缩放截图", en: "Could not resize screenshot", fr: "Impossible de redimensionner la capture", es: "No se pudo redimensionar la captura", in: l)) }
+            guard let resized = ctx.makeImage() else { throw Failure(tr("无法缩放截图", en: "Could not resize screenshot", fr: "Impossible de redimensionner la capture", es: "No se pudo redimensionar la captura", pt: "Não foi possível redimensionar a captura de tela", in: l)) }
             image = resized
         }
         guard
             let data = NSBitmapImageRep(cgImage: image).representation(
                 using: .jpeg, properties: [.compressionFactor: s.originalImage ? 0.98 : 0.84])
-        else { throw Failure(tr("无法编码截图", en: "Could not encode screenshot", fr: "Impossible d'encoder la capture", es: "No se pudo codificar la captura", in: l)) }
+        else { throw Failure(tr("无法编码截图", en: "Could not encode screenshot", fr: "Impossible d'encoder la capture", es: "No se pudo codificar la captura", pt: "Não foi possível codificar a captura de tela", in: l)) }
         return data
     }
 }

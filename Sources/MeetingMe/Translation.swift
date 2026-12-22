@@ -105,6 +105,7 @@ enum HyMTLocal {
                 en: "Hy-MT3 1.8B is not downloaded yet. Download it in Settings → Translate.",
                 fr: "Hy-MT3 1.8B n'est pas encore téléchargé. Télécharge-le dans Réglages → Traduire.",
                 es: "Hy-MT3 1.8B aún no está descargado. Descárgalo en Ajustes → Traducir.",
+                pt: "O Hy-MT3 1.8B ainda não foi baixado. Baixe o modelo em Ajustes → Traduzir.",
                 in: s.resolvedLanguage))
         }
         let baseURL = try await LocalServerHost.shared.ensureRunning(slot: .translation, modelPath: modelURL.path)
@@ -167,6 +168,7 @@ actor Offline {
                     en: "Apple offline translation requires macOS 26 or later. Choose Google, DeepL, or Ollama in Settings → Translate.",
                     fr: "La traduction hors ligne Apple nécessite macOS 26 ou ultérieur. Choisis Google, DeepL ou Ollama dans Réglages → Traduire.",
                     es: "La traducción sin conexión de Apple requiere macOS 26 o posterior. Elige Google, DeepL u Ollama en Ajustes → Traducir.",
+                    pt: "A tradução offline da Apple requer o macOS 26 ou posterior. Escolha Google, DeepL ou Ollama em Ajustes → Traduzir.",
                     in: s.resolvedLanguage))
             }
             let a = Self.makeAvailability()
@@ -186,6 +188,7 @@ actor Offline {
                     en: "Apple offline translation not ready. Download \(code) → \(s.target) in Settings.",
                     fr: "Traduction hors ligne Apple non prête. Télécharge \(code) → \(s.target) dans les Réglages.",
                     es: "Traducción sin conexión de Apple no lista. Descarga \(code) → \(s.target) en Ajustes.",
+                    pt: "A tradução offline da Apple ainda não está pronta. Baixe \(code) → \(s.target) nos Ajustes.",
                     in: s.resolvedLanguage))
             }
             if #available(macOS 26.4, *) {
@@ -195,7 +198,7 @@ actor Offline {
             }
         }
         guard let session = sessions[key] else {
-            throw Failure(tr("无法准备离线翻译", en: "Could not prepare offline translation", fr: "Impossible de préparer la traduction hors ligne", es: "No se pudo preparar la traducción sin conexión", in: s.resolvedLanguage))
+            throw Failure(tr("无法准备离线翻译", en: "Could not prepare offline translation", fr: "Impossible de préparer la traduction hors ligne", es: "No se pudo preparar la traducción sin conexión", pt: "Não foi possível preparar a tradução offline", in: s.resolvedLanguage))
         }
         return try nonempty(try await session.translate(text).targetText)
     }
@@ -207,7 +210,7 @@ enum Translate {
             var body: JSON = ["q": text, "target": googleCode(s.target), "format": "text"]
             if s.source != "auto" { body["source"] = googleCode(s.source) }
             let json = try await GoogleAuth.shared.request(
-                tr("翻译", en: "Translation", fr: "Traduction", es: "Traducción", in: s.resolvedLanguage),
+                tr("翻译", en: "Translation", fr: "Traduction", es: "Traducción", pt: "Tradução", in: s.resolvedLanguage),
                 s.primaryAccount, "https://translation.googleapis.com/language/translate/v2", body, timeout: 4
             )
             let rows = (json["data"] as? JSON)?["translations"] as? [JSON]
@@ -236,7 +239,7 @@ enum Translate {
                 s.ollama + "/api/chat",
                 ["model": s.translationModel, "messages": messages, "stream": false, "think": false], timeout: 15)
             return try nonempty((json["message"] as? JSON)?["content"] as? String)
-        default: throw Failure(tr("未选择文本翻译服务", en: "No text translation service selected", fr: "Aucun service de traduction texte sélectionné", es: "No se seleccionó servicio de traducción de texto", in: s.resolvedLanguage))
+        default: throw Failure(tr("未选择文本翻译服务", en: "No text translation service selected", fr: "Aucun service de traduction texte sélectionné", es: "No se seleccionó servicio de traducción de texto", pt: "Nenhum serviço de tradução de texto selecionado", in: s.resolvedLanguage))
         }
     }
     static func googleCode(_ code: String) -> String {

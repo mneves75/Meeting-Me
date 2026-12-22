@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-22
+
+Build 22.1 for macOS 15+ on Apple silicon.
+
+### Fixed
+- The test runner now recognizes both the single XCTest bundle built on GitHub and the separate target bundles built by newer Swift toolchains. A missing bundle reports its name before launching XCTest.
+- Choosing **Português (Brasil)** now translates 756 more labels, messages and prompts across the native app, including recording consent, file deletion and service settings. Swift now requires a Portuguese value at each `tr` call.
+- Em **Português (Brasil)**, os avisos de gravação e exclusão, os ajustes dos serviços e os controles da reunião agora aparecem em português. As mensagens enviadas por serviços externos podem continuar no idioma de origem.
+
 ## [2.8.0] - 2026-12-22
 
 Build 22 for macOS 15+ on Apple silicon. Measurements and the full list of layout fixes are in [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).

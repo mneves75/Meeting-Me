@@ -1,8 +1,17 @@
 {
-  "version": "2.8.0",
+  "version": "2.8.1",
   "branch": "main",
-  "baseCommit": "000576d1d521bc1dea5f22ff65db7c33a7107ec8",
+  "baseCommit": "64cf589e06d5fb47e734fdff429dcf4aab8b46c0",
   "gates": [
+    {
+      "id": "localization-v281",
+      "name": "Portuguese interface and XCTest bundle discovery",
+      "category": "test",
+      "status": "pass",
+      "command": "swift build --build-tests && scripts/test.py --skip-build && scripts/test.py --skip-build --windows",
+      "evidence": "All 1,085 tr calls compile with pt required. On Swift 6.4, 124 passed, 20 skipped, 0 failed. All four isolated window checks passed. A missing test bundle fails before XCTest starts.",
+      "updatedAt": "2026-12-22T17:43:41-03:00"
+    },
     {
       "id": "suite-v28",
       "name": "Full suite, one process per class",
