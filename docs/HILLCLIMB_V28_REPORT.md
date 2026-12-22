@@ -185,7 +185,7 @@ timeouts, sockets and the Vision framework. A hundred times faster would mean re
 - About 800 lines of manual preview code left `App.swift`. It never ran in CI. The window tests cover hiding, sharing
   lock and panel appearance; its checks for click-through, microphone switching and the Dock icon have no replacement.
 - That code also made the README screenshots, so new ones have to be taken by hand or from v2.7.1.
-- 761 interface texts have no Portuguese version and appear in English. This was already so in v2.7.1.
+- A later SwiftSyntax count found 756 calls without Portuguese in v2.8.0. The earlier estimate was 761. Version 2.8.1 supplies those translations.
 - The phone page was checked in desktop Chromium and WebKit at phone width, not on a physical iPhone.
 - Codex 0.179.0 was tested and 0.175.0 is refused. The versions between them were not tried.
 - `mlx-audio` 0.6.11 gave the same transcript as 0.6.9 with one Nemotron model. Qwen batch mode was not tried.

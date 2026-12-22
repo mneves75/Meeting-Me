@@ -5,7 +5,7 @@ Native macOS Swift 6 / SwiftUI / AppKit presentation & meeting assistant (forked
 ## Build, Test, Lint, Clean
 
 Use `./init.sh`:
-- `./init.sh` (or `./init.sh --test`): check the toolchain, the TLA+ models (if `everystate` is installed) and all tests. Tests run through `scripts/test.py`: one process per test class, all at once, and the run fails if any declared test did not execute.
+- `./init.sh` (or `./init.sh --test`): check the toolchain, the TLA+ models (if `everystate` is installed) and all tests. Keep both SwiftPM layouts working (one package bundle or one bundle per test target). Tests run through `scripts/test.py`: one process per test class, all at once, and the run fails if any declared test did not execute.
 - `./init.sh --tla`: check every `specs/tla/*.tla` model, then every mistake a model can make on purpose (`Fault`). A fault that breaks no property fails the run.
 - `./init.sh --lint`: `swift format lint`. Rule violations fail. Line length and indentation are reported as suggestions only.
 - `./init.sh --windows`: open real windows, one process and one empty temporary store per test. It takes over the screen for a few seconds.
@@ -64,7 +64,7 @@ Tests never touch the user's files: `Store` uses a temporary folder whenever XCT
    - Cap `maxConnections` (`64`) and `maxStreams` (`8`), with `10s` pre-SSE deadline and passive EOF watch.
    - Render all untrusted transcript/LLM output strictly via `createElement`/`createTextNode`/`textContent` (never raw `innerHTML`).
 4. **CLI Runtime & Screen Watch Security Invariants (`v2.4.0`):**
-   - `codex app-server`: every question gets a new thread with `isolatedDynamicTools: true`, `environments: []`, `developerInstructions: ""` and `ephemeral: true` (needs the `experimentalApi` capability). Send nothing until the reply says `isolatedDynamicTools: true`: Codex 0.175 ignores the flag and starts with every tool, MCP server and hook plus the user's `AGENTS.md`. The read-only sandbox does not replace this, it lets the model read any file without asking. Any reported item that is not text ends the process and discards the answer.
+   - `codex app-server`: every question gets a new thread with `isolatedDynamicTools: true`, `environments: []`, `developerInstructions: ""` and `ephemeral: true` (needs the `experimentalApi` capability). Wait to send the question and images until the reply says `isolatedDynamicTools: true`: Codex 0.175 ignores the flag and starts with every tool, MCP server and hook plus the user's `AGENTS.md`. The read-only sandbox does not replace this, it lets the model read any file without asking. Any reported item that is not text ends the process and discards the answer.
    - `codex app-server` also keeps an isolated `0700` empty temp `cwd`, `sandbox: "read-only"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, `approvalPolicy: "never"`, `0600` temp images written post-`thread/start` and deleted in `defer`, and unconditional denial of incoming approval `ServerRequest`s.
    - `pi --mode rpc`: always pass `--no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session` plus anti-injection `--system-prompt`; normalize multi-slash IDs via `PiModelPolicy.normalizedComposite` before checking vision metadata.
    - Zero orphan PIDs: `CLIProcessTermination.terminateSync` walks descendants via `proc_listchildpids` (which returns a **PID count**, not bytes) and tears down on stdout EOF, `stop()`, `applicationShouldTerminate`, and `applicationWillTerminate`.
@@ -78,5 +78,5 @@ Tests never touch the user's files: `Store` uses a temporary folder whenever XCT
 
 - Follow `.swift-format` (`4` spaces, `lineLength: 116`, `OrderedImports: true`).
 - Prefer `.clean` over `.trimmingCharacters(in: .whitespacesAndNewlines)` and `JSON` over `[String: Any]`.
-- Keep all `tr(...)` prompts symmetric across `zh`, `en`, `fr`, `es`, `pt` (including prompt-injection guards).
+- Supply all five languages at each `tr(...)` call. As of v2.8.1, `pt:` is required. Preserve placeholders, interpolation, spacing at fragment boundaries, consent language and prompt instructions in every translation.
 - Conventional Commits, no `Co-Authored-By`. Delete scratch files before finishing.

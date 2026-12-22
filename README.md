@@ -1,8 +1,12 @@
-# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.8.0`)
+# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.8.1`)
 
 **Compartilhamento de tela.** Com o app visível, pressione **⌃⌥M** (ou o atalho configurado) e confira se as janelas sumiram antes de compartilhar. O Companion não pode restaurá-las. Encerre o compartilhamento antes de usar o atalho novamente. Prefira compartilhar apenas outra janela ou aba. O modo discreto e a transparência não impedem capturas.
 
 **Screen sharing.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
+
+**v2.8.1 · Português (Brasil).** Em **Ajustes → Geral**, escolha **Português (Brasil)**. A atualização traduz mais 756 textos, incluindo avisos sobre gravação, envio de áudio e exclusão de arquivos. O idioma das respostas da IA continua configurável separadamente.
+
+**v2.8.1 · English.** Choose **Português (Brasil)** in **Settings → General** for Brazilian Portuguese labels and notices throughout the native app. The AI reply language is a separate setting.
 
 **v2.8.0 · PT-BR.** O Companion no celular recebe só o que mudou, em fluxo comprimido, e a página não se move quando chega texto novo. Legendas longas e controles respondem mais rápido. O app continua oculto quando uma reunião termina de iniciar, e a observação de tela volta ao reabrir a janela principal. Medições em [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
 
@@ -28,7 +32,7 @@
 
 [Security, data handling and reporting](SECURITY.md) · [Privacy checks and limitations](docs/CHAT_PRIVACY_AUDIT.md)
 
-> **Fork summary (`v2.8.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
+> **Fork summary (`v2.8.1`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
 >
 > - **Floating Chat context controls (`v2.7.0`):** Multi-provider model selector with the Codex `gpt-6.3-astra`/`medium` default, up to 4 pasted images, manual region/window capture, opt-in local RAG project and recent transcript excerpts with visible badges, quick prompt presets, and a compact single-row bar that auto-expands during streaming.
 >
