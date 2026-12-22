@@ -25,16 +25,23 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
   - `Web`: searches with one provider chosen for this purpose. Without a chosen provider it behaves as `Suggest`.
 - A web request carries the query, the answer language and fixed instructions. Never transcript, history, background,
   attachments, OCR text, document excerpts or images.
-- One request, one provider, no failover.
-- An answer counts as sourced only when the response contains at least one valid `http(s)` citation. Otherwise it is
-  labelled as having no sources.
+- One request, one provider, no failover. A query over 160 characters is refused, never cut.
+- Text the user typed is replaced only when the user closes the card. A failed search can be edited and sent again.
+- With Zero-Focus on, the query field is locked like the question field, with a button to unlock it.
+- An answer counts as sourced only when its text carries at least one valid `http(s)` citation. Search results that the
+  answer does not cite do not count. Otherwise it is labelled as having no sources. Links show their real host, and a link
+  inside an answer opens only if it is a web page.
 - Automatic work is skipped when: the slide is no longer current, the model gave no research reason, the query repeats,
-  the query or screen contains sensitive data, the query looks like an instruction or a link, a manual research is open,
+  the query contains personal data, the query or the screen contains a password or key, the query looks like an
+  instruction or a link, a manual research is open,
   or the budget is spent (default 1 per minute and 10 per meeting; attempts count, not successes).
-- Changing the target, the mode or the meeting discards automatic work in flight.
-- The first start watches the front window. When a chosen window closes, watching stops until the user picks another.
+- An email address or phone number on the slide does not stop a search, because speakers show their own. It is never sent.
+- Changing the target, the mode or the meeting discards automatic work in flight, including a screen capture.
+- When the slide changes, an automatic suggestion, search or result stays and is labelled as from the previous slide.
+- The first start watches the front window; opening the menu chooses nothing. When a chosen window closes, watching stops until the user picks another.
 - Analyze Now captures a new frame unless Screen Watch is streaming the current one.
-- **Open questions**: suggested questions stay visible until asked, dismissed or answered later in the presentation. The
+- **Open questions**: suggested questions stay until asked, dismissed or answered later in the presentation. The panel
+  shows the newest three and can show all; the newest ten are checked against each new slide. The
   existing analysis request reports which ones were answered, so this adds no requests.
 
 ## Design
@@ -54,6 +61,11 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
 4. Automatic modes, settings and card.
 5. Open questions.
 6. Companion: the "search web" button uses the same path (after v2.8.0 lands, which rewrites that page).
+
+## Meeting questions with web search
+
+The toolbar's "Research" action, the "Web" switch and questions typed in the panel ask about the discussion, so they send
+the meeting like any other question and may fail over between enabled models. The "Research" button says so.
 
 ## Not adopted
 

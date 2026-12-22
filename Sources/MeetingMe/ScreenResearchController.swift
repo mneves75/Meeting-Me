@@ -21,7 +21,9 @@ import MeetingMeRAG
     /// Receives answers the user asked for. They belong with the other answers, not in the card.
     var onAnswer: (ResearchEvidence, ResearchRequest, _ model: String) -> Void = { _, _, _ in }
 
-    func propose(_ query: String) { state.propose(query) }
+    @discardableResult func propose(_ query: String) -> Bool { state.propose(query) }
+    func reviewAgain() { state.reviewAgain() }
+    func slideMoved() { state.slideMoved() }
     func edit(_ query: String) { state.edit(query) }
     func dismiss() { state.dismiss() }
     func contextChanged() { state.contextChanged() }
@@ -40,7 +42,8 @@ import MeetingMeRAG
         guard case .search(let request) = decision else { return }
         switch request.channel {
         case .web:
-            guard let route = settings.researchRoute else { return state.dismiss() }
+            // Never the fallback used for reviewed queries: nobody has seen where this one goes.
+            guard let route = settings.automaticResearchRoute else { return state.dismiss() }
             runWeb(request, route, settings)
         case .local:
             run(request, model: "RAG") { [documents] in

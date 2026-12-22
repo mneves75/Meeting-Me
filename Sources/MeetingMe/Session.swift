@@ -72,7 +72,11 @@ enum Page: Hashable { case home, documents, settings, history }
             {
                 syncCompanionServer()
             }
-            if settings.screenWatch.targetKind != oldValue.screenWatch.targetKind { screenTargetChanged() }
+            let displayChanged =
+                settings.display != oldValue.display && settings.screenWatch.targetKind == .display
+            if displayChanged || settings.screenWatch.targetKind != oldValue.screenWatch.targetKind {
+                screenTargetChanged()
+            }
             if settings.screenResearch != oldValue.screenResearch { research.contextChanged() }
             if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
             if settings.asr != oldValue.asr { prepareMLX() }
@@ -123,7 +127,7 @@ enum Page: Hashable { case home, documents, settings, history }
             if settings.autoStopMinutes != oldValue.autoStopMinutes && recording {
                 noteActivity()
             }
-            if settings.screenWatch.targetKind != oldValue.screenWatch.targetKind
+            if displayChanged || settings.screenWatch.targetKind != oldValue.screenWatch.targetKind
                 || settings.screenWatch.captureMode != oldValue.screenWatch.captureMode
             {
                 if screenWatchActive && screenWatchPhase != .pausedHidden {
@@ -521,9 +525,15 @@ enum Page: Hashable { case home, documents, settings, history }
 
     /// Shows the query and its destination. Nothing is sent until the user submits it.
     private func proposeResearch(_ query: String) {
+        guard recording, !changing else { return }
         guard settings.researchRoute != nil else { return warn(Self.noWebModel(in: lang)) }
         noteActivity()
-        research.propose(query)
+        guard !research.propose(query) else { return }
+        flash(
+            tr(
+                "请先完成或关闭当前搜索。", en: "Finish or close the open search first.",
+                fr: "Termine ou ferme d'abord la recherche ouverte.", es: "Termina o cierra primero la búsqueda abierta.",
+                pt: "Conclua ou feche primeiro a pesquisa aberta.", in: lang))
     }
 
     func askOpenQuestion(_ question: OpenQuestion) {
@@ -535,6 +545,7 @@ enum Page: Hashable { case home, documents, settings, history }
     func dismissOpenQuestion(_ question: OpenQuestion) { openQuestions.close([question.id]) }
 
     func submitResearch() {
+        guard recording, !changing else { return }
         noteActivity()
         research.submit(settings: settings)
     }
@@ -561,9 +572,10 @@ enum Page: Hashable { case home, documents, settings, history }
 
     // MARK: - Live Screen Copilot (v2.4.0)
 
-    func refreshShareableWindows() async {
+    /// Only starting to watch or analyze picks a default window; opening the menu just lists them.
+    func refreshShareableWindows(pickingDefault: Bool = false) async {
         do {
-            updateWindows(try await ScreenWatcher.listWindows())
+            updateWindows(try await ScreenWatcher.listWindows(), pickingDefault: pickingDefault)
         } catch {
             warn(error.localizedDescription)
         }
@@ -571,7 +583,7 @@ enum Page: Hashable { case home, documents, settings, history }
 
     /// Starts with the front window. Once a chosen window closes, only the user can pick the next one: any other
     /// window could show something they never chose to share.
-    func updateWindows(_ list: [ShareableWindowInfo]) {
+    func updateWindows(_ list: [ShareableWindowInfo], pickingDefault: Bool) {
         availableWindows = list
         if let current = selectedWindowInfo {
             guard !list.contains(where: { $0.id == current.id }) else { return }
@@ -580,7 +592,7 @@ enum Page: Hashable { case home, documents, settings, history }
             guard settings.screenWatch.targetKind == .window else { return }
             // Without a target the restart stops the stream and asks for a new window.
             Task { await restartScreenWatcher() }
-        } else if !selectedWindowClosed {
+        } else if pickingDefault, !selectedWindowClosed {
             selectedWindowInfo = frontWindow(list)
         }
     }
@@ -724,7 +736,7 @@ enum Page: Hashable { case home, documents, settings, history }
         if effect == .startWatcher {
             Task {
                 if settings.screenWatch.targetKind == .window && selectedWindowInfo == nil {
-                    await refreshShareableWindows()
+                    await refreshShareableWindows(pickingDefault: true)
                 }
                 guard self.screenWatchLifecycle.streaming else { return }
                 await self.restartScreenWatcher()
@@ -735,6 +747,8 @@ enum Page: Hashable { case home, documents, settings, history }
 
     func stopScreenWatch() {
         _ = screenWatchLifecycle.disableWatch()
+        // A capture that is still running belongs to what was just stopped, possibly to this meeting.
+        screenTarget = UUID()
         screenWatchActive = false
         screenWatchTask?.cancel()
         screenWatchTask = nil
@@ -806,7 +820,7 @@ enum Page: Hashable { case home, documents, settings, history }
     }
 
     func analyzeScreenNow() {
-        guard recording else { return }
+        guard recording, !changing else { return }
         noteActivity()
         guard screenWatchTask == nil else {
             flash(tr("正在分析画面…", en: "Screen analysis already in progress...", fr: "Analyse en cours…", es: "Análisis en curso…", pt: "Análise de tela já em andamento…", in: lang))
@@ -822,7 +836,11 @@ enum Page: Hashable { case home, documents, settings, history }
         Task {
             do {
                 // Picking the default window changes the target, so it has to happen first.
-                if s.screenWatch.targetKind == .window, selectedWindowInfo == nil { await refreshShareableWindows() }
+                let meetingID = meeting?.id
+                if s.screenWatch.targetKind == .window, selectedWindowInfo == nil {
+                    await refreshShareableWindows(pickingDefault: true)
+                    guard self.recording, !self.changing, self.meeting?.id == meetingID else { return }
+                }
                 let target = screenTarget
                 let jpeg = try await captureScreen(s)
                 guard let image = NSImage(data: jpeg)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -878,7 +896,9 @@ enum Page: Hashable { case home, documents, settings, history }
     private func updateInsightFreshness() {
         guard let insightFrame, let visible = lastCapturedFrame?.features else { return }
         let current = !VisualChangeGate.isDifferentSlide(visible, from: insightFrame)
-        if current != screenInsightIsCurrent { screenInsightIsCurrent = current }
+        guard current != screenInsightIsCurrent else { return }
+        screenInsightIsCurrent = current
+        if !current { research.slideMoved() }
     }
 
     private func runScreenAnalysis(frame: CapturedScreenFrame, lod: ImageDetail, forceHelp: Bool) {
@@ -895,7 +915,7 @@ enum Page: Hashable { case home, documents, settings, history }
         let recent = Array(lines.filter { !Mode.allBothMicSpeakers.contains($0.speaker) }.suffix(12))
         let previousSummary = screenInsight?.headline ?? ""
         let titles = slideBuffer.titles
-        let questions = openQuestions.items
+        let questions = Array(openQuestions.items.suffix(OpenQuestionLog.checked))
         let watchElapsed = elapsed
         let useLowEffort = s.screenWatch.useLowEffortForWatch
 
@@ -954,6 +974,9 @@ enum Page: Hashable { case home, documents, settings, history }
                         lod: lod,
                         model: model
                     )
+                    if let old = self.insightFrame, VisualChangeGate.isDifferentSlide(frame.features, from: old) {
+                        self.research.slideMoved()
+                    }
                     self.screenInsight = insight
                     self.insightFrame = frame.features
                     self.screenInsightIsCurrent = true

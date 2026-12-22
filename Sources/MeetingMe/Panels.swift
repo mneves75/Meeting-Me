@@ -362,6 +362,7 @@ struct Overlay: View {
                             }.disabled(s.busy || s.changing)
                                 .accessibilityLabel(a.title(in: l))
                                 .accessibilityHint(Shortcut.label(a, s.settings, in: l))
+                                .help(a == .webResearch ? Self.webResearchNote(in: l) : a.title(in: l))
                         }
                     }
                 }
@@ -542,11 +543,7 @@ struct Overlay: View {
                     }
                 }
             if !s.collapsed {
-                if let insight = s.screenInsight {
-                    ScreenInsightCardView(s: s, insight: insight)
-                }
-                if !s.openQuestions.items.isEmpty { OpenQuestionsView(s: s) }
-                ResearchCardView(s: s, research: s.research)
+                SlideCards(s: s).layoutPriority(1)
                 if !s.slideTimeline.isEmpty {
                     SlideTimelineStrip(s: s)
                 }
@@ -566,7 +563,10 @@ struct Overlay: View {
                                     .id("live-streaming-reply")
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.onChange(of: s.replies.last?.id, initial: true) { _, id in
+                    }
+                    // Answers stay reachable below tall slide cards.
+                    .frame(minHeight: s.replies.isEmpty && !s.busy ? 0 : 72)
+                    .onChange(of: s.replies.last?.id, initial: true) { _, id in
                         if let id { proxy.scrollTo(id, anchor: .top) }
                     }.onChange(of: s.streamingAnswer) { _, value in
                         if !value.isEmpty { proxy.scrollTo("live-streaming-reply", anchor: .bottom) }
@@ -597,6 +597,18 @@ struct Overlay: View {
     }
 }
 
+extension Overlay {
+    /// Unlike the research card, this asks about the discussion, so it needs the meeting.
+    fileprivate static func webResearchNote(in l: AppLanguage) -> String {
+        tr(
+            "联网搜索正在讨论的内容。会发送会议字幕。",
+            en: "Searches the web about the discussion. Sends the meeting transcript.",
+            fr: "Recherche sur le web à propos de la discussion. Envoie la transcription.",
+            es: "Busca en la web sobre la conversación. Envía la transcripción.",
+            pt: "Pesquisa na web sobre a conversa. Envia a transcrição da reunião.", in: l)
+    }
+}
+
 struct ScreenInsightCardView: View {
     @ObservedObject var s: Session
     let insight: ScreenInsight
@@ -616,8 +628,7 @@ struct ScreenInsightCardView: View {
                     .padding(.horizontal, 4).padding(.vertical, 1)
                     .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 4))
                 if !s.screenInsightIsCurrent {
-                    Text(tr("上一张幻灯片", en: "Previous slide", fr: "Diapo précédente", es: "Diapositiva anterior", pt: "Slide anterior", in: l))
-                        .font(.caption2).foregroundStyle(.secondary)
+                    PreviousSlideLabel(lang: l)
                 }
                 Spacer(minLength: 4)
                 Button {

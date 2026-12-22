@@ -83,6 +83,8 @@ struct RichAnswer: View {
                 }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+            // Answers are untrusted text: a link in one may only open a web page.
+            .environment(\.openURL, OpenURLAction { ResearchSource.isWebLink($0) ? .systemAction : .discarded })
     }
 }
 struct AnswerView: View {

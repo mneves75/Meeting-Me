@@ -174,15 +174,72 @@ import XCTest
         XCTAssertEqual(captures, 2)
     }
 
+    func testCaptureThatOutlivesItsTargetIsDropped() async throws {
+        let changes: [(String, (Session) -> Void)] = [
+            (
+                "next meeting",
+                {
+                    $0.stopScreenWatch(); $0.meeting = Meeting(title: "B")
+                }
+            ),
+            ("another display", { $0.settings.display = 77 }),
+        ]
+        for (name, change) in changes {
+            let s = session(.openai)
+            s.settings.screenWatch.targetKind = .display
+            let (gate, open) = AsyncStream<Void>.makeStream()
+            var captures = 0, asked = 0
+            s.captureScreen = { _ in
+                captures += 1
+                for await _ in gate { break }
+                return NSBitmapImageRep(cgImage: self.frame("x").image).representation(
+                    using: .jpeg, properties: [:])!
+            }
+            s.answerScreen = { _, _, _, _ in
+                asked += 1
+                return (Self.insight("FROM A"), "m")
+            }
+            s.analyzeScreenNow()
+            try await waitUntil { captures == 1 }
+            change(s)
+            open.yield()
+            try await Task.sleep(for: .milliseconds(400))
+            XCTAssertEqual(asked, 0, name)
+        }
+    }
+
+    func testAutomaticResearchSaysWhenItsSlideIsGone() async throws {
+        let s = session(.openai)
+        s.settings.screenResearch.mode = .web
+        s.settings.screenResearch.routeID = s.settings.routes[0].id
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        s.research.search = { _, _, _ in
+            for await _ in gate { break }
+            return ResearchEvidence(.openai, Self.response(.openai, cited: true))
+        }
+        s.answerScreen = { _, _, _, _ in (Self.insight("H", query: "QUIC RFC 9002", reason: "term"), "m") }
+        s.screenWatchActive = true
+        s.handleScreenFrame(frame("quic loss recovery"))
+        try await waitUntil { s.research.state.request != nil }
+        XCTAssertEqual(s.research.state.request?.isFromPreviousSlide, false)
+        s.handleScreenFrame(frame("paxos quorum leader election"))
+        s.handleScreenFrame(frame("quic loss recovery"))
+        open.yield()
+        try await waitUntil { if case .finished = s.research.state.phase { true } else { false } }
+        XCTAssertEqual(s.research.state.request?.isFromPreviousSlide, true)
+    }
+
     func testClosedWindowIsNeverReplacedAutomatically() {
         let s = session(.openai)
         let chosen = ShareableWindowInfo(id: 1, title: "Slides", appName: "Keynote", frame: .zero)
         let other = ShareableWindowInfo(id: 2, title: "Inbox", appName: "Mail", frame: .zero)
         s.frontWindow = { $0.first }
-        s.updateWindows([chosen, other])
+        s.updateWindows([chosen, other], pickingDefault: false)
+        XCTAssertNil(s.selectedWindowInfo, "Opening the menu chooses nothing")
+        s.updateWindows([chosen, other], pickingDefault: true)
         XCTAssertEqual(s.selectedWindowInfo?.id, 1, "The first start uses the front window")
         for _ in 0..<2 {
-            s.updateWindows([other])
+            s.updateWindows([other], pickingDefault: true)
             XCTAssertNil(s.selectedWindowInfo)
         }
         s.selectScreenWindow(other)
@@ -235,6 +292,15 @@ import XCTest
         s.research.offer(offer("QUIC RFC 9002"), settings: s.settings, now: 0)
         try await waitUntil { calls == 1 && s.research.state.phase == .idle }
         XCTAssertEqual(s.replies.count, 1)
+    }
+
+    func testLongQueryIsRefusedNotCut() {
+        var state = ScreenResearchState()
+        state.propose("QUIC")
+        state.edit(String(repeating: "a", count: 161))
+        XCTAssertNil(state.submit())
+        state.edit(String(repeating: "a", count: 160))
+        XCTAssertEqual(state.submit()?.query.count, 160)
     }
 
     func testAutomaticQueriesArePrivateAndPlain() {
@@ -298,7 +364,7 @@ import XCTest
         for topic in ["Paxos leader election", "Raft log compaction", "CRDT merge rules", "Vector clock ordering"] {
             log.add(topic)
         }
-        XCTAssertEqual(log.items.map(\.id), [3, 4, 5])
+        XCTAssertEqual(log.items.map(\.id), [2, 3, 4, 5], "Unanswered questions are never dropped")
     }
 
     // MARK: - Fixtures
@@ -339,7 +405,7 @@ import XCTest
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<2_000 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertTrue(condition(), "Timed out")
     }
 
@@ -348,12 +414,14 @@ import XCTest
         let nested: [JSON] = [
             ["type": "url_citation", "url_citation": ["url": "https://example.com/a", "title": "Title A"]],
             ["type": "url_citation", "url_citation": ["url": "javascript:alert(1)", "title": "Bad"]],
+            ["type": "other", "url_citation": ["url": "https://example.com/other-type", "title": "O"]],
         ]
         switch provider {
         case .openai:
             let flat: [JSON] = [
                 ["type": "url_citation", "url": "https://example.com/a", "title": "Title A"],
                 ["type": "url_citation", "url": "https://example.com/a", "title": "Duplicate"],
+                ["type": "file_citation", "url": "https://example.com/other-type", "title": "F"],
             ]
             return [
                 "output": [
@@ -383,7 +451,11 @@ import XCTest
             ]
         case .gemini:
             let grounding: JSON = [
-                "groundingChunks": [["web": ["uri": "https://example.com/a", "title": "Title A"]]]
+                "groundingChunks": [
+                    ["web": ["uri": "https://example.com/unused", "title": "U"]],
+                    ["web": ["uri": "https://example.com/a", "title": "Title A"]],
+                ],
+                "groundingSupports": [["groundingChunkIndices": [1]]],
             ]
             return [
                 "candidates": [

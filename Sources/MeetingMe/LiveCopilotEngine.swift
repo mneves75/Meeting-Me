@@ -170,7 +170,8 @@ struct OpenQuestion: Identifiable, Equatable, Sendable {
 
 /// Suggested questions that nobody has answered yet. A closed question never comes back in the same meeting.
 struct OpenQuestionLog: Equatable, Sendable {
-    static let capacity = 3
+    /// Only the newest go to the model, which keeps the request small.
+    static let checked = 10
     private(set) var items = [OpenQuestion]()
     private var known = [Set<String>]()
 
@@ -180,7 +181,6 @@ struct OpenQuestionLog: Equatable, Sendable {
         else { return }
         known.append(words)
         items.append(OpenQuestion(id: known.count, text: text.clean))
-        if items.count > Self.capacity { items.removeFirst() }
     }
 
     mutating func close(_ ids: [Int]) {

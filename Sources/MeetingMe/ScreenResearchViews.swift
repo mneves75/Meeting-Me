@@ -10,13 +10,39 @@ struct ResearchSourceLinks: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(tr("来源", en: "Sources", fr: "Sources", es: "Fuentes", pt: "Fontes", in: lang))
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(sources) { source in
-                Link(destination: source.url) {
-                    Text(verbatim: source.title).underline().lineLimit(1).truncationMode(.middle)
+            ForEach(sources.filter { ResearchSource.isWebLink($0.url) }) { source in
+                HStack(spacing: 6) {
+                    Link(destination: source.url) {
+                        Text(verbatim: source.title).underline().lineLimit(1).truncationMode(.middle)
+                    }
+                    // The title comes from the page; the host says where the link really goes.
+                    Text(verbatim: source.url.host() ?? "").foregroundStyle(.secondary).lineLimit(1).layoutPriority(
+                        1)
                 }
                 .font(.caption)
                 .help(source.url.absoluteString)
             }
+        }
+    }
+}
+
+/// Everything about the current slide. It takes its natural height and scrolls only when the panel is too short, so
+/// text and citations are never clipped.
+struct SlideCards: View {
+    @ObservedObject var s: Session
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            cards
+            ScrollView { cards }
+        }
+    }
+
+    private var cards: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let insight = s.screenInsight { ScreenInsightCardView(s: s, insight: insight) }
+            if !s.openQuestions.items.isEmpty { OpenQuestionsView(s: s) }
+            ResearchCardView(s: s, research: s.research)
         }
     }
 }
@@ -42,15 +68,25 @@ struct ResearchCardView: View {
                     text: Binding(get: { request.query }, set: { research.edit($0) })
                 )
                 .textFieldStyle(.roundedBorder)
+                .disabled(s.settings.zeroFocus)
                 .onSubmit { s.submitResearch() }
                 HStack {
-                    Text(destination(l)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(reviewNote(request.query, l)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     Spacer(minLength: 8)
+                    if s.settings.zeroFocus {
+                        Button(
+                            tr(
+                                "编辑 (⌃⌥F)", en: "Edit (⌃⌥F)", fr: "Modifier (⌃⌥F)", es: "Editar (⌃⌥F)",
+                                pt: "Editar (⌃⌥F)", in: l)
+                        ) {
+                            s.windows?.toggleZeroFocus()
+                        }.controlSize(.small)
+                    }
                     Button(tr("搜索", en: "Search", fr: "Rechercher", es: "Buscar", pt: "Pesquisar", in: l)) {
                         s.submitResearch()
                     }
                     .buttonStyle(.borderedProminent).tint(.jade).controlSize(.small)
-                    .disabled(request.query.clean.isEmpty || s.settings.researchRoute == nil)
+                    .disabled(!ResearchQueryPolicy.canSend(request.query) || s.settings.researchRoute == nil)
                 }
             }
         case .searching(let request):
@@ -74,7 +110,7 @@ struct ResearchCardView: View {
                             "修改搜索内容", en: "Edit search", fr: "Modifier la recherche", es: "Editar búsqueda",
                             pt: "Editar pesquisa", in: l)
                     ) {
-                        research.propose(request.query)
+                        research.reviewAgain()
                     }.controlSize(.small)
                 }
             }
@@ -84,12 +120,9 @@ struct ResearchCardView: View {
     @ViewBuilder private func result(_ outcome: ResearchOutcome, model: String, _ l: AppLanguage) -> some View {
         switch outcome {
         case .answer(let evidence):
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: evidence.text).font(.callout).textSelection(.enabled)
-                    if !evidence.sources.isEmpty { ResearchSourceLinks(sources: evidence.sources, lang: l) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(maxHeight: 180)
+            Text(verbatim: evidence.text).font(.callout).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            if !evidence.sources.isEmpty { ResearchSourceLinks(sources: evidence.sources, lang: l) }
             HStack {
                 Text(ResearchLabel.model(model, sourced: !evidence.sources.isEmpty, in: l))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -128,6 +161,16 @@ struct ResearchCardView: View {
         }
     }
 
+    private func reviewNote(_ query: String, _ l: AppLanguage) -> String {
+        let count = query.clean.count, limit = ResearchQueryPolicy.maxLength
+        guard count > limit else { return destination(l) }
+        return tr(
+            "请缩短搜索内容：\(count)/\(limit) 个字符。", en: "Shorten the query: \(count) of \(limit) characters.",
+            fr: "Raccourcis la requête : \(count) caractères sur \(limit).",
+            es: "Acorta la consulta: \(count) de \(limit) caracteres.",
+            pt: "Encurte a consulta: \(count) de \(limit) caracteres.", in: l)
+    }
+
     private func destination(_ l: AppLanguage) -> String {
         guard let route = s.settings.researchRoute else { return Session.noWebModel(in: l) }
         return tr(
@@ -144,6 +187,7 @@ struct ResearchCardView: View {
         HStack(spacing: 6) {
             Image(systemName: "globe").font(.caption).foregroundStyle(s.settings.light ? Color.jade : Color.mintInk)
             Text(verbatim: title).font(.caption.weight(.semibold)).lineLimit(1)
+            if research.state.request?.isFromPreviousSlide == true { PreviousSlideLabel(lang: s.lang) }
             Spacer(minLength: 4)
             Button {
                 research.dismiss()
@@ -164,13 +208,42 @@ struct ResearchCardView: View {
     }
 }
 
+struct PreviousSlideLabel: View {
+    let lang: AppLanguage
+    var body: some View {
+        Text(
+            tr(
+                "上一张幻灯片", en: "Previous slide", fr: "Diapo précédente", es: "Diapositiva anterior",
+                pt: "Slide anterior", in: lang)
+        )
+        .font(.caption2).foregroundStyle(.secondary).fixedSize()
+    }
+}
+
+/// The newest questions, with the older ones one click away.
 struct OpenQuestionsView: View {
+    static let visible = 3
     @ObservedObject var s: Session
+    @State private var showsAll = false
 
     var body: some View {
         let l = s.lang
+        let all = s.openQuestions.items
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(s.openQuestions.items) { question in
+            if all.count > Self.visible {
+                Button(
+                    showsAll
+                        ? tr("收起", en: "Show fewer", fr: "Réduire", es: "Mostrar menos", pt: "Mostrar menos", in: l)
+                        : tr(
+                            "显示全部 \(all.count) 个问题", en: "Show all \(all.count) questions",
+                            fr: "Afficher les \(all.count) questions", es: "Mostrar las \(all.count) preguntas",
+                            pt: "Mostrar as \(all.count) perguntas", in: l)
+                ) {
+                    showsAll.toggle()
+                }
+                .buttonStyle(.plain).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            ForEach(showsAll ? all : all.suffix(Self.visible)) { question in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: question.text).font(.caption).lineLimit(2)
                     Spacer(minLength: 4)

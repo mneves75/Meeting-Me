@@ -516,8 +516,14 @@ final class InvariantPropertyTests: XCTestCase {
     func testPropertyScreenResearchAndEverystateConform() throws {
         var rng = SeededRNG(seed: 909)
         var state = ScreenResearchState(), config = ScreenResearchConfig()
-        config.maxPerMeeting = 2
-        var mode = ScreenResearchMode.off, now = 0.0
+        config.maxPerMinute = 2
+        config.maxPerMeeting = 3
+        // The real settings decide what automatic research may do.
+        let route = ModelRoute(provider: .openai, model: "m", enabled: true)
+        var settings = Settings(), now = 0.0
+        settings.routes = [route]
+        settings.ragModuleEnabled = true
+        settings.ragSelectedProjectID = UUID()
         var number = [UUID: Int](), wire = [UUID](), shown = 0
         var trace = [String](), counts = [String: Int]()
 
@@ -525,6 +531,8 @@ final class InvariantPropertyTests: XCTestCase {
             if let request = state.request, number[request.id] == nil { number[request.id] = number.count + 1 }
             let live = state.request.flatMap { number[$0.id] } ?? 0
             let phase: String
+            var content = false
+            if case .finished(_, let outcome, _) = state.phase { content = outcome.hasContent }
             switch state.phase {
             case .idle: phase = "idle"; shown = 0
             case .reviewing: phase = "reviewing"; shown = 0
@@ -533,7 +541,10 @@ final class InvariantPropertyTests: XCTestCase {
             }
             var line: [String: Any] = [
                 "state": [
-                    "phase": phase, "origin": state.request?.origin.rawValue ?? "none", "mode": mode.rawValue,
+                    "phase": phase, "origin": state.request?.origin.rawValue ?? "none",
+                    "edited": state.request?.isEdited ?? false, "content": content,
+                    "mode": settings.screenResearch.mode.rawValue,
+                    "chosen": settings.screenResearch.routeID == route.id,
                     "minute": state.attemptsLastMinute(now), "total": state.attemptsThisMeeting, "live": live,
                     "wire": wire.map { number[$0]! }, "shown": shown, "issued": number.count,
                 ] as [String: Any]
@@ -544,15 +555,21 @@ final class InvariantPropertyTests: XCTestCase {
         try log(nil)
 
         for step in 0..<500 {
-            switch rng.int(in: 0..<12) {
+            switch rng.int(in: 0..<14) {
             case 0...2:
                 let offer = ResearchOffer(query: "topic number \(step)", reason: .term, isCurrent: true, screenText: "")
-                switch state.offer(offer, mode: mode, config: config, now: now) {
+                switch state.offer(offer, mode: settings.effectiveResearchMode, config: config, now: now) {
                 case .skip: continue
                 case .review: try log("OfferSuggestion")
                 case .search(let request): wire.append(request.id); try log("OfferSearch")
                 }
-            case 3: state.propose("manual \(step)"); try log("Propose")
+            case 3:
+                let before = state
+                guard state.propose("manual \(step)") else {
+                    XCTAssertEqual(state, before)
+                    continue
+                }
+                try log("Propose")
             case 4:
                 guard case .reviewing = state.phase else { continue }
                 state.edit("edited \(step)"); try log("Edit")
@@ -564,24 +581,28 @@ final class InvariantPropertyTests: XCTestCase {
                 guard !wire.isEmpty else { continue }
                 let id = wire.remove(at: rng.int(in: 0..<wire.count))
                 let isLive = state.request?.id == id
-                XCTAssertEqual(state.complete(id, .empty, model: "m"), isLive)
+                let found = ResearchOutcome.answer(ResearchEvidence(text: "A", sources: []))
+                XCTAssertEqual(state.complete(id, rng.bool() ? .empty : found, model: "m"), isLive)
                 XCTAssertFalse(state.complete(id, .timedOut, model: "m"), "A request answered twice")
                 try log("Respond")
             case 8: state.dismiss(); try log("Dismiss")
             case 9: state.contextChanged(); try log("ChangeTarget")
             case 10:
-                let next = ScreenResearchMode.allCases[rng.int(in: 0..<4)]
-                guard next != mode else { continue }
-                mode = next; state.contextChanged(); try log("SetMode")
+                let before = settings.screenResearch
+                settings.screenResearch.mode = ScreenResearchMode.allCases[rng.int(in: 0..<4)]
+                settings.screenResearch.routeID = rng.bool() ? route.id : nil
+                guard settings.screenResearch != before else { continue }
+                state.contextChanged(); try log("ChangeSettings")
+            case 11:
+                guard case .finished(_, let outcome, _) = state.phase, !outcome.hasContent else { continue }
+                state.reviewAgain(); try log("ReviewAgain")
+            case 12: now += 31; try log("HalfMinutePasses")
             default:
-                if rng.bool() {
-                    now += 61; try log("MinutePasses")
-                } else {
-                    state.reset(); try log("EndMeeting")
-                }
+                guard rng.bool() else { continue }
+                state.reset(); try log("EndMeeting")
             }
         }
-        XCTAssertEqual(counts.count, 11, "Every action must be exercised: \(counts)")
+        XCTAssertEqual(counts.count, 12, "Every action must be exercised: \(counts)")
         let specs = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("specs/tla/ScreenResearch.cfg")
         let model = try String(contentsOf: specs, encoding: .utf8)

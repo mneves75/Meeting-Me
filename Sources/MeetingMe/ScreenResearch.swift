@@ -34,7 +34,8 @@ extension Settings {
     /// Where a reviewed query goes. The review card shows it before anything is sent.
     var researchRoute: ModelRoute? { automaticResearchRoute ?? webSearchPreferredRoute }
 
-    private var automaticResearchRoute: ModelRoute? {
+    /// The provider the user chose for automatic searches, if it is still enabled.
+    var automaticResearchRoute: ModelRoute? {
         enabledRoutes.first { $0.id == screenResearch.routeID && $0.provider.supportsWebSearch }
     }
 
@@ -57,12 +58,16 @@ struct ResearchSource: Codable, Equatable, Hashable, Identifiable, Sendable {
     var id: URL { url }
 
     init?(link: String?, title: String?) {
-        guard let link, let url = URL(string: link), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-            let host = url.host(), !host.isEmpty, url.user() == nil, url.password() == nil
-        else { return nil }
+        guard let link, let url = URL(string: link), Self.isWebLink(url) else { return nil }
         let clean = title?.clean ?? ""
         self.url = url
-        self.title = String((clean.isEmpty ? host : clean).prefix(120))
+        self.title = String((clean.isEmpty ? url.host() ?? "" : clean).prefix(120))
+    }
+
+    /// Also checked when a saved source is shown and when a link inside an answer is opened.
+    static func isWebLink(_ url: URL) -> Bool {
+        ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host()?.isEmpty == false
+            && url.user() == nil && url.password() == nil
     }
 }
 
@@ -98,19 +103,27 @@ struct ResearchEvidence: Equatable, Sendable {
         switch provider {
         case .gemini:
             let candidate = (response["candidates"] as? [JSON])?.first
-            let chunks = (candidate?["groundingMetadata"] as? JSON)?["groundingChunks"] as? [JSON]
-            return chunks?.compactMap { $0["web"] as? JSON } ?? []
+            let grounding = candidate?["groundingMetadata"] as? JSON
+            let supports = grounding?["groundingSupports"] as? [JSON] ?? []
+            let used = Set(supports.flatMap { $0["groundingChunkIndices"] as? [Int] ?? [] })
+            let chunks = grounding?["groundingChunks"] as? [JSON] ?? []
+            return chunks.enumerated().filter { used.contains($0.offset) }.compactMap { $0.element["web"] as? JSON }
         case .anthropic:
-            let blocks = response["content"] as? [JSON] ?? []
-            return blocks.flatMap { $0["citations"] as? [JSON] ?? [] }
+            let text = items(response["content"], ofType: "text")
+            return text.flatMap { items($0["citations"], ofType: "web_search_result_location") }
         case .openai:
-            let output = response["output"] as? [JSON] ?? []
-            let content = output.flatMap { $0["content"] as? [JSON] ?? [] }
-            return content.flatMap { $0["annotations"] as? [JSON] ?? [] }
+            let text = items(response["output"], ofType: "message").flatMap {
+                items($0["content"], ofType: "output_text")
+            }
+            return text.flatMap { items($0["annotations"], ofType: "url_citation") }
         default:
-            let annotations = chatMessage(response)?["annotations"] as? [JSON] ?? []
-            return annotations.compactMap { $0["url_citation"] as? JSON }
+            return items(chatMessage(response)?["annotations"], ofType: "url_citation")
+                .compactMap { $0["url_citation"] as? JSON }
         }
+    }
+
+    private static func items(_ value: Any?, ofType type: String) -> [JSON] {
+        (value as? [JSON] ?? []).filter { $0["type"] as? String == type }
     }
 
     /// Search tools fail inside a successful HTTP response.
@@ -169,6 +182,10 @@ struct ResearchRequest: Equatable, Identifiable, Sendable {
     var query: String
     var origin: Origin
     var channel = Channel.web
+    /// The user typed in this query, so nothing may replace it without asking.
+    var isEdited = false
+    /// The presentation moved on after this automatic request was made.
+    var isFromPreviousSlide = false
 }
 
 enum ResearchOutcome: Equatable, Sendable {
@@ -247,15 +264,38 @@ struct ScreenResearchState: Equatable, Sendable {
     /// A running search, or a query the user opened or edited, is never replaced by the next slide.
     private var isUserBusy: Bool {
         switch phase {
+        case .idle: false
         case .searching: true
         case .reviewing(let request): request.origin == .manual
-        case .idle, .finished: false
+        case .finished(let request, let outcome, _): request.origin == .manual && !outcome.hasContent
+        }
+    }
+
+    /// Typed text and running manual searches survive even another proposal by the user.
+    private var holdsUserWork: Bool {
+        switch phase {
+        case .idle: false
+        case .searching(let request): request.origin == .manual
+        case .reviewing(let request): request.isEdited
+        case .finished(let request, let outcome, _): request.isEdited && !outcome.hasContent
         }
     }
 
     /// The target or the mode changed. Work the user started stays; automatic work no longer applies.
     mutating func contextChanged() {
         if request?.origin == .automatic { phase = .idle }
+    }
+
+    /// An automatic result may arrive or stay after its slide is gone. It says so from then on.
+    mutating func slideMoved() {
+        guard var request, request.origin == .automatic, !request.isFromPreviousSlide else { return }
+        request.isFromPreviousSlide = true
+        switch phase {
+        case .idle: break
+        case .reviewing: phase = .reviewing(request)
+        case .searching: phase = .searching(request)
+        case .finished(_, let outcome, let model): phase = .finished(request, outcome, model: model)
+        }
     }
 
     mutating func reset() { self = ScreenResearchState() }
@@ -267,8 +307,18 @@ struct ScreenResearchState: Equatable, Sendable {
         }
     }
 
-    mutating func propose(_ query: String) {
+    /// Returns false when it would discard text the user typed or a search they are waiting for.
+    @discardableResult
+    mutating func propose(_ query: String) -> Bool {
+        guard !holdsUserWork else { return false }
         phase = .reviewing(ResearchRequest(query: query.clean, origin: .manual))
+        return true
+    }
+
+    /// Reopens a query that found nothing or failed.
+    mutating func reviewAgain() {
+        guard case .finished(let old, let outcome, _) = phase, !outcome.hasContent else { return }
+        phase = .reviewing(ResearchRequest(query: old.query, origin: .manual, isEdited: old.isEdited))
     }
 
     /// Editing a suggestion makes it the user's own, so later slides cannot replace it.
@@ -276,13 +326,16 @@ struct ScreenResearchState: Equatable, Sendable {
         guard case .reviewing(var request) = phase else { return }
         request.query = query
         request.origin = .manual
+        request.isEdited = true
+        request.isFromPreviousSlide = false
         phase = .reviewing(request)
     }
 
     mutating func submit() -> ResearchRequest? {
-        guard case .reviewing(var request) = phase, !request.query.clean.isEmpty else { return nil }
-        request.query = String(request.query.clean.prefix(ResearchQueryPolicy.maxLength))
+        guard case .reviewing(var request) = phase, ResearchQueryPolicy.canSend(request.query) else { return nil }
+        request.query = request.query.clean
         request.origin = .manual
+        request.isFromPreviousSlide = false
         seen.insert(ResearchQueryPolicy.key(request.query))
         phase = .searching(request)
         return request
@@ -317,9 +370,13 @@ struct ResearchOffer: Sendable {
 enum ResearchQueryPolicy {
     static let maxLength = 160
 
+    /// Longer text is refused, never cut: what is sent is exactly what the card shows.
+    static func canSend(_ query: String) -> Bool { !query.clean.isEmpty && query.clean.count <= maxLength }
+
     static func rejection(_ offer: ResearchOffer) -> ScreenResearchState.Skip? {
         let query = offer.query.clean
         if query.count < 3 { return .empty }
+        if !canSend(query) { return .suspicious }
         if hasSecret(query) || hasPersonalData(query) || hasSecret(offer.screenText) { return .sensitive }
         return looksLikeInstructionOrLink(query) ? .suspicious : nil
     }

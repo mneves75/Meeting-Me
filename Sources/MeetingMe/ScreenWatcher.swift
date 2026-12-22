@@ -389,9 +389,7 @@ struct CapturedScreenFrame: @unchecked Sendable {
             let id = settings.display == ScreenShot.follow
                 ? fallbackDisplayID
                 : (settings.display == 0 ? CGMainDisplayID() : settings.display)
-            guard let display = content.displays.first(where: { $0.displayID == id })
-                ?? content.displays.first
-            else {
+            guard let display = content.displays.first(where: { $0.displayID == id }) else {
                 throw Failure(
                     tr(
                         "未找到可用显示器。",
