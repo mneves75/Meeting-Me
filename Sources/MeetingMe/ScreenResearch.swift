@@ -414,8 +414,10 @@ enum ResearchQueryPolicy {
         text.contains(#/[^\s@]+@[^\s@]+\.\w{2,}/#) || text.contains(#/(?:\d[ .\-\/()]{0,2}){9,}/#)
     }
 
+    /// A link needs no `https://`: a site followed by a path or parameters could carry meeting text to that site.
     static func looksLikeInstructionOrLink(_ query: String) -> Bool {
         query.contains(#/(?i):\/\/|\bwww\.|system prompt/#)
+            || query.contains(#/[-\w]\.(?:\p{L}[-\w]+|\d+\.\d+\.\d+)\.?(?::\d+)?[\/?#]\S/#)
             || query.contains(
                 #/(?i)\b(?:ignore|disregard|forget|ignora|ignorez|desconsidere|esqueça|olvida)\b.{0,40}(?:instru|previous|anterior|précédent|prompt|rules|regras|reglas)/#
             )

@@ -28,7 +28,8 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
   - `Local documents`: searches one selected project with the local GGUF embedding model. Sends nothing outside the Mac.
   - `Web`: searches with one provider chosen for this purpose. Without a chosen provider it behaves as `Suggest`.
 - A web request carries the query, the answer language and fixed instructions. Never transcript, history, background,
-  attachments, OCR text, document excerpts or images.
+  attachments, OCR text, document excerpts or images. The provider gets a search tool and no tool that reads links
+  from the query. DeepSeek has one, used only for meeting questions sent with web search on.
 - One request, one provider, no failover. A query over 160 characters is refused, never cut. When a model writes one that
   long, the card offers the title instead.
 - Text the user typed is replaced only when the user closes the card. A failed search can be edited and sent again.
@@ -38,8 +39,8 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
   inside an answer opens only if it is a web page.
 - Automatic work is skipped when: the slide is no longer current, the model gave no research reason, the query repeats,
   the query contains personal data, the query or the screen contains a password or key, the query looks like an
-  instruction or a link, a manual research is open,
-  or the budget is spent (default 1 per minute and 10 per meeting; attempts count, not successes).
+  instruction or contains a link, with or without `https://`, a manual research is open, or the budget is spent (default
+  1 per minute and 10 per meeting; attempts count, not successes).
 - An email address or phone number on the slide does not stop a search, because speakers show their own. It is never sent.
 - Changing the target or the meeting discards automatic work in flight, including a screen capture. An analysis that began
   under another mode, provider or project still shows its insight but starts no research.
@@ -88,6 +89,8 @@ keyword matching presented as fact checking, and automatic approval of actions.
 - Citations prove that a provider returned a source, not that the claim is true.
 - The filter for personal data, passwords and keys matches known patterns, so it is best effort. A name or a private project
   title can pass it. That is why automatic web search is off by default, and `Suggest` exists.
+- The link check refuses an address followed by a path or parameters. A site name alone passes, because product names look
+  the same (Node.js, Booking.com), and some search tools open pages on their own.
 - macOS cannot cancel a screen capture it has lost. The app stops waiting, but that request stays suspended until macOS
   answers or the app quits. Each one is small, and only another attempt creates another, so they are not counted.
 - Google asks apps to render its Search Suggestions widget with grounded Gemini answers. The app lists the sources but
