@@ -61,8 +61,9 @@ def run_window_test(target):
 def bench(skip_build):
     scratch = ROOT / ".build/bench"
     if not skip_build:
-        subprocess.run(["swift", "build", "--build-tests", "-q", "-c", "release", "-Xswiftc", "-enable-testing",
-                        "--scratch-path", str(scratch)], check=True)
+        # DEBUG keeps the helpers the tests call. The optimizer still runs.
+        subprocess.run(["swift", "build", "--build-tests", "-c", "release", "-Xswiftc", "-enable-testing",
+                        "-Xswiftc", "-DDEBUG", "--scratch-path", str(scratch)], check=True, stdout=sys.stderr)
     _, code, output, _ = run("MeetingMeTests.BenchmarkTests", scratch / "release", MEETING_ME_BENCH="1")
     print("\n".join(re.findall(r"^BENCH .*$", output, re.M)) if code == 0 else output[-6000:])
     sys.exit(0 if code == 0 else 1)
