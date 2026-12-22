@@ -56,7 +56,7 @@ struct ScreenInsightCandidate: Codable, Equatable, Sendable {
             headline: cleanHeadline.isEmpty ? fallbackHeadline : cleanHeadline,
             bullets: Array(cleanBullets),
             suggestedQuestion: String(suggestedQuestion.clean.prefix(180)),
-            searchQuery: String(searchQuery.clean.prefix(ResearchQueryPolicy.maxLength)),
+            searchQuery: ResearchQueryPolicy.accepted(searchQuery),
             researchReason: researchReason,
             answeredQuestionIDs: answeredQuestionIDs
         )

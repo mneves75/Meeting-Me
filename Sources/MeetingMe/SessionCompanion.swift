@@ -8,7 +8,7 @@ extension Session {
         case .ask(let payload):
             return askFromCompanion(
                 .chat, question: payload.question, web: payload.webSearch == true, rag: payload.ragSearch == true)
-        case .research(let query): return researchFromCompanion(query)
+        case .research(let query, let target): return researchFromCompanion(query, target)
         case .action(let action): return perform(action)
         case .dismissConcept(let id): dismissConcept(id)
         case .dismissScreenInsight: dismissScreenInsight()
@@ -53,14 +53,21 @@ extension Session {
         return .accepted
     }
 
-    /// The tap is the review: the button showed exactly this text.
-    private func researchFromCompanion(_ query: String) -> CompanionDispatchResult {
+    /// The tap is the review: the page showed exactly this text and this destination.
+    private func researchFromCompanion(
+        _ query: String, _ target: CompanionState.ResearchTarget
+    ) -> CompanionDispatchResult {
         guard recording, !changing else { return .conflict("not_recording") }
-        guard settings.researchRoute != nil else { return .conflict("no_web_model") }
+        guard let current = companionResearchTarget else { return .conflict("no_web_model") }
+        guard current == target else { return .conflict("target_changed") }
         guard ResearchQueryPolicy.canSend(query) else { return .conflict("invalid_query") }
         guard research.propose(query) else { return .conflict("research_open") }
         submitResearch()
         return .accepted
+    }
+
+    private var companionResearchTarget: CompanionState.ResearchTarget? {
+        settings.researchRoute.map { .init(id: $0.id, name: $0.provider.title(in: lang) + " · " + $0.model) }
     }
 
     /// Only what the user asked for. Automatic results stay on the Mac's card.
@@ -93,9 +100,10 @@ extension Session {
             screenInsight: screenInsight.map {
                 .init(
                     headline: $0.headline, bullets: $0.bullets, suggestedQuestion: $0.suggestedQuestion,
-                    researchQuery: $0.researchQuery)
+                    researchQuery: $0.researchQuery, isCurrent: screenInsightIsCurrent)
             },
             research: companionResearch,
+            researchTarget: companionResearchTarget,
             slideTimeline: slideTimeline.map {
                 .init(time: Int($0.timestamp), title: $0.title, ocr: String($0.ocrSummary.prefix(240)))
             },

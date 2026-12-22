@@ -122,14 +122,17 @@ final class CompanionTests: XCTestCase {
         let port = try await started(server)
         let auth = ["Authorization": "Bearer \(server.authToken)"]
         let long = String(repeating: "a", count: 4_001)
+        let target = CompanionState.ResearchTarget(id: id, name: "OpenAI · m")
+        let shown = #""target":{"id":"\#(id)","name":"OpenAI · m"}"#
         let cases: [(status: Int, path: String, body: String, command: CompanionCommand?)] = [
             (202, "/api/ask", #"{"question":" Paxos? ","webSearch":true}"#, .ask(.init(question: "Paxos?", webSearch: true))),
             (400, "/api/ask", #"{"question":"   "}"#, nil),
             (400, "/api/ask", #"{"question":"\#(long)"}"#, nil),
             (400, "/api/ask", "{bad json", nil),
-            (202, "/api/research", #"{"query":" QUIC loss recovery "}"#, .research("QUIC loss recovery")),
-            (400, "/api/research", #"{"query":"   "}"#, nil),
-            (400, "/api/research", #"{"query":"\#(long.prefix(161))"}"#, nil),
+            (202, "/api/research", #"{"query":" QUIC loss recovery ",\#(shown)}"#, .research("QUIC loss recovery", target)),
+            (400, "/api/research", #"{"query":"QUIC loss recovery"}"#, nil),
+            (400, "/api/research", #"{"query":"   ",\#(shown)}"#, nil),
+            (400, "/api/research", #"{"query":"\#(long.prefix(161))",\#(shown)}"#, nil),
             (202, "/api/action", #"{"action":"toggleScreenWatch"}"#, .action(.toggleScreenWatch)),
             (409, "/api/action", #"{"action":"recap"}"#, .action(.recap)),
             (400, "/api/action", #"{"action":"execShell"}"#, nil),
@@ -158,7 +161,7 @@ final class CompanionTests: XCTestCase {
                 action.rawValue)
         }
         XCTAssertEqual(session.perform(.ask(.init(question: "?"))), .conflict("not_recording"))
-        XCTAssertEqual(session.perform(.research("QUIC")), .conflict("not_recording"))
+        XCTAssertEqual(session.perform(.research("QUIC", .init(id: UUID(), name: "m"))), .conflict("not_recording"))
     }
 
     // MARK: - Event stream
@@ -188,6 +191,7 @@ final class CompanionTests: XCTestCase {
         case 6: state.concepts = rng.bool() ? [] : [.init(id: UUID(), term: text, summary: "", whyItMatters: "", researchQuery: "")] + state.concepts.prefix(3)
         case 7: state.transcript.shuffle(using: &rng)
         case 8: state.research = rng.bool() ? .init(query: text, status: .searching) : nil
+            state.researchTarget = rng.bool() ? .init(id: UUID(), name: text) : nil
         default: state.webSearch.toggle(); state.progress = text
         }
     }

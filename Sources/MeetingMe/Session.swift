@@ -110,6 +110,9 @@ enum Page: Hashable { case home, documents, settings, history }
     private var selectedWindowClosed = false
     var frontWindow: ([ShareableWindowInfo]) -> ShareableWindowInfo? = ScreenWatcher.frontmost
     private var screenTarget = UUID()
+    /// The display being watched while the target follows the panel.
+    private var followedDisplay: UInt32?
+    var listWindows: () async throws -> [ShareableWindowInfo] = ScreenWatcher.listWindows
     @Published private(set) var openQuestions = OpenQuestionLog()
     var answerScreen: (Settings, Prompt, Data, InferenceRequestOptions) async throws -> (String, String) = {
         try await Models.answer($0, $1, $2, options: $3) { _ in }
@@ -460,7 +463,7 @@ enum Page: Hashable { case home, documents, settings, history }
     /// Only starting to watch or analyze picks a default window; opening the menu just lists them.
     func refreshShareableWindows(pickingDefault: Bool = false) async {
         do {
-            updateWindows(try await ScreenWatcher.listWindows(), pickingDefault: pickingDefault)
+            updateWindows(try await listWindows(), pickingDefault: pickingDefault)
         } catch {
             warn(error.localizedDescription)
         }
@@ -477,7 +480,7 @@ enum Page: Hashable { case home, documents, settings, history }
             guard settings.screenWatch.targetKind == .window else { return }
             // Without a target the restart stops the stream and asks for a new window.
             Task { await restartScreenWatcher() }
-        } else if pickingDefault, !selectedWindowClosed {
+        } else if pickingDefault, !selectedWindowClosed, settings.screenWatch.targetKind == .window {
             selectedWindowInfo = frontWindow(list)
         }
     }
@@ -490,6 +493,16 @@ enum Page: Hashable { case home, documents, settings, history }
         insightFrame = nil
         screenInsightIsCurrent = false
         research.contextChanged()
+    }
+
+    /// A target that follows the panel changes when the panel moves to another display.
+    func panelMoved(to display: UInt32) {
+        guard settings.screenWatch.targetKind == .display, settings.display == ScreenShot.follow,
+            let old = followedDisplay, old != display
+        else { return }
+        followedDisplay = display
+        screenTargetChanged()
+        if screenWatchActive, screenWatchPhase != .pausedHidden { Task { await self.restartScreenWatcher() } }
     }
 
     private func captureScreenTarget(_ s: Settings) async throws -> Data {
@@ -672,6 +685,7 @@ enum Page: Hashable { case home, documents, settings, history }
     func restartScreenWatcher() async {
         guard screenWatchActive, recording, !screenWatchPausedForHide else { return }
         let display = windows?.panelDisplay ?? CGMainDisplayID()
+        followedDisplay = display
         do {
             try await screenWatcher.start(
                 settings: settings,
@@ -717,36 +731,51 @@ enum Page: Hashable { case home, documents, settings, history }
             runScreenAnalysis(frame: frame, lod: lod, forceHelp: true)
             return
         }
-        let s = settings
-        Task {
+        captureAndAnalyze()
+    }
+
+    /// Reserves the one analysis slot before anything is awaited, so a second request cannot overtake this one.
+    /// Changing the target or stopping the watch cancels whatever holds the slot.
+    private func captureAndAnalyze() {
+        let s = settings, slot = UUID()
+        followedDisplay = windows?.panelDisplay ?? CGMainDisplayID()
+        screenWatchTaskID = slot
+        screenWatchTask = Task { [weak self] in
+            defer { self?.releaseAnalysisSlot(slot) }
             do {
-                // Picking the default window changes the target, so it has to happen first.
-                let meetingID = meeting?.id
-                if s.screenWatch.targetKind == .window, selectedWindowInfo == nil {
-                    await refreshShareableWindows(pickingDefault: true)
-                    guard self.recording, !self.changing, self.meeting?.id == meetingID else { return }
+                guard let self else { return }
+                if s.screenWatch.targetKind == .window, self.selectedWindowInfo == nil {
+                    let windows = try await self.listWindows()
+                    try Task.checkCancellation()
+                    self.updateWindows(windows, pickingDefault: true)
+                    guard self.selectedWindowInfo != nil else { throw Failure(Self.noScreenTarget(in: self.lang)) }
+                    // Choosing the window changed the target and freed the slot, so this starts over with it.
+                    return self.analyzeScreenNow()
                 }
-                let target = screenTarget
-                let jpeg = try await captureScreen(s)
+                let jpeg = try await self.captureScreen(s)
+                try Task.checkCancellation()
                 guard let image = NSImage(data: jpeg)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                     return
                 }
                 let features = await Task.detached(priority: .utility) {
                     VisionFeatureExtractor.extract(from: image, hasDirtyRects: true)
                 }.value
+                try Task.checkCancellation()
                 let frame = CapturedScreenFrame(
-                    image: image,
-                    features: features,
-                    timestamp: ProcessInfo.processInfo.systemUptime
-                )
-                guard self.recording, self.screenTarget == target else { return }
+                    image: image, features: features, timestamp: ProcessInfo.processInfo.systemUptime)
                 self.lastCapturedFrame = frame
                 let lod: ImageDetail = features.isDenseTechnical ? .high : .low
                 self.runScreenAnalysis(frame: frame, lod: lod, forceHelp: true)
             } catch {
-                self.warn(error.localizedDescription)
+                if !Task.isCancelled { self?.warn(error.localizedDescription) }
             }
         }
+    }
+
+    private func releaseAnalysisSlot(_ slot: UUID) {
+        guard screenWatchTaskID == slot else { return }
+        screenWatchTask = nil
+        screenWatchTaskID = nil
     }
 
     private func handleScreenHeartbeat(now: TimeInterval) {
@@ -803,14 +832,10 @@ enum Page: Hashable { case home, documents, settings, history }
         let questions = Array(openQuestions.items.suffix(OpenQuestionLog.checked))
         let watchElapsed = elapsed
         let useLowEffort = s.screenWatch.useLowEffortForWatch
+        let researchSetup = settings.researchSetup
 
         screenWatchTask = Task { @MainActor [weak self] in
-            defer {
-                if let self, self.screenWatchTaskID == taskID {
-                    self.screenWatchTask = nil
-                    self.screenWatchTaskID = nil
-                }
-            }
+            defer { self?.releaseAnalysisSlot(taskID) }
             var succeeded = false
             do {
                 let jpeg = await Task.detached(priority: .utility) {
@@ -838,6 +863,7 @@ enum Page: Hashable { case home, documents, settings, history }
                     ephemeral: true,
                     isProactiveWatch: useLowEffort
                 )
+                try Task.checkCancellation()
                 guard let answer = self?.answerScreen else { return }
                 let (raw, model) = try await answer(s, prompt, jpeg, options)
                 try Task.checkCancellation()
@@ -866,11 +892,13 @@ enum Page: Hashable { case home, documents, settings, history }
                     self.insightFrame = frame.features
                     self.screenInsightIsCurrent = true
                     self.updateInsightFreshness()
-                    self.research.offer(
-                        ResearchOffer(
-                            query: candidate.searchQuery, reason: candidate.researchReason,
-                            isCurrent: self.screenInsightIsCurrent, screenText: frame.features.ocrText),
-                        settings: self.settings)
+                    if self.settings.researchSetup == researchSetup {
+                        self.research.offer(
+                            ResearchOffer(
+                                query: candidate.searchQuery, reason: candidate.researchReason,
+                                isCurrent: self.screenInsightIsCurrent, screenText: frame.features.ocrText),
+                            settings: self.settings)
+                    }
                     let firstOCRLine = frame.features.ocrText.split(whereSeparator: \.isNewline).first.map(String.init)?.clean ?? ""
                     let slideTitle = candidate.headline.isEmpty ? (firstOCRLine.isEmpty ? "Slide" : String(firstOCRLine.prefix(60))) : candidate.headline
                     let keyframe = SlideKeyframe(
@@ -1231,7 +1259,7 @@ enum Page: Hashable { case home, documents, settings, history }
         }
         let displayChanged = settings.screenWatch.targetKind == .display && changed(\.display)
         if displayChanged || changed(\.screenWatch.targetKind) { screenTargetChanged() }
-        if changed(\.screenResearch) { research.contextChanged() }
+        if changed(\.screenResearch) || changed(\.researchSetup) { research.contextChanged() }
         if screenWatchActive, screenWatchPhase != .pausedHidden,
             displayChanged || changed(\.screenWatch.targetKind, \.screenWatch.captureMode)
         {

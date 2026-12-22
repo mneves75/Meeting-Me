@@ -209,6 +209,9 @@ final class FloatingPanel: NSPanel {
                             sheet.collectionBehavior.insert([.transient, .ignoresCycle])
                         }
                         self?.protect()
+                        if notification.name == NSWindow.didChangeScreenNotification, let self {
+                            self.session.panelMoved(to: self.panelDisplay)
+                        }
                     }
                 })
         }

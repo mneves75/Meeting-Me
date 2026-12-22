@@ -350,11 +350,14 @@ final class RemoteCompanionServer: @unchecked Sendable {
     }
 
     private func research(_ request: HTTPRequest, _ client: Client) {
-        struct Body: Decodable { let query: String }
-        guard let query = request.json(Body.self)?.query.clean, ResearchQueryPolicy.canSend(query) else {
+        struct Body: Decodable {
+            let query: String
+            let target: CompanionState.ResearchTarget
+        }
+        guard let body = request.json(Body.self), ResearchQueryPolicy.canSend(body.query) else {
             return respond(client, 400, ["error": "invalid_query"])
         }
-        perform(.research(query), for: client)
+        perform(.research(body.query.clean, body.target), for: client)
     }
 
     private func act(_ request: HTTPRequest, _ client: Client) {

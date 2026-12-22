@@ -1131,6 +1131,20 @@ final class LiveScreenAndCLITests: XCTestCase {
         } catch { XCTAssertTrue(error is Failure, "\(error)") }
         XCTAssertLessThan(started.duration(to: .now), .seconds(10))
 
+        // An answer after the limit finds nobody waiting, and must neither crash nor reach the next request.
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let late = expectation(description: "late answer")
+        do {
+            _ = try await ScreenShot.answered(within: .milliseconds(50)) {
+                await Task.detached { for await _ in gate { break } }.value
+                defer { late.fulfill() }
+                return 1
+            }
+            XCTFail("Returned the late answer")
+        } catch { XCTAssertTrue(error is Failure, "\(error)") }
+        open.yield()
+        await fulfillment(of: [late], timeout: 20)
+
         let value = try await ScreenShot.answered { 7 }
         XCTAssertEqual(value, 7)
         do {

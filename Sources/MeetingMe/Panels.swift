@@ -407,7 +407,7 @@ struct Overlay: View {
                         hint = $0
                             ? (s.webSearch
                                 ? tr("联网搜索 · 已开启（点击关闭）", en: "Web Search · On (click to turn off)", fr: "Recherche web · Activée (cliquer pour couper)", es: "Búsqueda web · Activa (clic para desactivar)", in: l)
-                                : tr("联网搜索（仅当前会议生效）", en: "Web Search (this meeting only)", fr: "Recherche web (cette réunion uniquement)", es: "Búsqueda web (solo esta reunión)", in: l))
+                                : Self.webResearchNote(in: l))
                             : ""
                     }
                 Button {
@@ -617,11 +617,11 @@ extension Overlay {
     /// Unlike the research card, this asks about the discussion, so it needs the meeting.
     fileprivate static func webResearchNote(in l: AppLanguage) -> String {
         tr(
-            "联网搜索正在讨论的内容。会发送会议字幕。",
-            en: "Searches the web about the discussion. Sends the meeting transcript.",
-            fr: "Recherche sur le web à propos de la discussion. Envoie la transcription.",
-            es: "Busca en la web sobre la conversación. Envía la transcripción.",
-            pt: "Pesquisa na web sobre a conversa. Envia a transcrição da reunião.", in: l)
+            "联网搜索正在讨论的内容。会发送会议字幕，失败时可能改用其他模型。",
+            en: "Searches the web about the discussion. Sends the transcript and may try other models.",
+            fr: "Recherche sur le web à propos de la discussion. Envoie la transcription et peut essayer d'autres modèles.",
+            es: "Busca en la web sobre la conversación. Envía la transcripción y puede probar otros modelos.",
+            pt: "Pesquisa na web sobre a conversa. Envia a transcrição e pode tentar outros modelos.", in: l)
     }
 }
 

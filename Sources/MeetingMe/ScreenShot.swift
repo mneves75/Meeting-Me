@@ -10,7 +10,8 @@ enum ScreenShot {
     static let follow = UInt32.max
 
     /// ScreenCaptureKit sometimes loses a request and never answers, even after cancellation. Without a limit the
-    /// chat could not send again and Analyze Now would stay busy.
+    /// chat could not send again and Analyze Now would stay busy. A late answer is ignored: the caller already has
+    /// its error.
     static func answered<T: Sendable>(
         within limit: Duration = .seconds(10), _ request: @escaping @Sendable () async throws -> T
     ) async throws -> T {
@@ -40,9 +41,15 @@ enum ScreenShot {
     static func capture(_ s: Settings, overlay: UInt32, region: CGRect? = nil, screen: CGSize? = nil) async throws
         -> Data
     {
-        let content = try await answered {
-            try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        }
+        try await answered { try await displayImage(s, overlay: overlay, region: region, screen: screen) }
+    }
+
+    static func captureWindow(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
+        try await answered { try await windowImage(windowID, settings: s) }
+    }
+
+    private static func displayImage(_ s: Settings, overlay: UInt32, region: CGRect?, screen: CGSize?) async throws -> Data {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let id = region != nil || s.display == follow ? overlay : (s.display == 0 ? CGMainDisplayID() : s.display)
         let l = s.resolvedLanguage
         guard let display = content.displays.first(where: { $0.displayID == id }) else {
@@ -55,9 +62,7 @@ enum ScreenShot {
         let scale = Double(filter.pointPixelScale)
         config.width = Int(Double(display.width) * scale); config.height = Int(Double(display.height) * scale)
         config.showsCursor = false
-        var image = try await answered {
-            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        }
+        var image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         if let region, let screen {
             let bounds = crop(region, screen: screen, pixels: CGSize(width: image.width, height: image.height))
             guard !bounds.isEmpty, let cropped = image.cropping(to: bounds) else { throw Failure(tr("选区为空", en: "Selection is empty", fr: "Sélection vide", es: "La selección está vacía", in: l)) }
@@ -66,11 +71,9 @@ enum ScreenShot {
         return try encodeJPEG(image, settings: s)
     }
 
-    static func captureWindow(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
+    private static func windowImage(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {
         let l = s.resolvedLanguage
-        let content = try await answered {
-            try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        }
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let window = content.windows.first(where: { $0.windowID == windowID }), window.frame.width >= 1,
             window.frame.height >= 1
         else {
@@ -88,9 +91,7 @@ enum ScreenShot {
         config.width = max(1, Int((window.frame.width * scale).rounded()))
         config.height = max(1, Int((window.frame.height * scale).rounded()))
         config.showsCursor = false
-        let image = try await answered {
-            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        }
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         return try encodeJPEG(image, settings: s)
     }
 

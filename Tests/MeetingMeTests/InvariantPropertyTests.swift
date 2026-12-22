@@ -412,14 +412,20 @@ final class InvariantPropertyTests: XCTestCase {
         settings.ragModuleEnabled = true
         settings.ragSelectedProjectID = UUID()
         var number = [UUID: Int](), wire = [UUID](), shown = 0
-        var trace = [String](), counts = [String: Int]()
+        var trace = [String](), counts = [String: Int](), typed = ""
 
         func log(_ action: String?) throws {
             if let request = state.request, number[request.id] == nil { number[request.id] = number.count + 1 }
             let live = state.request.flatMap { number[$0.id] } ?? 0
             let phase: String
             var content = false
-            if case .finished(_, let outcome, _) = state.phase { content = outcome.hasContent }
+            if case .finished(let request, let outcome, _) = state.phase {
+                content = outcome.hasContent
+                if case .answer(let evidence) = outcome {
+                    XCTAssertEqual(evidence.text, request.id.uuidString, "Another request's answer is shown")
+                }
+            }
+            if let request = state.request, request.isEdited { XCTAssertEqual(request.query, typed) }
             switch state.phase {
             case .idle: phase = "idle"; shown = 0
             case .reviewing: phase = "reviewing"; shown = 0
@@ -459,7 +465,8 @@ final class InvariantPropertyTests: XCTestCase {
                 try log("Propose")
             case 4:
                 guard case .reviewing = state.phase else { continue }
-                state.edit("edited \(step)"); try log("Edit")
+                typed = "edited \(step)"
+                state.edit(typed); try log("Edit")
             case 5:
                 guard let request = state.submit() else { continue }
                 wire.append(request.id); try log("Submit")
@@ -468,7 +475,7 @@ final class InvariantPropertyTests: XCTestCase {
                 guard !wire.isEmpty else { continue }
                 let id = wire.remove(at: rng.int(in: 0..<wire.count))
                 let isLive = state.request?.id == id
-                let found = ResearchOutcome.answer(ResearchEvidence(text: "A", sources: []))
+                let found = ResearchOutcome.answer(ResearchEvidence(text: id.uuidString, sources: []))
                 XCTAssertEqual(state.complete(id, rng.bool() ? .empty : found, model: "m"), isLive)
                 XCTAssertFalse(state.complete(id, .timedOut, model: "m"), "A request answered twice")
                 try log("Respond")

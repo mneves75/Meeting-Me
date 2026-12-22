@@ -56,38 +56,69 @@ import XCTest
                 return Self.response(.openai, cited: true)
             }
         }
-        XCTAssertEqual(s.perform(.research("QUIC loss recovery")), .accepted)
+        let shown = try XCTUnwrap(s.companionSnapshot().researchTarget)
+        XCTAssertTrue(shown.name.hasSuffix("test-model"), shown.name)
+        XCTAssertEqual(s.perform(.research("QUIC loss recovery", shown)), .accepted)
         XCTAssertEqual(s.companionSnapshot().research?.status, .searching)
-        XCTAssertEqual(s.perform(.research("another")), .conflict("research_open"), "One search at a time")
+        XCTAssertEqual(s.perform(.research("another", shown)), .conflict("research_open"), "One search at a time")
         try await waitUntil { s.companionSnapshot().research?.status == .searchFailed }
 
         failing = false
-        XCTAssertEqual(s.perform(.research("QUIC loss recovery")), .accepted)
+        XCTAssertEqual(s.perform(.research("QUIC loss recovery", shown)), .accepted)
         try await waitUntil { s.companionSnapshot().replies.count == 2 }
-        let shown = s.companionSnapshot()
-        XCTAssertNil(shown.research)
-        XCTAssertEqual(shown.replies.last?.sources?.map(\.url.absoluteString), ["https://example.com/a"])
-        XCTAssertNil(shown.replies.first?.sources)
+        let after = s.companionSnapshot()
+        XCTAssertNil(after.research)
+        XCTAssertEqual(after.replies.last?.sources?.map(\.url.absoluteString), ["https://example.com/a"])
+        XCTAssertNil(after.replies.first?.sources)
         let body = String(decoding: try XCTUnwrap(sent.first?.httpBody), as: UTF8.self)
         XCTAssertEqual(sent.count, 1)
         XCTAssertFalse(body.contains("SECRET"), body)
 
         s.research.propose("draft")
         s.research.edit("typed on the Mac")
-        XCTAssertEqual(s.perform(.research("QUIC")), .conflict("research_open"))
+        XCTAssertEqual(s.perform(.research("QUIC", shown)), .conflict("research_open"))
         XCTAssertEqual(s.research.state.request?.query, "typed on the Mac")
         s.research.dismiss()
+        s.settings.routes[0].model = "another-model"
+        XCTAssertEqual(s.perform(.research("QUIC", shown)), .conflict("target_changed"), "The phone showed another model")
         s.settings.routes = []
-        XCTAssertEqual(s.perform(.research("QUIC")), .conflict("no_web_model"))
+        XCTAssertEqual(s.perform(.research("QUIC", shown)), .conflict("no_web_model"))
+    }
+
+    /// The page learns about a search from the same publisher the app uses, over a real connection.
+    func testSearchReachesTheBrowserWithoutAnyOtherChange() async throws {
+        let s = session(.openai)
+        s.research.search = { _, _, _ in
+            try await Task.sleep(for: .seconds(60))
+            throw URLError(.timedOut)
+        }
+        s.settings.remoteCompanionPort = 0
+        s.settings.remoteCompanionEnabled = true
+        defer { s.stopCompanionSync() }
+        try await waitUntil { s.companionRunning }
+        s.research.propose("QUIC")
+        s.research.submit(settings: s.settings)
+        var request = URLRequest(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(s.companionPort ?? 0)/api/state")))
+        request.setValue("Bearer \(s.companion.authToken)", forHTTPHeaderField: "Authorization")
+        var status: CompanionState.Research.Status?
+        for _ in 0..<200 where status == nil {
+            try await Task.sleep(for: .milliseconds(50))
+            let (data, _) = try await URLSession.shared.data(for: request)
+            status = try JSONDecoder().decode(CompanionState.self, from: data).research?.status
+        }
+        XCTAssertEqual(status, .searching)
+        s.research.dismiss()
     }
 
     func testFailureNeverTriesAnotherProvider() async throws {
         let s = session(.openai)
         s.settings.routes.append(ModelRoute(provider: .deepseek, model: "deepseek-flash", enabled: true))
         var tried = [Provider]()
-        s.research.search = { route, _, _ in
-            tried.append(route.provider)
-            throw URLError(.timedOut)
+        s.research.search = { route, settings, query in
+            try await Models.research(route, settings, query: query, key: "test-key") { _ in
+                tried.append(route.provider)
+                throw URLError(.timedOut)
+            }
         }
         s.research.propose("QUIC")
         s.submitResearch()
@@ -127,6 +158,7 @@ import XCTest
     func testOnlyWebLinksWithAHostBecomeSources() {
         for bad in [
             "javascript:alert(1)", "file:///etc/passwd", "https://user:pw@example.com", "https://",
+            "https://example.com:0/x", "https://example.com:99999/x",
             "data:text/html,x",
             "x-apple.systempreferences:", "",
         ] {
@@ -211,37 +243,92 @@ import XCTest
         XCTAssertEqual(captures, 2)
     }
 
+    /// The old capture answers late, while a new one for the new target goes through the same steps.
     func testCaptureThatOutlivesItsTargetIsDropped() async throws {
         let changes: [(String, (Session) -> Void)] = [
-            (
-                "next meeting",
-                {
-                    $0.stopScreenWatch(); $0.meeting = Meeting(title: "B")
-                }
-            ),
+            ("next meeting", { $0.stopScreenWatch(); $0.meeting = Meeting(title: "B") }),
             ("another display", { $0.settings.display = 77 }),
+            ("panel on another display", { $0.settings.display = ScreenShot.follow; $0.panelMoved(to: 77) }),
         ]
         for (name, change) in changes {
             let s = session(.openai)
             s.settings.screenWatch.targetKind = .display
+            let capture = CaptureScript(s)
+            s.analyzeScreenNow()
+            try await waitUntil { capture.count == 1 }
+            change(s)
+            s.analyzeScreenNow()
+            try await waitUntil { capture.count == 2 }
+            capture.release()
+            try await waitUntil { s.screenInsight != nil }
+            XCTAssertEqual(capture.analyzed, [2], name)
+        }
+    }
+
+    func testSecondAnalyzeNowCannotOvertakeTheFirst() async throws {
+        let s = session(.openai)
+        s.settings.screenWatch.targetKind = .display
+        let capture = CaptureScript(s)
+        s.analyzeScreenNow()
+        s.analyzeScreenNow()
+        try await waitUntil { capture.count == 1 }
+        s.analyzeScreenNow()
+        capture.release()
+        try await waitUntil { s.screenInsight != nil }
+        XCTAssertEqual(capture.count, 1)
+        XCTAssertEqual(capture.analyzed, [1])
+    }
+
+    /// macOS lists the windows while the user may still choose another kind of target.
+    func testDefaultWindowIsDroppedWhenTheTargetChangesMeanwhile() async throws {
+        for changed in [false, true] {
+            let s = session(.openai)
+            let capture = CaptureScript(s)
+            capture.release()
             let (gate, open) = AsyncStream<Void>.makeStream()
-            var captures = 0, asked = 0
-            s.captureScreen = { _ in
-                captures += 1
+            var asked = 0
+            s.listWindows = {
+                asked += 1
                 for await _ in gate { break }
-                return NSBitmapImageRep(cgImage: self.frame("x").image).representation(
-                    using: .jpeg, properties: [:])!
+                return [ShareableWindowInfo(id: 5, title: "Slides", appName: "Keynote", frame: .zero)]
             }
+            s.frontWindow = { $0.first }
+            s.analyzeScreenNow()
+            try await waitUntil { asked == 1 }
+            if changed {
+                s.settings.screenWatch.targetKind = .display
+                s.analyzeScreenNow()
+            }
+            open.yield()
+            try await waitUntil { s.screenInsight != nil }
+            XCTAssertEqual(capture.targets, [changed ? .display : .window])
+            XCTAssertEqual(s.selectedWindowInfo?.id, changed ? nil : 5)
+        }
+    }
+
+    func testAnalysisFromBeforeASettingsChangeStartsNoSearch() async throws {
+        for change in [
+            { (s: Session) in s.settings.screenResearch.mode = .web },
+            { s in s.settings.screenResearch.routeID = s.settings.routes[1].id },
+        ] {
+            let s = session(.openai)
+            s.settings.routes.append(ModelRoute(provider: .deepseek, model: "other", enabled: true))
+            s.settings.screenResearch.routeID = s.settings.routes[0].id
+            s.settings.screenResearch.mode = .suggest
+            let (gate, open) = AsyncStream<Void>.makeStream()
+            var asked = 0
             s.answerScreen = { _, _, _, _ in
                 asked += 1
-                return (Self.insight("FROM A"), "m")
+                for await _ in gate { break }
+                return (Self.insight("H", query: "QUIC RFC 9002", reason: "term"), "m")
             }
-            s.analyzeScreenNow()
-            try await waitUntil { captures == 1 }
+            s.screenWatchActive = true
+            s.handleScreenFrame(frame("quic loss recovery"))
+            try await waitUntil { asked == 1 }
             change(s)
             open.yield()
-            try await Task.sleep(for: .milliseconds(400))
-            XCTAssertEqual(asked, 0, name)
+            try await waitUntil { s.screenInsight != nil }
+            XCTAssertEqual(s.research.state.phase, .idle)
         }
     }
 
@@ -338,6 +425,13 @@ import XCTest
         XCTAssertNil(state.submit())
         state.edit(String(repeating: "a", count: 160))
         XCTAssertEqual(state.submit()?.query.count, 160)
+
+        // Queries written by a model: too long means none, so the card offers the title instead.
+        let long = String(repeating: "a", count: 161)
+        let insight = ScreenInsightCandidate(shouldHelp: true, headline: "H", bullets: ["b"], searchQuery: long)
+        XCTAssertEqual(insight.normalized()?.searchQuery, "")
+        let concept = ConceptCandidate(shouldSurface: true, term: "T", summary: "S", searchQuery: long).normalized()
+        XCTAssertEqual(concept?.searchQuery, "")
     }
 
     func testAutomaticQueriesArePrivateAndPlain() {
@@ -431,8 +525,35 @@ import XCTest
         """
     }
 
+    /// Captures wait until released. Each image is as wide as ten times its number, so an analysis shows which
+    /// capture it received.
+    @MainActor private final class CaptureScript {
+        private(set) var count = 0, analyzed = [Int](), targets = [ScreenTargetKind]()
+        private var released = false
+        func release() { released = true }
+
+        init(_ s: Session) {
+            s.captureScreen = { [unowned self] settings in
+                count += 1
+                targets.append(settings.screenWatch.targetKind)
+                let number = count
+                while !released { try? await Task.sleep(for: .milliseconds(2)) }
+                let image = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: number * 10, pixelsHigh: 10, bitsPerSample: 8,
+                    samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+                    bitsPerPixel: 0)
+                return try XCTUnwrap(image?.representation(using: .jpeg, properties: [:]))
+            }
+            s.answerScreen = { [unowned self] _, _, jpeg, _ in
+                analyzed.append((NSBitmapImageRep(data: jpeg)?.pixelsWide ?? 0) / 10)
+                return (ScreenResearchTests.insight("H"), "m")
+            }
+        }
+    }
+
     private func session(_ provider: Provider) -> Session {
         let s = Session()
+        s.settings = Settings()  // The store is shared, so an earlier test's settings may have been loaded.
         s.settings.routes = [ModelRoute(provider: provider, model: "test-model", enabled: true)]
         s.meeting = Meeting(title: "M", mode: .listen, context: "BACKGROUND-SECRET")
         s.lines = [Line(time: 1, speaker: "Other", text: "TRANSCRIPT-SECRET")]

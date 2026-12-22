@@ -30,6 +30,12 @@ struct ScreenResearchConfig: Codable, Equatable, Sendable {
     }
 }
 
+struct ResearchSetup: Equatable {
+    let mode: ScreenResearchMode
+    let route: ModelRoute?
+    let project: UUID?
+}
+
 extension Settings {
     /// Where a reviewed query goes. The review card shows it before anything is sent.
     var researchRoute: ModelRoute? { automaticResearchRoute ?? webSearchPreferredRoute }
@@ -37,6 +43,12 @@ extension Settings {
     /// The provider the user chose for automatic searches, if it is still enabled.
     var automaticResearchRoute: ModelRoute? {
         enabledRoutes.first { $0.id == screenResearch.routeID && $0.provider.supportsWebSearch }
+    }
+
+    /// Everything that decides whether and where automatic research goes. Work started under one setup never
+    /// continues under another.
+    var researchSetup: ResearchSetup {
+        ResearchSetup(mode: effectiveResearchMode, route: automaticResearchRoute, project: ragSelectedProjectID)
     }
 
     /// The configured mode, reduced to what the current setup permits.
@@ -67,7 +79,7 @@ struct ResearchSource: Codable, Equatable, Hashable, Identifiable, Sendable {
     /// Also checked when a saved source is shown and when a link inside an answer is opened.
     static func isWebLink(_ url: URL) -> Bool {
         ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host()?.isEmpty == false
-            && url.user() == nil && url.password() == nil
+            && url.user() == nil && url.password() == nil && (1...65_535).contains(url.port ?? 443)
     }
 }
 
@@ -372,6 +384,9 @@ enum ResearchQueryPolicy {
 
     /// Longer text is refused, never cut: what is sent is exactly what the card shows.
     static func canSend(_ query: String) -> Bool { !query.clean.isEmpty && query.clean.count <= maxLength }
+
+    /// A query written by a model. One that is too long is left out, so the card falls back to the title.
+    static func accepted(_ query: String) -> String { canSend(query) ? query.clean : "" }
 
     static func rejection(_ offer: ResearchOffer) -> ScreenResearchState.Skip? {
         let query = offer.query.clean

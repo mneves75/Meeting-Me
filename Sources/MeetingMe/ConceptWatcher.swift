@@ -84,7 +84,7 @@ struct ConceptCandidate: Codable, Equatable, Sendable {
             term: String(cleanTerm.prefix(80)),
             summary: String(cleanSummary.prefix(280)),
             whyItMatters: String(whyItMatters.clean.prefix(200)),
-            searchQuery: String(searchQuery.clean.prefix(160))
+            searchQuery: ResearchQueryPolicy.accepted(searchQuery)
         )
     }
 }

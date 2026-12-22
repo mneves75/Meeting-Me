@@ -13,7 +13,7 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 - **Screen research:** "Deepen" on a screen insight and "Web" on a concept show the query and the provider first. You can edit the query, send it or close it. The answer lists the pages it cites.
 - **Automatic research**, off by default: suggest a query, search one local document project, or search the web with one provider chosen for it. Limited to 1 per minute and 10 per meeting unless changed.
 - **Open questions:** questions suggested by the screen analysis stay in the panel until asked, dismissed or answered by a later slide. This adds no requests.
-- **Paired phone:** the search buttons show the exact query and send only that. The phone sees progress, failures and the cited pages.
+- **Paired phone:** the search buttons show the exact query and the provider that receives it, and send only that query. If the provider changed on the Mac, nothing is searched. The phone sees progress, failures, the cited pages and which insight is from the previous slide.
 
 ### Changed
 - Asking something on the phone opens the Answers tab, where the answer appears.
@@ -24,6 +24,8 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 - Analyze Now could send the previous window, or the whole display, after the target changed or its window closed.
 - An analysis of an earlier slide looked current. It now says "previous slide".
 - Links inside answers open only when they are web pages.
+- Pressing Analyze Now twice could run two captures, and the older one could win.
+- With "follow the panel", moving the panel to another display kept capturing the old one.
 - When macOS never answers a screen capture, the app says so after 10 seconds. The chat could not send again, and Analyze Now stayed busy.
 
 ## [2.8.0] - 2026-12-22
