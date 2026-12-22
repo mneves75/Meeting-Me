@@ -304,7 +304,11 @@ final class MeetingMeRAGTests: XCTestCase {
         // A removed meeting leaves the index of every model, not only the one in use.
         let other = EmbeddingModelSpec(backend: .localGGUF, modelId: "test-n", displayName: "Other", dimensions: 16)
         _ = try await engine.syncMeetings([past, active], spec: other, credentials: RAGCredentials())
-        try engine.deleteMeetings(["meeting-past"])
+        let unreadable = engine.indexer.modelManifestURL(for: spec.spaceKey)
+        try Data("{}".utf8).write(to: unreadable)
+        let broken = engine.indexer.meetingsDatabaseURL(spaceKey: "broken")
+        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try engine.deleteMeetings(["meeting-past"]), "a failure must be reported")
         for model in [spec, other] {
             XCTAssertEqual(engine.meetingsStatus(spec: model).meetingCount, 1, model.modelId)
         }
