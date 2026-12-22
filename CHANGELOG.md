@@ -26,6 +26,7 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 - Removing a folder clears its indexed excerpts across models. An unavailable root folder keeps its entries during a scan. Cancelling a request preserves the previous entry.
 - A static slide arriving during another analysis could be missed. Minimized windows now stay selected. A model can close only the questions it received.
 - Local embedding, reranking and translation workers now require a temporary key. New downloads of llama.cpp, uv and the bundled GGUF models use fixed versions and checksums.
+- A bundled embedding model chosen in an older version now uses the current catalog URL, size and checksum when downloaded. Custom model settings stay intact.
 - Analyze Now could send the previous window, or the whole display, after the target changed or its window closed.
 - An analysis of an earlier slide looked current. It now says "previous slide".
 - Links inside answers open only when they are web pages.

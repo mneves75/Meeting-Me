@@ -1,4 +1,5 @@
 import Foundation
+import MeetingMeRAG
 
 extension Settings {
     /// Reads settings saved by any version. A field the file does not have keeps its default, at any depth, so a new
@@ -24,7 +25,19 @@ extension Settings {
         var merged = overlay(saved, on: defaults)
         // A field missing from a saved model is empty. The default model's checksum would reject its download.
         if let model = saved["ragEmbeddingModel"] as? JSON { merged["ragEmbeddingModel"] = model }
-        return try JSONDecoder().decode(Settings.self, from: encoded(merged))
+        var settings = try JSONDecoder().decode(Settings.self, from: encoded(merged))
+        // Older settings stored mutable download URLs. Keep the user's model and refresh only its download metadata.
+        let model = settings.ragEmbeddingModel
+        if model.backend == .localGGUF,
+            let current = RAGCatalog.localEmbeddingModels.first(where: {
+                $0.modelId == model.modelId && $0.localFileName == model.localFileName
+            })
+        {
+            settings.ragEmbeddingModel.downloadURL = current.downloadURL
+            settings.ragEmbeddingModel.expectedBytes = current.expectedBytes
+            settings.ragEmbeddingModel.sha256 = current.sha256
+        }
+        return settings
     }
 
     private static func overlay(_ saved: JSON, on defaults: JSON) -> JSON {

@@ -4,6 +4,15 @@
   "baseCommit": "74c427059679a8b1e9d4a4cce693871bd42c9d3d",
   "gates": [
     {
+      "id": "saved-model-v29",
+      "name": "Refresh bundled download metadata in older settings",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/test.py PresentationStealthTests",
+      "evidence": "The existing settings test failed on all three saved catalog models with a mutable URL and no checksum or file size. All five tests passed after restoring the current catalog metadata on load.",
+      "updatedAt": "2026-12-22T20:13:30-03:00"
+    },
+    {
       "id": "suite-v29",
       "name": "Full suite, one process per class",
       "category": "test",
