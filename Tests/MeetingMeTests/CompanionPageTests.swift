@@ -74,10 +74,10 @@ import XCTest
             headline: "H", bullets: ["b"], suggestedQuestion: "", researchQuery: "QUIC", isCurrent: false)
         state.researchTarget = old
         let server = RemoteCompanionServer(initialState: state)
-        var received = [CompanionCommand](), result = CompanionDispatchResult.conflict("target_changed")
+        var received = [CompanionCommand]()
         server.setHandler {
             received.append($0)
-            return result
+            return $0 == .research("QUIC", old) ? .conflict("target_changed") : .accepted
         }
         let port = try await server.start(bindLAN: false, port: 0)
         addTeardownBlock { server.stop() }
@@ -95,7 +95,6 @@ import XCTest
         state.researchTarget = new
         server.broadcast(state)
         try await wait(page, "$('#insight .to').textContent.endsWith('xAI · new')")
-        result = .accepted
         _ = try await page.evaluateJavaScript("$('#insight [data-look-up]').click()")
         for _ in 0..<400 where received.count < 2 { try await Task.sleep(for: .milliseconds(25)) }
         XCTAssertEqual(received, [.research("QUIC", old), .research("QUIC", new)])
