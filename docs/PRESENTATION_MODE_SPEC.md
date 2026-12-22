@@ -52,7 +52,7 @@ When attending an online presentation via a proprietary website in a desktop bro
 - Triggers asynchronously on finalized `.system` transcript lines without blocking main `ask()` requests, respecting cooldown, min chars, single in-flight guard, and cancellation on `stop()`.
 - `parseCandidate(from:)` handles raw JSON and ` ```json ... ``` ` fences safely; rejects malformed output, `shouldSurface == false`, or empty `term`/`summary`.
 - Deduplicates case-insensitively and diacritic-insensitively; dismissing remembers key; evicts oldest above `maxCards`.
-- Overlay adds `Auto` toggle beside `Web`/`RAG` and compact dismissible cards with one-click `Web` research (`researchConcept(_:)`).
+- Overlay adds `Auto` toggle beside `Web`/`RAG` and compact dismissible cards with a `Web` button that opens the query for review (`researchConcept(_:)`).
 - Settings exposes Concept Watch defaults and cooldown/min-char controls.
 
 ### R4 — Authenticated Local LAN Remote Companion (`RemoteCompanionServer.swift` + `RemoteCompanionUI.swift`)
