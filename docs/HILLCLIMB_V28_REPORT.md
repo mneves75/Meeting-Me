@@ -13,16 +13,23 @@ main thread, so other programs on the machine change them little. Bytes and coun
 | What the user does | Metric | v2.7.1 | v2.8.0 |
 |---|---|---:|---:|
 | Hears speech for ten seconds | `session_invalidations_10s_audio` | 240 redraws of every window | 0; only the meters redraw |
-| Watches a live caption grow, two hours in | `caption_partial_update` | 23.11 ms | 1.15 ms |
-| Drags the opacity slider | `settings_slider_step` | 1.10 ms a step | 0.02 ms a step |
+| Watches a live caption grow, two hours in | `caption_partial_update` | 23.11 ms | 1.07 ms |
+| Drags the opacity slider | `settings_slider_step` | 1.10 ms a step | 0.03 ms a step |
 | Types in a 2,000-word draft | `draft_keystroke` | 0.98 ms a key | 0.002 ms a key |
-| Has a phone connected | `companion_snapshot` | 0.139 ms | 0.080 ms |
-| Has a phone connected | `companion_delta_encode` | 0.498 ms an update | 0.031 ms an update |
+| Has a phone connected | `companion_snapshot` | 0.139 ms | 0.08 to 0.12 ms |
+| Has a phone connected | `companion_delta_encode` | 0.498 ms an update | 0.029 ms an update |
 
 Settings and drafts are still written to disk: the first change at once, the following ones at most four times a second.
 The two rows above show work that was merged, not work that disappeared.
 
-Three more metrics are printed and did not improve: opening a two-hour meeting (about 8 ms), listing 200 meetings (17 to
+The first snapshot row is the weak one: two runs of v2.8.0 gave 0.080 and 0.120 ms, and the second is within the noise
+of v2.7.1.
+
+Codex answers also start sooner. With the requests of v2.7.1, a question left Codex after 13 to 32 seconds in five runs.
+With those of v2.8.0 it took 0.1 to 2.4 seconds in five runs and 22.6 in a sixth. The Mac was very busy with other work
+and has 7 servers and 14 hooks in its Codex settings, so other Macs will see other numbers.
+
+Three more metrics are printed and did not improve: opening a two-hour meeting (8 to 11 ms), listing 200 meetings (17 to
 24 ms) and appending a line (0.09 to 0.20 ms). Their code is the same as in v2.7.1. The runs still differed by up to 30%
 and more, so a difference of that size in one run means nothing here. A faster way to read a transcript was tried and
 dropped: it saved 1.7 ms of 8.7 ms and needed more code.
@@ -33,8 +40,8 @@ dropped: it saved 1.7 ms of 8.7 ms and needed more code.
 |---|---:|---:|
 | One minute of live speech | 8,409 KiB | 6 KiB |
 | The same minute before compression | 8,409 KiB | 96 KiB |
-| First full state | 40,216 bytes | 1,137 bytes |
-| The page itself, compressed | 11,257 bytes | @@companion_shell_gzip@@ |
+| First full state | 40,216 bytes | 1,146 bytes |
+| The page itself, compressed | 11,257 bytes | 8,977 bytes |
 
 v2.7.1 compressed the page but not the live stream, and sent the visible transcript again on each update. Now each
 browser has one compressed stream for the whole connection and receives only the difference from the last state sent to
@@ -43,7 +50,9 @@ it. One update is in flight at a time, so a slow phone skips states instead of q
 The synthetic text repeats a small vocabulary, so it compresses better than real speech. The row before compression does not
 depend on that: it is 98.9% smaller. A real minute lands between the two rows.
 
-Requests to AI providers are not smaller. Their size is the prompt, the transcript and the images the user chose.
+Requests to AI providers are the prompt, the transcript and the images the user chose, and those did not shrink. Codex is
+the exception: it added 63 to 74 KB of tool lists, skills and personal instructions to every question. The same test
+question now takes 2 KB in total.
 
 ## Layout shifts in the phone page
 
@@ -109,6 +118,7 @@ build on an illegal move, because starting a real meeting needs a microphone and
 
 | Bug | How it was found | Guard |
 |---|---|---|
+| Codex answered with its own tools, 927 on the developer's Mac, and could read any file without asking. Also in v2.4.0 to v2.7.1 | Independent security review, then a test file outside the app that Codex read | `testCodexThatKeepsOrUsesToolsGivesNoAnswer`, and a check with the real Codex that is off by default |
 | Every test run since v2.1 overwrote the developer's own `settings.json` and `draft.json` | Reading what the tests wrote | `testStorageNeverTouchesTheUsersDocuments` |
 | A meeting that finished starting while the app was hidden showed the overlay again | `WindowVisibility` model | Random walk over real windows |
 | Screen Watch stayed paused after the main window brought the overlay back | Same walk | Same walk |
@@ -147,8 +157,8 @@ Not every earlier bug became a property test. Where the failure needs one exact 
 
 | | v2.7.1 | v2.8.0 |
 |---|---:|---:|
-| Lines in `Sources` | 28,177 | 26,807 |
-| Cognitive complexity in `Sources` (`cccc`) | 5,526 | 5,097 |
+| Lines in `Sources` | 28,177 | 26,855 |
+| Cognitive complexity in `Sources` (`cccc`) | 5,526 | 5,105 |
 
 `cccc` could not read a few constructs in 11 files before and 12 files after, so its totals are close, not exact.
 
@@ -159,9 +169,12 @@ features.
 
 | | v2.7.1 | v2.8.0 |
 |---|---:|---:|
-| Checks on GitHub for one push | 158 s | @@ci@@ |
+| Checks on GitHub for one push | 158 s | not measured |
 | The same 128 tests on the developer's Mac | 8.0 s | 2.7 to 3.2 s |
-| The suite of v2.8.0, on GitHub | not comparable | @@suite@@ |
+| The whole suite of v2.8.0, 125 tests, on the same Mac | not comparable | 9.0 s |
+
+GitHub had no free macOS runner for this branch on 2026-12-22. It cancelled three runs before any check started, so the
+same commands ran only on the developer's Mac.
 
 Each test class now runs in its own process, all at once. v2.8.0 also has new tests, some of them long random runs, so
 its whole suite is not faster by the same factor. The slowest class sets the total, because it waits for real
@@ -174,6 +187,7 @@ timeouts, sockets and the Vision framework. A hundred times faster would mean re
 - That code also made the README screenshots, so new ones have to be taken by hand or from v2.7.1.
 - 761 interface texts have no Portuguese version and appear in English. This was already so in v2.7.1.
 - The phone page was checked in desktop Chromium and WebKit at phone width, not on a physical iPhone.
+- Codex 0.179.0 was tested and 0.175.0 is refused. The versions between them were not tried.
 - `mlx-audio` 0.6.11 gave the same transcript as 0.6.9 with one Nemotron model. Qwen batch mode was not tried.
 - A phone page that is open during the update must be reloaded once.
 - On macOS 15 and later, some browsers capture the whole screen in a way that ignores window privacy. Hide the overlay
