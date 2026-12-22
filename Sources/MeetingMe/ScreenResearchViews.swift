@@ -12,7 +12,7 @@ struct ResearchSourceLinks: View {
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ForEach(sources) { source in
                 Link(destination: source.url) {
-                    Text(verbatim: source.title).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: source.title).underline().lineLimit(1).truncationMode(.middle)
                 }
                 .font(.caption)
                 .help(source.url.absoluteString)
@@ -50,7 +50,7 @@ struct ResearchCardView: View {
                         s.submitResearch()
                     }
                     .buttonStyle(.borderedProminent).tint(.jade).controlSize(.small)
-                    .disabled(request.query.clean.isEmpty)
+                    .disabled(request.query.clean.isEmpty || s.settings.researchRoute == nil)
                 }
             }
         case .searching(let request):
@@ -68,6 +68,15 @@ struct ResearchCardView: View {
             card {
                 header(request.query)
                 result(outcome, model: model, l)
+                if request.channel == .web, !outcome.hasContent {
+                    Button(
+                        tr(
+                            "修改搜索内容", en: "Edit search", fr: "Modifier la recherche", es: "Editar búsqueda",
+                            pt: "Editar pesquisa", in: l)
+                    ) {
+                        research.propose(request.query)
+                    }.controlSize(.small)
+                }
             }
         }
     }
@@ -108,9 +117,9 @@ struct ResearchCardView: View {
         case .timedOut:
             message(
                 tr(
-                    "搜索超时。可以重试。", en: "The search timed out. Try again.", fr: "Délai dépassé. Réessaie.",
-                    es: "La búsqueda agotó el tiempo. Inténtalo de nuevo.",
-                    pt: "A pesquisa demorou demais. Tente de novo.", in: l))
+                    "搜索超时。", en: "The search timed out.", fr: "La recherche a expiré.",
+                    es: "La búsqueda agotó el tiempo.",
+                    pt: "A pesquisa demorou demais.", in: l))
         case .failed(let reason):
             message(
                 tr(
@@ -120,7 +129,7 @@ struct ResearchCardView: View {
     }
 
     private func destination(_ l: AppLanguage) -> String {
-        guard let route = s.settings.researchRoute else { return "" }
+        guard let route = s.settings.researchRoute else { return Session.noWebModel(in: l) }
         return tr(
             "仅将此查询发送至 ", en: "Sends only this query to ", fr: "Envoie seulement cette requête à ",
             es: "Envía solo esta consulta a ", pt: "Envia só esta consulta para ", in: l)
@@ -228,7 +237,11 @@ struct ScreenResearchSettings: View {
             Picker(
                 tr(
                     "联网搜索模型", en: "Web search model", fr: "Modèle de recherche web", es: "Modelo de búsqueda web",
-                    pt: "Modelo de pesquisa na web", in: l), selection: $s.settings.screenResearch.routeID
+                    pt: "Modelo de pesquisa na web", in: l),
+                // A chosen model that was later disabled or removed shows as not chosen.
+                selection: Binding(
+                    get: { routes.first { $0.id == s.settings.screenResearch.routeID }?.id },
+                    set: { s.settings.screenResearch.routeID = $0 })
             ) {
                 Text(tr("未选择", en: "Not chosen", fr: "Non choisi", es: "Sin elegir", pt: "Não escolhido", in: l))
                     .tag(UUID?.none)

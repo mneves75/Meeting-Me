@@ -32,6 +32,8 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
   the query or screen contains sensitive data, the query looks like an instruction or a link, a manual research is open,
   or the budget is spent (default 1 per minute and 10 per meeting; attempts count, not successes).
 - Changing the target, the mode or the meeting discards automatic work in flight.
+- The first start watches the front window. When a chosen window closes, watching stops until the user picks another.
+- Analyze Now captures a new frame unless Screen Watch is streaming the current one.
 - **Open questions**: suggested questions stay visible until asked, dismissed or answered later in the presentation. The
   existing analysis request reports which ones were answered, so this adds no requests.
 

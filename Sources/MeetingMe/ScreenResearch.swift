@@ -177,6 +177,13 @@ enum ResearchOutcome: Equatable, Sendable {
     case empty
     case timedOut
     case failed(String)
+
+    var hasContent: Bool {
+        switch self {
+        case .answer, .documents: true
+        case .empty, .timedOut, .failed: false
+        }
+    }
 }
 
 /// The research card's life: idle, reviewing, searching, finished. At most one request is live, and a result is
@@ -324,8 +331,10 @@ enum ResearchQueryPolicy {
         text.contains(#/-----BEGIN [A-Z ]*PRIVATE KEY/#)
             || text.contains(#/\b(?:(?:sk|pk|rk)[-_]|gh[pousr]_|github_pat_|xox[abprs]-|AKIA|AIza)[-\w]{12,}/#)
             || text.contains(
-                #/(?i)\b(?:password|passwd|senha|contraseña|mot de passe|密码|api[ _-]?key|secret|token)\s*[:=：]\s*\S/#
+                #/(?i)(?:passw(?:or)?d|pwd|senha|contraseña|mot de passe|密码|api[ _-]?key|secret|token|credential)[-\w]*["'`]?\s*[:=：]\s*\S/#
             )
+            || text.contains(
+                #/(?i)\bbearer\s+[-\w.~+\/]{12,}|\beyJ[-\w]{8,}\.[-\w]{8,}|:\/\/[^\s\/:@]*:[^\s\/@]+@/#)
     }
 
     /// Email addresses and digit runs long enough to be a phone, card or national identity number.

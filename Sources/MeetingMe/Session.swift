@@ -219,6 +219,8 @@ enum Page: Hashable { case home, documents, settings, history }
     /// False once the presentation has moved past the slide the insight describes.
     @Published private(set) var screenInsightIsCurrent = true
     private var insightFrame: VisualFrameFeatures?
+    private var selectedWindowClosed = false
+    var frontWindow: ([ShareableWindowInfo]) -> ShareableWindowInfo? = ScreenWatcher.frontmost
     private var screenTarget = UUID()
     @Published private(set) var openQuestions = OpenQuestionLog()
     var answerScreen: (Settings, Prompt, Data, InferenceRequestOptions) async throws -> (String, String) = {
@@ -547,7 +549,7 @@ enum Page: Hashable { case home, documents, settings, history }
         if savingCurrentMeeting { persist { try Store.append(reply, "answers", m) } }
     }
 
-    private static func noWebModel(in l: AppLanguage) -> String {
+    static func noWebModel(in l: AppLanguage) -> String {
         tr(
             "没有配置可以联网的模型。请在「设置 → 回答模型」中启用 DeepSeek、Gemini、OpenAI、Anthropic 或 OpenRouter 模型。",
             en: "No web-search model is configured. Please enable a DeepSeek, Gemini, OpenAI, Anthropic, or OpenRouter model in Settings → Models.",
@@ -561,16 +563,25 @@ enum Page: Hashable { case home, documents, settings, history }
 
     func refreshShareableWindows() async {
         do {
-            let list = try await ScreenWatcher.listWindows()
-            availableWindows = list
-            guard let current = selectedWindowInfo else {
-                selectedWindowInfo = ScreenWatcher.frontmost(of: list)
-                return
-            }
-            // A closed window is not replaced: another one could show something the user never chose to share.
-            if !list.contains(where: { $0.id == current.id }) { selectedWindowInfo = nil }
+            updateWindows(try await ScreenWatcher.listWindows())
         } catch {
             warn(error.localizedDescription)
+        }
+    }
+
+    /// Starts with the front window. Once a chosen window closes, only the user can pick the next one: any other
+    /// window could show something they never chose to share.
+    func updateWindows(_ list: [ShareableWindowInfo]) {
+        availableWindows = list
+        if let current = selectedWindowInfo {
+            guard !list.contains(where: { $0.id == current.id }) else { return }
+            selectedWindowClosed = true
+            selectedWindowInfo = nil
+            guard settings.screenWatch.targetKind == .window else { return }
+            // Without a target the restart stops the stream and asks for a new window.
+            Task { await restartScreenWatcher() }
+        } else if !selectedWindowClosed {
+            selectedWindowInfo = frontWindow(list)
         }
     }
 
@@ -606,6 +617,7 @@ enum Page: Hashable { case home, documents, settings, history }
     }
 
     func selectScreenWindow(_ info: ShareableWindowInfo) {
+        selectedWindowClosed = false
         selectedWindowInfo = info
         settings.screenWatch.targetKind = .window
         if screenWatchActive && screenWatchPhase != .pausedHidden {
