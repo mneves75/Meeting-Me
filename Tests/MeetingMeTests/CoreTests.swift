@@ -730,7 +730,7 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertNil(deepseekOff["tools"])
         let deepseekOn = Models.requestBody(deepseek, prompt, nil, webSearch: true)
         let deepseekTools = try XCTUnwrap(deepseekOn["tools"] as? [JSON])
-        XCTAssertEqual(deepseekTools.compactMap { $0["type"] as? String }, ["deepseek_web_search", "deepseek_read_url"])
+        XCTAssertEqual(deepseekTools.compactMap { $0["type"] as? String }, ["deepseek_web_search"])
 
         // Verify OpenAI native (Responses API for web search, Chat Completions otherwise), Anthropic, and OpenRouter.
         let openai = ModelRoute(provider: .openai, model: "gpt-5", enabled: true)

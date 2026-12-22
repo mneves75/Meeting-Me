@@ -11,13 +11,14 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 
 ### Added
 - **Screen research:** "Deepen" on a screen insight and "Web" on a concept show the query and the provider first. You can edit the query, send it or close it. The answer lists the pages it cites.
-- **Automatic research**, off by default: suggest a query, search one local document project, or search the web with one provider chosen for it. Limited to 1 per minute and 10 per meeting unless changed.
+- **Automatic research**, off by default: suggest a query, search one local document project, or search the web with one provider chosen for it. Limited to 1 per minute and 10 per meeting unless changed. A web query that names a site waits for your approval.
 - **Open questions:** questions suggested by the screen analysis stay in the panel until asked, dismissed or answered by a later slide. This adds no requests.
 - **Paired phone:** the search buttons show the exact query and the provider that receives it, and send only that query. If the provider changed on the Mac, nothing is searched. The phone sees progress, failures, the cited pages and which insight is from the previous slide.
 
 ### Changed
 - Asking something on the phone opens the Answers tab, where the answer appears.
 - A web answer without citations is labelled as having no sources.
+- Web search with DeepSeek no longer includes its tool that opens links from the question, because a link may come from a hostile slide.
 
 ### Fixed
 - Searching the web about a slide or a concept sent the transcript, background, attachments and earlier answers to the search provider, and could repeat that with other enabled providers. It now sends the query alone, to one provider.

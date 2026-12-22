@@ -213,7 +213,7 @@ enum Models {
         requestBody(route, prompt, images: jpeg.map { [$0] } ?? [], webSearch: webSearch)
     }
     static func requestBody(
-        _ route: ModelRoute, _ prompt: Prompt, images: [Data], webSearch: Bool = false, readsLinks: Bool = true
+        _ route: ModelRoute, _ prompt: Prompt, images: [Data], webSearch: Bool = false
     ) -> JSON {
         let p = route.provider
         let model = route.model.clean
@@ -255,8 +255,8 @@ enum Models {
         }
         var body: JSON = ["model": model, "messages": prompt.openAI(images: images)]
         if p == .deepseek && webSearch {
-            let search: JSON = ["type": "deepseek_web_search"]
-            body["tools"] = readsLinks ? [search, ["type": "deepseek_read_url"]] : [search]
+            // Never `deepseek_read_url`: a link in the prompt may come from a hostile slide.
+            body["tools"] = [["type": "deepseek_web_search"]]
         } else if p == .openrouter && webSearch {
             body["plugins"] = [["id": "web"]]
         }
@@ -351,19 +351,17 @@ enum Models {
     }
     private static func request(
         _ route: ModelRoute, _ settings: Settings, _ prompt: Prompt, images: [Data] = [], webSearch: Bool,
-        readsLinks: Bool = true, key: String? = nil
+        key: String? = nil
     ) throws -> URLRequest {
         let p = route.provider
         let base = p.base(settings).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         return try HTTP.request(
             base + endpointPath(p, model: route.model.clean, webSearch: webSearch),
             headers: headers(p, candidate: key),
-            body: encoded(
-                requestBody(route, prompt, images: images, webSearch: webSearch, readsLinks: readsLinks)),
+            body: encoded(requestBody(route, prompt, images: images, webSearch: webSearch)),
             timeout: webSearch ? 60 : 35)
     }
-    /// One query to one provider. Unlike `answer`, it never carries meeting content, never fails over and never lets
-    /// the model read links from the query, which may come from a hostile slide.
+    /// One query to one provider. Unlike `answer`, it never carries meeting content and never fails over.
     static func research(
         _ route: ModelRoute, _ settings: Settings, query: String, key: String? = nil,
         send: (URLRequest) async throws -> JSON = { try await HTTP.send($0) }
@@ -371,7 +369,7 @@ enum Models {
         let prompt = ResearchPrompt.build(query: query, settings: settings)
         return ResearchEvidence(
             route.provider,
-            try await send(request(route, settings, prompt, webSearch: true, readsLinks: false, key: key)))
+            try await send(request(route, settings, prompt, webSearch: true, key: key)))
     }
     static func answer(
         _ settings: Settings, _ prompt: Prompt, _ jpeg: Data?, webSearch: Bool = false,

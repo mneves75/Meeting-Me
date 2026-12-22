@@ -169,7 +169,7 @@ enum Provider: String, CaseIterable, Codable {
         case .gemini:
             return tr("Google Gemini 原生 · 支持 Google 搜索", en: "Native Google Gemini · Google Search grounding", fr: "Google Gemini natif · Recherche Google", es: "Google Gemini nativo · Búsqueda Google", in: lang)
         case .deepseek:
-            return tr("DeepSeek 官方 · 支持联网搜索与读网页", en: "Official DeepSeek · Web search & URL reader", fr: "DeepSeek officiel · Recherche web", es: "DeepSeek oficial · Búsqueda web", in: lang)
+            return tr("DeepSeek 官方 · 支持联网搜索", en: "Official DeepSeek · Web search", fr: "DeepSeek officiel · Recherche web", es: "DeepSeek oficial · Búsqueda web", in: lang)
         case .openrouter:
             return tr("多模型统一聚合 · 支持联网插件", en: "Multi-model gateway · Web search plugin", fr: "Passerelle multi-modèles · Recherche web", es: "Pasarela multimodelo · Búsqueda web", in: lang)
         case .groq:

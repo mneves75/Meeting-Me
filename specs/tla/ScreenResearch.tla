@@ -68,8 +68,9 @@ Clear ==
     /\ phase' = "idle" /\ origin' = "none" /\ edited' = FALSE /\ content' = FALSE
     /\ live' = 0 /\ shown' = 0
 
+\* In web mode, a query that names a site waits for the user too.
 OfferSuggestion ==
-    /\ Effective = "suggest" /\ (~UserBusy \/ Fault = "slideReplacesUser")
+    /\ Effective \in {"suggest", "web"} /\ (~UserBusy \/ Fault = "slideReplacesUser")
     /\ New("reviewing", "automatic", FALSE)
     /\ UNCHANGED <<setup, budget, wire>>
 

@@ -450,10 +450,15 @@ final class InvariantPropertyTests: XCTestCase {
         for step in 0..<500 {
             switch rng.int(in: 0..<14) {
             case 0...2:
-                let offer = ResearchOffer(query: "topic number \(step)", reason: .term, isCurrent: true, screenText: "")
-                switch state.offer(offer, mode: settings.effectiveResearchMode, config: config, now: now) {
+                // Half of the queries name a site, which web mode may not send by itself.
+                let mode = settings.effectiveResearchMode
+                let query = (rng.bool() ? "Node.js " : "topic ") + "number \(step)"
+                let offer = ResearchOffer(query: query, reason: .term, isCurrent: true, screenText: "")
+                switch state.offer(offer, mode: mode, config: config, now: now) {
                 case .skip: continue
-                case .review: try log("OfferSuggestion")
+                case .review:
+                    if mode == .web { counts["review in web mode"] = 1 }
+                    try log("OfferSuggestion")
                 case .search(let request): wire.append(request.id); try log("OfferSearch")
                 }
             case 3:
@@ -496,7 +501,7 @@ final class InvariantPropertyTests: XCTestCase {
                 state.reset(); try log("EndMeeting")
             }
         }
-        XCTAssertEqual(counts.count, 12, "Every action must be exercised: \(counts)")
+        XCTAssertEqual(counts.count, 13, "Every case must be exercised: \(counts)")
         let specs = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("specs/tla/ScreenResearch.cfg")
         let model = try String(contentsOf: specs, encoding: .utf8)

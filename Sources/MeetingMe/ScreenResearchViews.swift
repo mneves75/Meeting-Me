@@ -63,13 +63,18 @@ struct ResearchCardView: View {
                     tr(
                         "联网前确认", en: "Review before searching", fr: "Vérifier avant la recherche",
                         es: "Revisar antes de buscar", pt: "Revise antes de pesquisar", in: l))
-                TextField(
-                    tr("搜索内容", en: "Search query", fr: "Requête", es: "Consulta", pt: "Consulta", in: l),
-                    text: Binding(get: { request.query }, set: { research.edit($0) })
-                )
-                .textFieldStyle(.roundedBorder)
-                .disabled(s.settings.zeroFocus)
-                .onSubmit { s.submitResearch() }
+                // The user approves this text, so all of it is in view, and locked text is not greyed out.
+                if s.settings.zeroFocus {
+                    Text(verbatim: request.query).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TextField(
+                        tr("搜索内容", en: "Search query", fr: "Requête", es: "Consulta", pt: "Consulta", in: l),
+                        text: Binding(get: { request.query }, set: { research.edit($0) }), axis: .vertical
+                    )
+                    .lineLimit(1...8)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { s.submitResearch() }
+                }
                 HStack {
                     Text(reviewNote(request.query, l)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     Spacer(minLength: 8)
@@ -162,7 +167,7 @@ struct ResearchCardView: View {
     }
 
     private func reviewNote(_ query: String, _ l: AppLanguage) -> String {
-        let count = query.clean.count, limit = ResearchQueryPolicy.maxLength
+        let count = ResearchQueryPolicy.visible(query).count, limit = ResearchQueryPolicy.maxLength
         guard count > limit else { return destination(l) }
         return tr(
             "请缩短搜索内容：\(count)/\(limit) 个字符。", en: "Shorten the query: \(count) of \(limit) characters.",
@@ -186,7 +191,7 @@ struct ResearchCardView: View {
     private func header(_ title: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "globe").font(.caption).foregroundStyle(s.settings.light ? Color.jade : Color.mintInk)
-            Text(verbatim: title).font(.caption.weight(.semibold)).lineLimit(1)
+            Text(verbatim: title).font(.caption.weight(.semibold)).lineLimit(8)
             if research.state.request?.isFromPreviousSlide == true { PreviousSlideLabel(lang: s.lang) }
             Spacer(minLength: 4)
             Button {

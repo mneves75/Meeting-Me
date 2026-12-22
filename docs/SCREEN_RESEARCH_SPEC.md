@@ -18,6 +18,8 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
 ## Behaviour
 
 - **Manual research** ("Deepen", concept "Web"): shows the query and the destination, editable, before anything is sent.
+  The card has room for the longest query. Characters that are not displayed are removed, because a slide can hide text
+  in them. What is checked, shown and sent is the same text.
 - **From a paired phone**: the button shows the exact query and the provider that receives it, so the tap is the review.
   `POST /api/research` carries that text and the provider shown. If the Mac now uses another provider, it refuses with
   `target_changed` and searches nothing. The phone sees the search running, a failure, or the answer with its cited pages.
@@ -26,14 +28,16 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
   - `Off`: no automatic work.
   - `Suggest`: prepares the query for review. Sends nothing.
   - `Local documents`: searches one selected project with the local GGUF embedding model. Sends nothing outside the Mac.
-  - `Web`: searches with one provider chosen for this purpose. Without a chosen provider it behaves as `Suggest`.
+  - `Web`: searches with one provider chosen for this purpose. Without a chosen provider it behaves as `Suggest`. So
+    does a query that names a site, such as `Node.js` or `203.0.113.5`: some search tools open pages, and a host name can
+    carry meeting text to its owner.
 - A web request carries the query, the answer language and fixed instructions. Never transcript, history, background,
-  attachments, OCR text, document excerpts or images. The provider gets a search tool and no tool that reads links
-  from the query. DeepSeek has one, used only for meeting questions sent with web search on.
+  attachments, OCR text, document excerpts or images. The provider gets a search tool and no tool that opens links from
+  the prompt. DeepSeek has one, and the app does not use it for meeting questions either.
 - One request, one provider, no failover. A query over 160 characters is refused, never cut. When a model writes one that
   long, the card offers the title instead.
 - Text the user typed is replaced only when the user closes the card. A failed search can be edited and sent again.
-- With Zero-Focus on, the query field is locked like the question field, with a button to unlock it.
+- With Zero-Focus on, the query is shown as text, with a button to edit it.
 - An answer counts as sourced only when its text carries at least one valid `http(s)` citation. Search results that the
   answer does not cite do not count. Otherwise it is labelled as having no sources. Links show their real host, and a link
   inside an answer opens only if it is a web page.
@@ -89,8 +93,9 @@ keyword matching presented as fact checking, and automatic approval of actions.
 - Citations prove that a provider returned a source, not that the claim is true.
 - The filter for personal data, passwords and keys matches known patterns, so it is best effort. A name or a private project
   title can pass it. That is why automatic web search is off by default, and `Suggest` exists.
-- The link check refuses an address followed by a path or parameters. A site name alone passes, because product names look
-  the same (Node.js, Booking.com), and some search tools open pages on their own.
+- The address check reads host names, IP addresses and their full-width forms. An address that is encoded or spelled out
+  in words can still pass, and some search tools open pages on their own. The provider is told not to follow instructions
+  found in the query.
 - macOS cannot cancel a screen capture it has lost. The app stops waiting, but that request stays suspended until macOS
   answers or the app quits. Each one is small, and only another attempt creates another, so they are not counted.
 - Google asks apps to render its Search Suggestions widget with grounded Gemini answers. The app lists the sources but

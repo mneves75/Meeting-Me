@@ -245,9 +245,13 @@ struct ScreenResearchState: Equatable, Sendable {
     mutating func offer(
         _ offer: ResearchOffer, mode: ScreenResearchMode, config: ScreenResearchConfig, now: TimeInterval
     ) -> Decision {
+        var offer = offer
+        offer.query = ResearchQueryPolicy.visible(offer.query)
+        // Nobody reads an automatic web query before it leaves, so one that names a site waits for the user.
+        let mode = mode == .web && ResearchQueryPolicy.namesSite(offer.query) ? .suggest : mode
         if let skip = reasonToSkip(offer, mode: mode, config: config, now: now) { return .skip(skip) }
         seen.insert(ResearchQueryPolicy.key(offer.query))
-        var request = ResearchRequest(query: offer.query.clean, origin: .automatic)
+        var request = ResearchRequest(query: offer.query, origin: .automatic)
         guard mode != .suggest else {
             phase = .reviewing(request)
             return .review
@@ -323,7 +327,7 @@ struct ScreenResearchState: Equatable, Sendable {
     @discardableResult
     mutating func propose(_ query: String) -> Bool {
         guard !holdsUserWork else { return false }
-        phase = .reviewing(ResearchRequest(query: query.clean, origin: .manual))
+        phase = .reviewing(ResearchRequest(query: ResearchQueryPolicy.visible(query), origin: .manual))
         return true
     }
 
@@ -345,7 +349,7 @@ struct ScreenResearchState: Equatable, Sendable {
 
     mutating func submit() -> ResearchRequest? {
         guard case .reviewing(var request) = phase, ResearchQueryPolicy.canSend(request.query) else { return nil }
-        request.query = request.query.clean
+        request.query = ResearchQueryPolicy.visible(request.query)
         request.origin = .manual
         request.isFromPreviousSlide = false
         seen.insert(ResearchQueryPolicy.key(request.query))
@@ -382,16 +386,28 @@ struct ResearchOffer: Sendable {
 enum ResearchQueryPolicy {
     static let maxLength = 160
 
-    /// Longer text is refused, never cut: what is sent is exactly what the card shows.
-    static func canSend(_ query: String) -> Bool { !query.clean.isEmpty && query.clean.count <= maxLength }
+    /// The query as the card shows it, and the only text that is ever sent. A slide can hide words in characters that
+    /// are not displayed.
+    static func visible(_ query: String) -> String {
+        let shown = query.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
+        return String(String.UnicodeScalarView(shown)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// The query as a program reads an address in it: full-width letters, dots and slashes count as plain ones.
+    private static func plain(_ query: String) -> String {
+        visible(query).precomposedStringWithCompatibilityMapping.replacing("。", with: ".")
+    }
+
+    /// Longer text is refused, never cut.
+    static func canSend(_ query: String) -> Bool { (1...maxLength).contains(visible(query).count) }
 
     /// A query written by a model. One that is too long is left out, so the card falls back to the title.
-    static func accepted(_ query: String) -> String { canSend(query) ? query.clean : "" }
+    static func accepted(_ query: String) -> String { canSend(query) ? visible(query) : "" }
 
     static func rejection(_ offer: ResearchOffer) -> ScreenResearchState.Skip? {
-        let query = offer.query.clean
+        let query = plain(offer.query)
         if query.count < 3 { return .empty }
-        if !canSend(query) { return .suspicious }
+        if !canSend(offer.query) { return .suspicious }
         if hasSecret(query) || hasPersonalData(query) || hasSecret(offer.screenText) { return .sensitive }
         return looksLikeInstructionOrLink(query) ? .suspicious : nil
     }
@@ -414,10 +430,17 @@ enum ResearchQueryPolicy {
         text.contains(#/[^\s@]+@[^\s@]+\.\w{2,}/#) || text.contains(#/(?:\d[ .\-\/()]{0,2}){9,}/#)
     }
 
+    /// Could be read as an address: a host name, an IPv4 or IPv6 address, or a number with a path. Broad on purpose,
+    /// because a wrong guess costs one click.
+    static func namesSite(_ query: String) -> Bool {
+        plain(query).contains(
+            #/[-\w]\.\p{L}[-\w]|\d\.\d+\.\d+\.\d|\[[\da-fA-F:]*:|\b\d[\da-fA-FxX.]*(?::\d*)?[\/?#]\S/#)
+    }
+
     /// A link needs no `https://`: a site followed by a path or parameters could carry meeting text to that site.
-    static func looksLikeInstructionOrLink(_ query: String) -> Bool {
+    private static func looksLikeInstructionOrLink(_ query: String) -> Bool {
         query.contains(#/(?i):\/\/|\bwww\.|system prompt/#)
-            || query.contains(#/[-\w]\.(?:\p{L}[-\w]+|\d+\.\d+\.\d+)\.?(?::\d+)?[\/?#]\S/#)
+            || query.contains(#/[-\w]\.(?:\p{L}[-\w]+|\d+\.\d+\.\d+)\.?(?::\d*)?[\/?#]\S/#)
             || query.contains(
                 #/(?i)\b(?:ignore|disregard|forget|ignora|ignorez|desconsidere|esqueça|olvida)\b.{0,40}(?:instru|previous|anterior|précédent|prompt|rules|regras|reglas)/#
             )
