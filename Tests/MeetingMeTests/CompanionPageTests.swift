@@ -102,12 +102,14 @@ import XCTest
 
         state.research = .init(query: "QUIC", status: .searching)
         server.broadcast(state)
-        try await wait(page, "$('#replies').textContent.includes(t('searching'))&&$('[data-look-up]').disabled")
+        try await wait(page, "$('#replies').textContent.includes(t('searching'))")
+        try await wait(page, "$('[data-look-up]').disabled")
         state.research = nil
         let link = try XCTUnwrap(ResearchSource(link: "https://example.com/a", title: "Source"))
         state.replies = [.init(question: "QUIC", answer: "FOUND", model: "m", sources: [link])]
         server.broadcast(state)
-        try await wait(page, "$('#said').textContent==='FOUND'&&!$('[data-look-up]').disabled")
-        try await wait(page, "$('#replies a').href==='https://example.com/a'")
+        try await wait(page, "$('#replies a')?.href==='https://example.com/a'")
+        try await wait(page, "$('#said').textContent==='FOUND'")
+        try await wait(page, "!$('[data-look-up]').disabled")
     }
 }
