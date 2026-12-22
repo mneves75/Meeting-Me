@@ -47,6 +47,21 @@ struct CaptionHistory: NSViewRepresentable {
     final class Scroll: NSScrollView {
         let text = NSTextView()
         var last = "", width: CGFloat = 0, size: Double = 0, light = false
+        /// What the text storage holds. `last` can be newer while the view has no width yet.
+        private var shown = ""
+        /// The UTF-8 offset up to which both strings agree, backed up to a space or line break so that no
+        /// character is split. Live captions change only at the end of a transcript that can be hours long.
+        static func unchangedPrefix(_ a: String, _ b: String) -> Int {
+            var a = a, b = b
+            return a.withUTF8 { a in
+                b.withUTF8 { b in
+                    var end = zip(a, b).prefix { $0 == $1 }.count
+                    if end == a.count && end == b.count { return end }
+                    while end > 0, a[end - 1] != 0x20, a[end - 1] != 0x0A { end -= 1 }
+                    return end
+                }
+            }
+        }
         override func layout() {
             super.layout()
             if abs(contentSize.width - width) > 0.5 { refresh(last, size, light, force: true) }
@@ -68,18 +83,21 @@ struct CaptionHistory: NSViewRepresentable {
             let restyle = size != fontSize || light != isLight
             width = contentSize.width; size = fontSize; light = isLight
             if let storage = text.textStorage {
-                let common =
-                    restyle || storage.string != last
-                    ? "" : value.commonPrefix(with: storage.string, options: .literal)
-                let start = common.utf16.count
+                let kept = restyle ? 0 : Self.unchangedPrefix(shown, value)
+                let replaced = shown.utf8.dropFirst(kept), added = value.utf8.dropFirst(kept)
+                let length = Substring(replaced).utf16.count
                 storage.replaceCharacters(
-                    in: NSRange(location: start, length: storage.length - start),
-                    with: NSAttributedString(string: String(value.dropFirst(common.count)), attributes: attrs))
+                    in: NSRange(location: storage.length - length, length: length),
+                    with: NSAttributedString(string: String(Substring(added)), attributes: attrs))
+                shown = value
                 if NSMaxRange(selection) <= storage.length { text.setSelectedRange(selection) }
             }
             last = value
             guard let container = text.textContainer, let layout = text.layoutManager else { return }
-            container.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+            // Assigning the same size still discards the layout of the whole transcript.
+            if container.containerSize.width != width {
+                container.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+            }
             layout.ensureLayout(for: container)
             let height = max(contentSize.height, ceil(layout.usedRect(for: container).height))
             text.setFrameSize(NSSize(width: width, height: height))
@@ -224,14 +242,11 @@ struct PanelHeader: View {
         HStack(spacing: 4) {
             HStack(spacing: 8) {
                 if !compact {
-                    Circle().fill(.red).frame(width: 7, height: 7); Text(clockText(s.elapsed)).monospacedDigit()
+                    Circle().fill(.red).frame(width: 7, height: 7)
+                    MeetingClock(meters: s.meters)
                     ForEach(s.settings.mode.sources, id: \.self) { src in
                         Image(systemName: src == .mic ? "mic" : "speaker.wave.2")
-                        Capsule().fill(Color.primary.opacity(0.16)).frame(width: 22, height: 4).overlay(
-                            alignment: .leading
-                        ) {
-                            Capsule().fill(Color.primary).frame(width: 22 * (s.levels[src] ?? 0), height: 4)
-                        }
+                        LevelCapsule(meters: s.meters, source: src)
                     }
                 }
                 if !s.silent.isEmpty {

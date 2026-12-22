@@ -17,7 +17,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Shortcut.duplicate(.init(key: grave.key, modifiers: shiftKey, name: "~"), for: 10, in: s), 5)
         XCTAssertNil(Shortcut.duplicate(grave, for: 5, in: s))
         s.bindings["10"] = .disabled
-        let saved = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s))
+        let saved = try Settings.decode(JSONEncoder().encode(s))
         XCTAssertEqual(Shortcut.binding(5, saved), grave)
         XCTAssertFalse(Shortcut.binding(10, saved).enabled)
         XCTAssertEqual(Shortcut.label(.answer, saved), "⌃⌘2")

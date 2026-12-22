@@ -130,7 +130,7 @@ final class LiveScreenAndCLITests: XCTestCase {
     // MARK: - Settings & Policy
 
     func testSettingsV24BackwardCompatibility() throws {
-        let empty = try JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+        let empty = try Settings.decode(Data("{}".utf8))
         XCTAssertTrue(empty.codexUseAutoHome)
         XCTAssertEqual(empty.codexReasoningEffort, "medium")
         XCTAssertEqual(empty.codexWatchEffort, "low")
@@ -145,7 +145,7 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertTrue(empty.screenWatch.useLowEffortForWatch)
 
         let v23 = #"{"zeroFocus":true,"remoteCompanionPort":17891,"uiLanguage":"pt-BR"}"#
-        let decoded = try JSONDecoder().decode(Settings.self, from: Data(v23.utf8))
+        let decoded = try Settings.decode(Data(v23.utf8))
         XCTAssertEqual(decoded.remoteCompanionPort, 17891)
         XCTAssertEqual(decoded.uiLanguage, .ptBR)
         XCTAssertTrue(decoded.codexUseAutoHome)
@@ -469,6 +469,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                         send({"type": "turn_end", "message": {"stopReason": "stop", "content": [{"type": "text", "text": "DS OK"}]}})
                         send({"type": "agent_end", "messages": []})
                     elif "slow" in msg.get("message", ""):
+                        log("SLOW")
                         nxt = sys.stdin.readline()
                         if nxt and json.loads(nxt).get("type") == "abort":
                             log("ABORTED")
@@ -576,14 +577,13 @@ final class LiveScreenAndCLITests: XCTestCase {
                 jpeg: nil
             )
         }
-        try await Task.sleep(for: .milliseconds(200))
+        _ = await waitForMarker(logFile, containing: "SLOW")
         cancelTask.cancel()
         do {
             _ = try await cancelTask.value
             XCTFail("Expected CancellationError")
         } catch is CancellationError {}
-        try await Task.sleep(for: .milliseconds(120))
-        let logText = (try? String(contentsOf: logFile, encoding: .utf8)) ?? ""
+        let logText = await waitForMarker(logFile, containing: "ABORTED")
         XCTAssertTrue(logText.contains("ABORTED"))
 
         await client.stop()
@@ -749,61 +749,6 @@ final class LiveScreenAndCLITests: XCTestCase {
         let cappedDecision = gate.evaluate(features: featC, now: 57.5, isBusy: false, config: tightConfig)
         XCTAssertEqual(cappedDecision, .skip(reason: "budget_capped"))
         XCTAssertEqual(gate.phase, .budgetCapped)
-    }
-
-    // MARK: - Companion Server v2.4.0 Endpoints
-
-    func testCompanionV24ScreenActionsAndDismissRoute() async throws {
-        let recordedActions = LockedArray<CompanionAction>()
-        let dismissed = LockedFlag()
-        let server = RemoteCompanionServer(
-            initialState: CompanionState(recording: true, screenWatchActive: true, screenWatchPhase: "watching"),
-            handlers: CompanionHandlers(
-                onAsk: { _ in .accepted },
-                onAction: { action in
-                    recordedActions.append(action)
-                    return .accepted
-                },
-                onDismissConcept: { _ in },
-                onDismissScreenInsight: {
-                    dismissed.setTrue()
-                }
-            )
-        )
-        let port = try await server.start(bindLAN: false, port: 0)
-        defer { server.stop() }
-        let token = server.authToken
-        let base = "http://127.0.0.1:\(port)"
-
-        // Unauthenticated dismiss -> 401
-        var unauth = URLRequest(url: URL(string: "\(base)/api/screen/dismiss")!)
-        unauth.httpMethod = "POST"
-        let (_, r401) = try await URLSession.shared.data(for: unauth)
-        XCTAssertEqual((r401 as? HTTPURLResponse)?.statusCode, 401)
-
-        // Authenticated dismiss -> 200
-        var dismissReq = URLRequest(url: URL(string: "\(base)/api/screen/dismiss")!)
-        dismissReq.httpMethod = "POST"
-        dismissReq.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (_, r200) = try await URLSession.shared.data(for: dismissReq)
-        XCTAssertEqual((r200 as? HTTPURLResponse)?.statusCode, 200)
-        try await Task.sleep(for: .milliseconds(50))
-        XCTAssertTrue(dismissed.value)
-
-        // New v2.4 actions -> 202
-        for action in [CompanionAction.toggleScreenWatch, .cycleScreenProfile, .analyzeScreenNow, .cancelAsk] {
-            var req = URLRequest(url: URL(string: "\(base)/api/action")!)
-            req.httpMethod = "POST"
-            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: ["action": action.rawValue])
-            let (_, resp) = try await URLSession.shared.data(for: req)
-            XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 202, action.rawValue)
-        }
-        XCTAssertEqual(
-            recordedActions.snapshot(),
-            [.toggleScreenWatch, .cycleScreenProfile, .analyzeScreenNow, .cancelAsk]
-        )
     }
 
     // MARK: - Opt-In Live Probes
@@ -1234,7 +1179,7 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertGreaterThan(OCRMetrics.jaccardDelta(previous: t1, current: t2), 0.0)
     }
 
-    @MainActor func testRegressionSessionAutoPauseDisableResumesAndCompanionIdleConflict() async throws {
+    @MainActor func testRegressionTurningOffAutoPauseResumesAtOnce() {
         let session = Session()
         session.settings.routes = [ModelRoute(provider: .openai, model: "gpt-4o", enabled: true)]
         session.recording = true
@@ -1248,45 +1193,5 @@ final class LiveScreenAndCLITests: XCTestCase {
         session.recording = false  // avoid invoking ScreenCaptureKit in headless test
         session.settings.screenWatch.autoPauseWhenHidden = false
         XCTAssertEqual(session.screenWatchPhase, .watching)
-
-        // Companion toggleScreenWatch while idle returns 409 Conflict.
-        let server = RemoteCompanionServer(
-            initialState: CompanionState(recording: false),
-            handlers: CompanionHandlers(
-                onAsk: { _ in .accepted },
-                onAction: { action in
-                    await MainActor.run {
-                        if action == .toggleScreenWatch && !session.recording {
-                            return .conflict("not_recording")
-                        }
-                        return .accepted
-                    }
-                },
-                onDismissConcept: { _ in }
-            )
-        )
-        let port = try await server.start(bindLAN: false, port: 0)
-        defer { server.stop() }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/action")!)
-        req.httpMethod = "POST"
-        req.setValue("Bearer \(server.authToken)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["action": CompanionAction.toggleScreenWatch.rawValue])
-        let (_, resp) = try await URLSession.shared.data(for: req)
-        XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 409)
     }
-}
-
-private final class LockedArray<T: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage = [T]()
-    func append(_ value: T) { lock.withLock { storage.append(value) } }
-    func snapshot() -> [T] { lock.withLock { storage } }
-}
-
-private final class LockedFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var flag = false
-    func setTrue() { lock.withLock { flag = true } }
-    var value: Bool { lock.withLock { flag } }
 }

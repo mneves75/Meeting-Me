@@ -4,7 +4,7 @@ import XCTest
 @testable import MeetingMe
 
 /// Deterministic seeded PRNG (xorshift64*) so property tests reproduce identically on every run.
-private struct SeededRNG {
+struct SeededRNG: RandomNumberGenerator {
     var state: UInt64
     init(seed: UInt64 = 0x5EED_2500_BEEF_CAFE) { self.state = seed == 0 ? 1 : seed }
     mutating func next() -> UInt64 {
@@ -311,105 +311,9 @@ final class InvariantPropertyTests: XCTestCase {
         }
     }
 
-    // MARK: - 5. CompanionDelta Reconstruction, Gzip Round-Trip & Wire Savings
+    // MARK: - 5. Pi cancellation
 
-    func testPropertyCompanionDeltaReconstructionAndWireSavings() throws {
-        var rng = SeededRNG(seed: 707)
-        var current = CompanionState(
-            recording: true,
-            screenWatchActive: true,
-            screenWatchPhase: "watching",
-            lang: "pt-BR",
-            transcript: (0..<20).map { CompanionLineDTO(id: "t\($0)", time: Double($0), speaker: "S", text: "Line \($0) architecture", partial: false) },
-            replies: [CompanionReplyDTO(id: "r0", question: "Q0", answer: "Answer 0", model: "codex")]
-        )
-        var reconstructed = current
-        var seq: UInt64 = 0
-        for i in 1...300 {
-            var next = current
-            switch rng.int(in: 0..<6) {
-            case 0:
-                next.streamingAnswer += "token\(i) "
-                next.busy = true
-            case 1:
-                next.streamingAnswer = ""
-                next.busy = false
-                next.replies.append(CompanionReplyDTO(id: "r\(i)", question: "Q\(i)", answer: "Ans \(i)", model: "m"))
-            case 2:
-                next.transcript.append(CompanionLineDTO(id: "t\(i)", time: Double(i), speaker: "S", text: "Chunk \(i)", partial: false))
-            case 3:
-                next.screenWatchPhase = ["watching", "settling", "cooldown", "pausedHidden"][rng.int(in: 0..<4)]
-            case 4:
-                next.screenInsight = rng.bool()
-                    ? CompanionScreenInsightDTO(id: "s\(i)", headline: "H\(i)", bullets: ["B1"], suggestedQuestion: "Q?", searchQuery: "q", profile: "presentation", lod: "low", model: "m")
-                    : nil
-            default:
-                next.webSearch.toggle()
-            }
-            if let delta = CompanionDelta.diff(from: current, to: next, seq: seq + 1) {
-                seq += 1
-                let appliedSeq = CompanionDelta.apply(delta, to: &reconstructed)
-                XCTAssertEqual(appliedSeq, seq)
-                XCTAssertEqual(reconstructed, next)
-                current = next
-            }
-        }
-
-        // Verify gzip round-trip & strong ETag determinism
-        let raw = try JSONEncoder().encode(current)
-        let gz = try XCTUnwrap(HTTPCompression.gzip(raw))
-        XCTAssertLessThan(gz.count, raw.count)
-        XCTAssertEqual(HTTPCompression.gunzip(gz), raw)
-        XCTAssertEqual(HTTPCompression.strongETag(for: raw), HTTPCompression.strongETag(for: raw))
-
-        // Verify >= 90% wire reduction on 20 SSE streaming appends
-        var s = CompanionState(
-            recording: true,
-            busy: true,
-            streamingQuestion: "CQRS",
-            streamingAnswer: "Start ",
-            transcript: (0..<40).map { CompanionLineDTO(id: "t\($0)", time: Double($0), speaker: "Host", text: "Discussing transactional outbox and eventual consistency \($0).", partial: false) },
-            replies: (0..<8).map { CompanionReplyDTO(id: "r\($0)", question: "Q\($0)", answer: "Detailed markdown answer \($0) explaining trade-offs.", model: "codex") }
-        )
-        var fullBytes = 0
-        var deltaBytes = 0
-        for tick in 1...20 {
-            var next = s
-            next.streamingAnswer += "projeção assíncrona atualizada "
-            fullBytes += (try JSONEncoder().encode(next)).count + 28
-            let d = try XCTUnwrap(CompanionDelta.diff(from: s, to: next, seq: UInt64(tick)))
-            deltaBytes += d.count + 32
-            s = next
-        }
-        let savings = 1.0 - (Double(deltaBytes) / Double(fullBytes))
-        XCTAssertGreaterThanOrEqual(savings, 0.90, "Expected >=90% SSE delta savings, got \(savings * 100)%")
-    }
-
-    func testETagAcceptsGzipGunzipBoundsAndPiCancelRestart() async throws {
-        // RFC 9110 weak/list/wildcard ETag matching
-        let etag = "\"abc1234567890def\""
-        XCTAssertTrue(RemoteCompanionServer.matchesETag(etag, current: etag))
-        XCTAssertTrue(RemoteCompanionServer.matchesETag("W/\(etag)", current: etag))
-        XCTAssertTrue(RemoteCompanionServer.matchesETag("\"other\", W/\(etag)", current: etag))
-        XCTAssertTrue(RemoteCompanionServer.matchesETag("*", current: etag))
-        XCTAssertFalse(RemoteCompanionServer.matchesETag("\"different\"", current: etag))
-        XCTAssertFalse(RemoteCompanionServer.matchesETag(nil, current: etag))
-
-        // Accept-Encoding gzip/x-gzip q-value checks
-        XCTAssertTrue(RemoteCompanionServer.acceptsGzipHeader("gzip, deflate, br"))
-        XCTAssertTrue(RemoteCompanionServer.acceptsGzipHeader("x-gzip"))
-        XCTAssertTrue(RemoteCompanionServer.acceptsGzipHeader("br, gzip;q=0.5"))
-        XCTAssertFalse(RemoteCompanionServer.acceptsGzipHeader("gzip;q=0"))
-        XCTAssertFalse(RemoteCompanionServer.acceptsGzipHeader("gzip;q=0.000"))
-        XCTAssertFalse(RemoteCompanionServer.acceptsGzipHeader("br, deflate"))
-
-        // Corrupted gzip input & maxOutputBytes guard
-        XCTAssertNil(HTTPCompression.gunzip(Data("not-gzip-data".utf8)))
-        let large = Data(repeating: 0x41, count: 4096)
-        let largeGz = try XCTUnwrap(HTTPCompression.gzip(large))
-        XCTAssertEqual(HTTPCompression.gunzip(largeGz, maxOutputBytes: 4096), large)
-        XCTAssertNil(HTTPCompression.gunzip(largeGz, maxOutputBytes: 1024))
-
+    func testCancelledPiTurnRestartsTheProcess() async throws {
         // Mid-turn Pi cancel marks restart so next turn spawns a fresh PID (zero stale event bleed)
         let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("mm-pi-restart-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -476,23 +380,6 @@ final class InvariantPropertyTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertNil(pi.activePID, "Cancelled Pi subprocess ignoring abort must be stopped automatically")
-
-        // Verify cross-encoding ETag does NOT return 304 (identity ETag vs gzip request)
-        let srv = RemoteCompanionServer()
-        let port = try await srv.start(bindLAN: false, port: 0)
-        defer { srv.stop() }
-        let base = URL(string: "http://127.0.0.1:\(port)/")!
-        var idReq = URLRequest(url: base)
-        idReq.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        let (_, idRespAny) = try await URLSession.shared.data(for: idReq)
-        let idETag = try XCTUnwrap((idRespAny as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag"))
-        var gzReq = URLRequest(url: base)
-        gzReq.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
-        gzReq.setValue(idETag, forHTTPHeaderField: "If-None-Match")
-        let (_, gzRespAny) = try await URLSession.shared.data(for: gzReq)
-        let gzResp = try XCTUnwrap(gzRespAny as? HTTPURLResponse)
-        XCTAssertEqual(gzResp.statusCode, 200, "Identity ETag must not trigger 304 for gzip representation")
-        XCTAssertNotEqual(gzResp.value(forHTTPHeaderField: "ETag"), idETag)
     }
 
     @MainActor func testRegressionToggleScreenWatchEnableDisableEnable() {

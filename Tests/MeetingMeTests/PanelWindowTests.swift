@@ -8,7 +8,7 @@ import XCTest
 final class PanelWindowTests: XCTestCase {
     func testPanelBackgroundAlphaLeavesForegroundIntact() throws {
         _ = NSApplication.shared
-        var settings = try JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+        var settings = Settings()
         // Offscreen rendering can differ from the host's NSWorkspace accessibility preferences.
         let environment = EnvironmentValues()
         func render(chat: Double? = nil) throws -> NSBitmapImageRep {

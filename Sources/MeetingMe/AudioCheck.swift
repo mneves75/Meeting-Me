@@ -50,14 +50,14 @@
                     session.settings.directMic.toggle()
                 }
                 for src in Source.allCases {
-                    let level = session.levels[src] ?? 0
+                    let level = session.meters.levels[src] ?? 0
                     peak[src] = max(peak[src] ?? 0, level)
                     if level > 0.03 { audible[src, default: 0] += 1 }
                     if session.pending[src] != nil { interim[src, default: 0] += 1 }
                 }
                 if i.isMultiple(of: 5) {
                     record(
-                        "levels=\(session.levels) notice=\(session.banner) t=\(i) peak=\(peak) audible=\(audible) interim=\(interim) final=\(session.lines.count) captions=\(session.translations.count)"
+                        "levels=\(session.meters.levels) notice=\(session.banner) t=\(i) peak=\(peak) audible=\(audible) interim=\(interim) final=\(session.lines.count) captions=\(session.translations.count)"
                     )
                 }
             }

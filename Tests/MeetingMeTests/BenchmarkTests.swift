@@ -71,8 +71,9 @@ import XCTest
         report("companion_snapshot", median(60) { _ in _ = session.companionSnapshot() }, "ms")
 
         // One minute of live speech: eight partials per second, one final every four seconds.
-        var state = session.companionSnapshot(), bytes = 0, frames = 0, id = UUID()
-        var encoding = 0.0
+        var state = session.companionSnapshot(), id = UUID(), encoding = 0.0, raw = 0, sent = 0, frames = 0
+        let stream = try XCTUnwrap(GzipStream())
+        report("companion_initial_state", Double(stream.compress(Data(RemoteCompanionServer.event("state", state).utf8)).count), "bytes")
         for step in 0..<480 {
             let time = 7_200 + Double(step / 32) * 4
             let text = String(Self.sentence(step / 32, words: 32).prefix(6 + (step % 32) * 6))
@@ -84,17 +85,20 @@ import XCTest
                 session.pending[.system] = Line(id: id, time: time, speaker: "System · Audio", text: text, partial: true)
             }
             let next = session.companionSnapshot()
+            guard next != state else { continue }
             encoding += cpu {
-                guard let delta = CompanionDelta.diff(from: state, to: next, seq: UInt64(step)) else { return }
-                bytes += delta.count; frames += 1
+                let frame = Data(RemoteCompanionServer.event("delta", CompanionState.Delta(old: state, new: next)).utf8)
+                raw += frame.count
+                sent += stream.compress(frame).count
             }
+            frames += 1
             state = next
         }
-        report("companion_live_minute", Double(bytes) / 1024, "KiB_raw")
+        report("companion_live_minute_raw", Double(raw) / 1024, "KiB")
+        report("companion_live_minute", Double(sent) / 1024, "KiB")
         report("companion_delta_encode", encoding / Double(frames), "ms_mean")
         let html = Data(RemoteCompanionUI.html.utf8)
         report("companion_shell_gzip", Double(try XCTUnwrap(HTTPCompression.gzip(html)).count), "bytes")
-        report("companion_initial_state", Double(try JSONEncoder().encode(state).count), "bytes_raw")
     }
 
     func testSettingsSliderDrag() throws {
