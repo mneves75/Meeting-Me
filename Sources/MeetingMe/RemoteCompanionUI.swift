@@ -159,6 +159,7 @@ enum RemoteCompanionUI {
           </main>
         </div>
         <p id="notice" role="alert"></p>
+        <p id="said" class="sr" role="status"></p>
         <dialog>
           <form id="auth">
             <h2 data-t="connectTitle"></h2>
@@ -179,7 +180,7 @@ enum RemoteCompanionUI {
         const make=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e;};
         const store={get(){try{return localStorage.mm_lang}catch{return null}},set(v){try{localStorage.mm_lang=v}catch{}}};
         let lang=COPY[store.get()]?store.get():(navigator.languages||[]).map((l)=>l.slice(0,2)).find((l)=>COPY[l])||"en";
-        let state=null,source=null,conn="connecting",failure="",failureTimer=0,frame=0,jump=false;
+        let state=null,source=null,conn="connecting",failure="",failureTimer=0,frame=0,jump=false,asked=null;
         const t=(key)=>COPY[lang][key]||key;
         const clock=(s)=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 
@@ -226,9 +227,10 @@ enum RemoteCompanionUI {
           else if(anchor)host.scrollTop=top+anchor[1].offsetTop-before;
         }
         const button=(key,onclick,ask)=>{const b=make("button",{onclick},t(key));if(ask)b.dataset.ask="";return b;};
-        const answer=(r)=>make("article",{},make("h3",{},r.question),make("div",{className:"md"},...markdown(r.answer)),make("p",{className:"soft"},r.model));
-        // The answer being written is the last row, in the place where it stays once finished.
-        const live=make("article",{id:"stream"},make("h3"),make("div",{className:"md"}));
+        const answer=(r)=>make("article",{},make("h3",{},r.question),make("p",{className:"soft"},r.model),make("div",{className:"md"},...markdown(r.answer)));
+        // The answer being written is the last row, in the place where it stays once finished. The model is above the text,
+        // which would push it down with every line.
+        const live=make("article",{id:"stream"},make("h3"),make("p",{className:"soft"}),make("div",{className:"md"}));
         const line=(l)=>make("div",{},make("span",{className:"soft num"},clock(l.time)),make("span",{},(l.speaker?l.speaker+": ":"")+l.text));
         const concept=(c)=>make("article",{},make("h3",{},c.term),make("p",{className:"soft"},c.summary),make("p",{className:"soft"},c.whyItMatters),
           make("div",{className:"row"},button("search",()=>ask(c.searchQuery||c.term,true),true),button("dismiss",()=>post("/api/concepts/dismiss",{id:c.id}))));
@@ -245,10 +247,16 @@ enum RemoteCompanionUI {
           $("#send").hidden=busy;$("#cancel").hidden=!busy;
           if(!s)return;
           renderList($("#replies"),busy?[...s.replies,live]:s.replies,(r)=>r===live?live:answer(r),()=>{
-            live.firstChild.textContent=s.streamingQuestion;
-            live.lastChild.replaceChildren(...markdown(s.streamingAnswer||s.progress||"…"));
+            const [question,model,text]=live.children;
+            question.textContent=s.streamingQuestion;
+            text.replaceChildren(...markdown(s.streamingAnswer||s.progress||"…"));
+            model.textContent=s.streamingModel||"\u00a0";
           });
           if(busy)jump=false;
+          // Read the finished answer aloud once, not each word as it arrives.
+          const last=s.replies.at(-1);
+          if(!busy&&asked&&last!==asked.last)$("#said").textContent=last?.answer||"";
+          asked=busy?asked||{last}:null;
           renderList($("#insight"),s.screenInsight?[s.screenInsight]:[],insight);
           renderList($("#slides"),s.slideTimeline,slide);
           renderList($("#cards"),s.concepts,concept);
@@ -288,7 +296,7 @@ enum RemoteCompanionUI {
           };
         }
         function signedOut(message){
-          source?.close();source=state=null;failure="";
+          source?.close();source=state=asked=null;failure=$("#said").textContent="";
           clearRows();$$("[data-count],#phase").forEach((e)=>e.textContent="");
           $("#auth-error").textContent=message?t(message):"";
           if(!$("dialog").open)$("dialog").showModal();

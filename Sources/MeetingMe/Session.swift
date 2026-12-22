@@ -991,13 +991,18 @@ enum Page: Hashable { case home, documents, settings, history }
     }
     private enum Savable { case settings, draft }
     private var unsaved = Set<Savable>()
-    /// Writes once per burst of changes: a slider or a text field changes many times a second, and a draft carries
-    /// the text of its attachments.
+    private var saving: Task<Void, Never>?
+    /// Writes the first change at once, so a crash cannot lose a paste, and the ones that follow at most four times
+    /// a second: a slider or a text field changes far more often, and a draft carries the text of its attachments.
     private func save(_ item: Savable) {
-        guard unsaved.insert(item).inserted, unsaved.count == 1 else { return }
-        Task { [weak self] in
+        unsaved.insert(item)
+        guard saving == nil else { return }
+        saveNow()
+        saving = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
-            self?.saveNow()
+            guard let self else { return }
+            saving = nil
+            if let next = unsaved.first { save(next) }
         }
     }
     func saveNow() {
@@ -1124,6 +1129,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 failures.append("\(item.displayTitle): \(error.localizedDescription)")
             }
         }
+        rag.forgetMeetings(removedIDs)
         if let currentID = meeting?.id, removedIDs.contains(currentID) {
             meeting = nil; detail = false; lines = []; translations = []; replies = []
             pending = [:]; translating = [:]; question = ""

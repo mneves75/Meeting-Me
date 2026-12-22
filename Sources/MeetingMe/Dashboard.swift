@@ -156,7 +156,7 @@ struct Home: View {
                             if s.recording {
                                 MeetingClock(meters: s.meters)
                             } else {
-                                Text(tr("选择要录制的声音，按需补充背景资料。", en: "Choose audio sources and optionally add background notes.", fr: "Choisis les sources audio et ajoute des notes de contexte si besoin.", es: "Elige las fuentes de audio y añade notas de contexto si lo deseas.", in: l))
+                                Text(tr("选择要录制的声音，按需补充背景资料。", en: "Choose audio sources and optionally add background notes.", fr: "Choisis les sources audio et ajoute des notes de contexte si besoin.", es: "Elige las fuentes de audio y añade notas de contexto si lo deseas.", pt: "Escolha as fontes de áudio e, se quiser, adicione notas de contexto.", in: l))
                             }
                         }.foregroundStyle(.secondary)
                     }
@@ -346,7 +346,7 @@ struct Meter: View {
             Label(src.label(in: lang), systemImage: src == .mic ? "mic" : "speaker.wave.2").frame(
                 width: 112, alignment: .leading)
             ProgressView(value: level).tint(.jade)
-            Text("\(Int(level * 100))%").monospacedDigit().frame(width: 44, alignment: .trailing)
+            Text("\(Int((level * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
         }
     }
 }

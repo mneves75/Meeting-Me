@@ -76,7 +76,7 @@ extension Session {
             slideTimeline: slideTimeline.map {
                 .init(time: Int($0.timestamp), title: $0.title, ocr: String($0.ocrSummary.prefix(240)))
             },
-            transcript: ordered(lines.suffix(80) + pending.values).suffix(80).map {
+            transcript: timeline.suffix(80).map {
                 .init(time: Int($0.time), speaker: SpeakerLabel.display($0.speaker), text: $0.text)
             },
             concepts: conceptCards.map {

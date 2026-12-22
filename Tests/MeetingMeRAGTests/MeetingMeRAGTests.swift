@@ -298,6 +298,14 @@ final class MeetingMeRAGTests: XCTestCase {
         )
         XCTAssertFalse(retrieved.snippets.isEmpty)
         XCTAssertTrue(retrieved.snippets.allSatisfy { $0.sourceName != "Current Standup" })
+
+        // A removed meeting leaves the index of every model, not only the one in use.
+        let other = EmbeddingModelSpec(backend: .localGGUF, modelId: "test-n", displayName: "Other", dimensions: 16)
+        _ = try await engine.syncMeetings([past, active], spec: other, credentials: RAGCredentials())
+        try engine.deleteMeetings(["meeting-past"])
+        for model in [spec, other] {
+            XCTAssertEqual(engine.meetingsStatus(spec: model).meetingCount, 1, model.modelId)
+        }
     }
 
     func testRerankTimeoutCircuitBreakerAndWireParsers() async throws {

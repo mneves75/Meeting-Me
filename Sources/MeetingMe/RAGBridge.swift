@@ -391,6 +391,10 @@ import MeetingMeRAG
         }
     }
 
+    func forgetMeetings(_ ids: Set<UUID>) {
+        do { try engine.deleteMeetings(Set(ids.map(\.uuidString))) } catch { self.error = error.localizedDescription }
+    }
+
     func syncPastMeetings(settings: Settings, activeMeetingID: UUID? = nil, quiet: Bool = false) {
         guard !isBusy || quiet else { return }
         if !quiet {
@@ -452,7 +456,7 @@ import MeetingMeRAG
     }
 
     func downloadLocalEmbedding(_ spec: EmbeddingModelSpec, settings: Settings) {
-        let done = tr("本地模型已校验并安装完成", en: "Local model verified and installed", fr: "Modèle local vérifié et installé", es: "Modelo local verificado e instalado", in: settings.resolvedLanguage)
+        let done = tr("本地模型已校验并安装完成", en: "Local model verified and installed", fr: "Modèle local vérifié et installé", es: "Modelo local verificado e instalado", pt: "Modelo local verificado e instalado", in: settings.resolvedLanguage)
         download(spec.modelId, spec.displayName, done: done, settings) { [engine] progress in
             try await engine.serverHost.downloadEmbeddingModel(spec, onProgress: progress)
         }
@@ -466,7 +470,7 @@ import MeetingMeRAG
         error = ""
         notice = ""
         downloadingModelID = id
-        busyLabel = tr("正在准备下载 ", en: "Preparing download: ", fr: "Préparation : ", es: "Preparando descarga: ", in: settings.resolvedLanguage) + name
+        busyLabel = tr("正在准备下载 ", en: "Preparing download: ", fr: "Préparation : ", es: "Preparando descarga: ", pt: "Preparando download: ", in: settings.resolvedLanguage) + name
         progressFraction = 0
         activeTask = Task { [weak self] in
             guard let self else { return }
@@ -486,7 +490,7 @@ import MeetingMeRAG
                 }
                 notice = done
             } catch is CancellationError {
-                notice = tr("已取消下载", en: "Download cancelled", fr: "Téléchargement annulé", es: "Descarga cancelada", in: settings.resolvedLanguage)
+                notice = tr("已取消下载", en: "Download cancelled", fr: "Téléchargement annulé", es: "Descarga cancelada", pt: "Download cancelado", in: settings.resolvedLanguage)
             } catch {
                 self.error = error.localizedDescription
             }
@@ -506,7 +510,7 @@ import MeetingMeRAG
     }
 
     func downloadLocalReranker(_ spec: LocalRerankerSpec, settings: Settings) {
-        let done = tr("本地精排模型已安装完成", en: "Local reranker installed", fr: "Reranker local installé", es: "Reranker local instalado", in: settings.resolvedLanguage)
+        let done = tr("本地精排模型已安装完成", en: "Local reranker installed", fr: "Reranker local installé", es: "Reranker local instalado", pt: "Reordenador local instalado", in: settings.resolvedLanguage)
         download(spec.id, spec.displayName, done: done, settings) { [engine] progress in
             try await engine.serverHost.downloadRerankModel(spec, onProgress: progress)
         }

@@ -33,6 +33,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
     private var listener: NWListener?
     private var clients = [ObjectIdentifier: Client]()
     private var heartbeat: DispatchSourceTimer?
+    private var starting: StartGate?
     private var currentToken = ""
     private var currentBindLAN = false
     private var state: CompanionState
@@ -57,7 +58,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
 
     // MARK: - Lifecycle
 
-    /// Resumes its continuation once, whichever of ready, failed and cancelled comes first.
+    /// Resumes its continuation once, whichever of ready, failed and torn down comes first.
     private final class StartGate: @unchecked Sendable {
         private let lock = NSLock()
         private var continuation: CheckedContinuation<UInt16, Error>?
@@ -66,15 +67,28 @@ final class RemoteCompanionServer: @unchecked Sendable {
         func cancel() { lock.withLock { cancelled = true } }
         var isCancelled: Bool { lock.withLock { cancelled } }
         func finish(_ result: Result<UInt16, Error>) {
-            lock.withLock {
-                continuation?.resume(with: result)
-                continuation = nil
+            let waiting = lock.withLock {
+                defer { continuation = nil }
+                return continuation
             }
+            // Outside the lock: resuming takes the task's lock, and cancelling the task holds that one while it calls
+            // `cancel()`.
+            waiting?.resume(with: result)
         }
     }
 
     /// Replaces any running listener and its token. Returns the bound port.
     func start(bindLAN: Bool, port: UInt16) async throws -> UInt16 {
+        // The listener being replaced holds the port for a moment after it is cancelled.
+        for _ in 0..<20 {
+            do { return try await listen(bindLAN: bindLAN, port: port) } catch NWError.posix(.EADDRINUSE) {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        return try await listen(bindLAN: bindLAN, port: port)
+    }
+
+    private func listen(bindLAN: Bool, port: UInt16) async throws -> UInt16 {
         try Task.checkCancellation()
         let token = try Self.generateToken()
         let tcp = NWProtocolTCP.Options()
@@ -105,10 +119,8 @@ final class RemoteCompanionServer: @unchecked Sendable {
                         startHeartbeat()
                         gate.finish(.success(port))
                     case .failed(let error):
-                        abandon(new)
                         gate.finish(.failure(error))
-                    case .cancelled:
-                        gate.finish(.failure(CancellationError()))
+                        abandon(new)
                     default: break
                     }
                 }
@@ -116,6 +128,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 queue.async { [self] in
                     guard !gate.isCancelled else { return gate.finish(.failure(CancellationError())) }
                     teardown()
+                    starting = gate
                     currentToken = token
                     currentBindLAN = bindLAN
                     listener = new
@@ -137,6 +150,8 @@ final class RemoteCompanionServer: @unchecked Sendable {
     private func teardown() {
         heartbeat?.cancel(); heartbeat = nil
         listener?.cancel(); listener = nil
+        // The listener is released here and may never report `.cancelled` to the caller of `start`.
+        starting?.finish(.failure(CancellationError())); starting = nil
         currentToken = ""
         clients.values.forEach(drop)
     }
@@ -281,7 +296,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
     /// Blocks DNS rebinding: a page on another name cannot reach this server under that name.
     private func isHostAllowed(_ request: HTTPRequest) -> Bool {
         let host = request.hostName
-        return request.headers["host", default: ""].isEmpty || host == "127.0.0.1" || host == "localhost"
+        return host == "127.0.0.1" || host == "localhost"
             || (currentBindLAN && host == LocalNetworkAddress.bestIPv4())
     }
 

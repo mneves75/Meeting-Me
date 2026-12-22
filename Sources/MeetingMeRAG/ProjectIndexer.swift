@@ -498,6 +498,16 @@ public final class ProjectIndexer {
         )
     }
 
+    /// Search must not find a meeting the user removed, whichever model indexed it.
+    public func deleteMeetings(_ ids: Set<String>) throws {
+        for space in listModelSpaces() where space.hasMeetingsIndex {
+            guard let spec = space.spec else { continue }
+            let url = meetingsDatabaseURL(spaceKey: space.spaceKey)
+            let vs = try store(at: url, spaceKey: space.spaceKey, dimensions: spec.dimensions)
+            for id in ids { try vs.deleteFile(relPath: id) }
+        }
+    }
+
     public func syncMeetings(
         _ meetings: [MeetingDocumentInput],
         spec: EmbeddingModelSpec,

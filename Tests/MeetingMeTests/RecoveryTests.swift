@@ -8,6 +8,29 @@ final class RecoveryTests: XCTestCase {
         XCTAssertFalse(Store.root.path.hasPrefix(URL.documentsDirectory.path), Store.root.path)
     }
 
+    @MainActor func testRemovingMeetingsFromHistoryTouchesOnlyThoseMeetings() throws {
+        let session = Session()
+        var kept = Meeting(), removed = Meeting()
+        try Store.create(&kept)
+        try Store.create(&removed)
+        var mismatched = kept
+        mismatched.id = UUID()
+        session.open(removed)
+        session.lines = [Line(time: 1, speaker: "S", text: "shown")]
+
+        session.removeMeetings([removed, mismatched], trashFiles: false)
+
+        let listed = Set(session.archives.map(\.id))
+        XCTAssertTrue(listed.contains(kept.id))
+        XCTAssertFalse(listed.contains(removed.id))
+        XCTAssertNil(session.meeting)
+        XCTAssertTrue(session.lines.isEmpty)
+        XCTAssertEqual(session.notices.count, 1, "A folder that belongs to another meeting must be reported")
+        for item in [kept, removed] {
+            XCTAssertEqual(try Store.load(Meeting.self, item.folder.appendingPathComponent("meeting.json")).id, item.id)
+        }
+    }
+
     func testConfiguredOrderAlwaysEndsAtApple() {
         var s = Settings()
         for provider in [ASR.google, .groq, .whisper, .soniox] {

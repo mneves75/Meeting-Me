@@ -103,8 +103,10 @@ final class FloatingPanel: NSPanel {
     var sharingLocked: Bool { visibility == .sharingLock }
     var isOverlayHidden: Bool { hidden }
     var isMeetingOverlayHidden: Bool { hidden || chatMode }
-    var isBrieflyHidden: Bool { temporary != nil }
-    var isOverlayOnScreen: Bool { panel.isVisible || subtitles.isVisible }
+    #if DEBUG
+        var isBrieflyHidden: Bool { temporary != nil }
+        var isOverlayOnScreen: Bool { panel.isVisible || subtitles.isVisible }
+    #endif
     private var subtitles: FloatingPanel!
     private var temporary: Task<Void, Never>?
     private var displayEpoch = UUID()
