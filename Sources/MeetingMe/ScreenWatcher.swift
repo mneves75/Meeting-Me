@@ -93,6 +93,12 @@ struct CapturedScreenFrame: @unchecked Sendable {
         }
     }
 
+    /// A minimized window or one on another Space disappears from the picker but still exists.
+    static func windowExists(_ id: CGWindowID) -> Bool {
+        guard let windows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [JSON] else { return true }
+        return windows.contains { $0[kCGWindowNumber as String] as? CGWindowID == id }
+    }
+
     /// The window in front, which is what the user is looking at because the overlay never takes focus.
     static func frontmost(of windows: [ShareableWindowInfo]) -> ShareableWindowInfo? {
         let onScreen =
@@ -144,11 +150,10 @@ struct CapturedScreenFrame: @unchecked Sendable {
         onHeartbeat: (@MainActor (TimeInterval) -> Void)? = nil,
         onStatus: @escaping StatusHandler
     ) async throws {
-        await stop()
-        // Tests feed their own frames. A capture opened here would cut off the one in another test process.
-        guard !Store.underTest else { return }
         let token = UUID()
-        startToken = token
+        await stop(replacingWith: token)
+        // Tests feed their own frames. A capture opened here would cut off the one in another test process.
+        guard startToken == token, !Store.underTest else { return }
         frameGate.reset()
 
         let content = try await ScreenShot.answered {
@@ -192,8 +197,8 @@ struct CapturedScreenFrame: @unchecked Sendable {
                 onStopWithError: { [weak self] error in
                     Task { @MainActor [weak self] in
                         guard let self, self.startToken == token else { return }
-                        await self.stop()
                         onStatus(.error, error.localizedDescription)
+                        await self.stop()
                     }
                 }
             )
@@ -253,8 +258,8 @@ struct CapturedScreenFrame: @unchecked Sendable {
         }
     }
 
-    func stop() async {
-        startToken = UUID()
+    func stop(replacingWith token: UUID = UUID()) async {
+        startToken = token
         heartbeatTask?.cancel()
         heartbeatTask = nil
         snapshotTask?.cancel()

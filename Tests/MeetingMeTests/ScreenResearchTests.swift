@@ -356,6 +356,8 @@ import XCTest
         open.yield()
         try await waitUntil { if case .finished = s.research.state.phase { true } else { false } }
         XCTAssertEqual(s.research.state.request?.isFromPreviousSlide, true)
+        s.stopScreenWatch()
+        XCTAssertFalse(s.screenInsightIsCurrent, "After capture stops there is no proof the slide is still current")
     }
 
     func testClosedWindowIsNeverReplacedAutomatically() {
@@ -367,6 +369,10 @@ import XCTest
         XCTAssertNil(s.selectedWindowInfo, "Opening the menu chooses nothing")
         s.updateWindows([chosen, other], pickingDefault: true)
         XCTAssertEqual(s.selectedWindowInfo?.id, 1, "The first start uses the front window")
+        s.windowExists = { $0 == chosen.id }
+        s.updateWindows([other], pickingDefault: true)
+        XCTAssertEqual(s.selectedWindowInfo?.id, 1, "A minimized window is still the chosen target")
+        s.windowExists = { _ in false }
         for _ in 0..<2 {
             s.updateWindows([other], pickingDefault: true)
             XCTAssertNil(s.selectedWindowInfo)

@@ -273,6 +273,7 @@ public struct RAGHybridReranker: Sendable {
         let baseURL = try await serverHost.ensureRunning(slot: .rerank, modelPath: modelPath)
         var req = URLRequest(url: baseURL.appendingPathComponent("v1/rerank"))
         req.httpMethod = "POST"
+        req.setValue("Bearer \(serverHost.apiKey)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.timeoutInterval = max(1.0, config.timeoutSeconds + 0.5)
         let body: [String: Any] = [

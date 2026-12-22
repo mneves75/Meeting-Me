@@ -246,6 +246,17 @@ final class MeetingMeRAGTests: XCTestCase {
         XCTAssertEqual(res.snippets.count, 1)
         XCTAssertTrue(res.snippets[0].text.contains("120ms"))
 
+        // An offline folder keeps its index. Removing it deliberately forgets both model spaces.
+        let offline = tempDir.appendingPathComponent("offline")
+        try FileManager.default.moveItem(at: docsDir, to: offline)
+        let preserved = try await engine.syncProject(project, spec: modelA, credentials: RAGCredentials())
+        XCTAssertEqual(preserved.status.readyFileCount, 1)
+        XCTAssertEqual(preserved.deletedCount, 0)
+        try engine.forgetFolder(docsDir.path, projectId: project.id)
+        for model in [modelA, modelB] {
+            XCTAssertEqual(engine.projectStatus(projectId: project.id, spec: model).chunkCount, 0)
+        }
+
         // Deleting project removes its SQLite DB across ALL model directories.
         let dbA = engine.indexer.projectDatabaseURL(projectId: project.id, spaceKey: modelA.spaceKey)
         let dbB = engine.indexer.projectDatabaseURL(projectId: project.id, spaceKey: modelB.spaceKey)
@@ -254,7 +265,7 @@ final class MeetingMeRAGTests: XCTestCase {
         try engine.deleteProject(id: project.id)
         XCTAssertFalse(FileManager.default.fileExists(atPath: dbA.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: dbB.path))
-        XCTAssertTrue(engine.projects().isEmpty)
+        XCTAssertTrue(try engine.projects().isEmpty)
     }
 
     func testMeetingsIndexAndExcludeActiveMeeting() async throws {
@@ -409,40 +420,6 @@ final class MeetingMeRAGTests: XCTestCase {
         XCTAssertTrue(res.fellBackToLexical)
         XCTAssertEqual(res.snippets.count, 1)
         XCTAssertTrue(res.snippets[0].text.contains("30 seconds"))
-    }
-
-    func testLlamaReleaseSelectionSkipsNonBinaryTagsAndPicksArm64() throws {
-        let json = Data("""
-        [
-          {
-            "tag_name": "v1.1.1",
-            "draft": false,
-            "assets": []
-          },
-          {
-            "tag_name": "b13077",
-            "draft": false,
-            "assets": [
-              {
-                "name": "cudart-llama-b13077-bin-ubuntu-cuda-13.5-arm64.tar.gz",
-                "size": 559873910,
-                "browser_download_url": "https://example.com/ubuntu.tar.gz"
-              },
-              {
-                "name": "llama-b13077-bin-macos-arm64.tar.gz",
-                "size": 17200162,
-                "digest": "sha256:c482ded2152632a99384d3e54e59fd961e4c70230b10ecad4bb4b2a5dc65d8a9",
-                "browser_download_url": "https://example.com/llama-b13077-bin-macos-arm64.tar.gz"
-              }
-            ]
-          }
-        ]
-        """.utf8)
-        let picked = try LocalServerHost.selectMacOSReleaseAsset(from: json, archToken: "macos-arm64")
-        XCTAssertEqual(picked.tagName, "b13077")
-        XCTAssertEqual(picked.assetName, "llama-b13077-bin-macos-arm64.tar.gz")
-        XCTAssertEqual(picked.sizeBytes, 17200162)
-        XCTAssertEqual(picked.sha256, "c482ded2152632a99384d3e54e59fd961e4c70230b10ecad4bb4b2a5dc65d8a9")
     }
 
     func testChunkSizeChangeTriggersRedetectionAndRechunk() async throws {

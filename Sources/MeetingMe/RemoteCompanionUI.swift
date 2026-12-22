@@ -239,7 +239,8 @@ enum RemoteCompanionUI {
         const unseen=(b)=>{const a=b.getBoundingClientRect(),pane=b.closest(".list").getBoundingClientRect();return a.bottom>pane.bottom+1?"end":a.top<pane.top-1&&a.height<=pane.height?"start":"";};
         const lookUp=(q)=>{const b=button("search",()=>{const block=unseen(b);if(block)return b.scrollIntoView({block});jump=true;select(tabs[0]);post("/api/research",{query:q,target:b.target});});b.textContent+=": "+q;b.dataset.lookUp="";return b;};
         const destination=()=>make("p",{className:"soft to"});
-        const answer=(r)=>make("article",{},make("h3",{},r.question),make("p",{className:"soft"},r.model),make("div",{className:"md"},...markdown(r.answer)),...(r.sources||[]).filter((s)=>URL.canParse(s.url)).map(cited));
+        const webSource=(s)=>{try{return ["http:","https:"].includes(new URL(s.url).protocol);}catch{return false;}};
+        const answer=(r)=>make("article",{},make("h3",{},r.question),make("p",{className:"soft"},r.model),make("div",{className:"md"},...markdown(r.answer)),...(r.sources||[]).filter(webSource).map(cited));
         // The answer being written is the last row, in the place where it stays once finished. The model is above the text,
         // which would push it down with every line.
         const live=make("article",{id:"stream"},make("h3"),make("p",{className:"soft"}),make("div",{className:"md"}));

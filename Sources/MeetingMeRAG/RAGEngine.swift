@@ -34,7 +34,19 @@ public final class RAGEngine {
 
     // MARK: - Projects & Model Spaces
 
-    public func projects() -> [RAGProject] { indexer.loadProjects() }
+    public func projects() throws -> [RAGProject] { try indexer.loadProjects() }
+
+    public func forgetFolder(_ path: String, projectId: UUID) throws {
+        try indexer.forgetFolder(path, projectId: projectId)
+    }
+
+    public func hasOnlineConsent(projectId: UUID?, spec: EmbeddingModelSpec) -> Bool {
+        indexer.hasOnlineConsent(projectId: projectId, spec: spec)
+    }
+
+    public func recordOnlineConsent(projectId: UUID?, spec: EmbeddingModelSpec) throws {
+        try indexer.recordOnlineConsent(projectId: projectId, spec: spec)
+    }
 
     public func createProject(name: String, folderPaths: [String] = []) throws -> RAGProject {
         try indexer.createProject(name: name, folderPaths: folderPaths)

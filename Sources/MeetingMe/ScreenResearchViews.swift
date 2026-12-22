@@ -358,10 +358,10 @@ struct ScreenResearchSettings: View {
                 pt: "Escolha um modelo de pesquisa na web. Até lá, as pesquisas são apenas sugeridas.", in: l)
         case (.local, .off):
             tr(
-                "请先在「文档」中启用知识库并选择一个项目。", en: "Turn on Documents and choose a project first.",
-                fr: "Active d'abord Documents et choisis un projet.",
-                es: "Activa Documentos y elige un proyecto primero.",
-                pt: "Ative Documentos e escolha um projeto primeiro.", in: l)
+                "请在「文档」中选择本地 GGUF 模型和项目。", en: "Enable Documents and choose Local GGUF and a project.",
+                fr: "Active Documents et choisis un modèle GGUF local et un projet.",
+                es: "Activa Documentos y elige un modelo GGUF local y un proyecto.",
+                pt: "Ative Documentos e escolha um modelo GGUF local e um projeto.", in: l)
         case (.local, _):
             tr(
                 "在本机搜索所选项目。不会发送到网络。", en: "Searches the selected project on this Mac. Nothing is sent to the web.",

@@ -55,7 +55,7 @@ extension Settings {
     var effectiveResearchMode: ScreenResearchMode {
         switch screenResearch.mode {
         case .web where automaticResearchRoute == nil: .suggest
-        case .local where !ragModuleEnabled || ragSelectedProjectID == nil: .off
+        case .local where !ragModuleEnabled || ragSelectedProjectID == nil || ragEmbeddingModel.backend != .localGGUF: .off
         default: screenResearch.mode
         }
     }
@@ -340,7 +340,9 @@ struct ScreenResearchState: Equatable, Sendable {
     /// Editing a suggestion makes it the user's own, so later slides cannot replace it.
     mutating func edit(_ query: String) {
         guard case .reviewing(var request) = phase else { return }
-        request.query = query
+        let edited = ResearchQueryPolicy.editable(query)
+        guard edited != request.query else { return }
+        request.query = edited
         request.origin = .manual
         request.isEdited = true
         request.isFromPreviousSlide = false
@@ -388,9 +390,13 @@ enum ResearchQueryPolicy {
 
     /// The query as the card shows it, and the only text that is ever sent. A slide can hide words in characters that
     /// are not displayed.
-    static func visible(_ query: String) -> String {
+    static func editable(_ query: String) -> String {
         let shown = query.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
-        return String(String.UnicodeScalarView(shown)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return String(String.UnicodeScalarView(shown))
+    }
+
+    static func visible(_ query: String) -> String {
+        editable(query).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     /// The query as a program reads an address in it: full-width letters, dots and slashes count as plain ones, and

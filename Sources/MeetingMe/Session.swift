@@ -101,7 +101,9 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var slideTimeline = [SlideKeyframe]()
     @Published var availableWindows = [ShareableWindowInfo]()
     @Published var selectedWindowInfo: ShareableWindowInfo? {
-        didSet { if selectedWindowInfo?.id != oldValue?.id { screenTargetChanged() } }
+        didSet {
+            if settings.screenWatch.targetKind == .window, selectedWindowInfo?.id != oldValue?.id { screenTargetChanged() }
+        }
     }
     @Published var selectedScreenRegion: RegionCapture? { didSet { screenTargetChanged() } }
     /// False once the presentation has moved past the slide the insight describes.
@@ -109,6 +111,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private var insightFrame: VisualFrameFeatures?
     private var selectedWindowClosed = false
     var frontWindow: ([ShareableWindowInfo]) -> ShareableWindowInfo? = ScreenWatcher.frontmost
+    var windowExists: (CGWindowID) -> Bool = ScreenWatcher.windowExists
     private var screenTarget = UUID()
     /// The display being watched while the target follows the panel.
     private var followedDisplay: UInt32?
@@ -474,7 +477,7 @@ enum Page: Hashable { case home, documents, settings, history }
     func updateWindows(_ list: [ShareableWindowInfo], pickingDefault: Bool) {
         availableWindows = list
         if let current = selectedWindowInfo {
-            guard !list.contains(where: { $0.id == current.id }) else { return }
+            guard !list.contains(where: { $0.id == current.id }), !windowExists(current.id) else { return }
             selectedWindowClosed = true
             selectedWindowInfo = nil
             guard settings.screenWatch.targetKind == .window else { return }
@@ -488,6 +491,8 @@ enum Page: Hashable { case home, documents, settings, history }
     /// Everything learned from the previous target stops being usable, including work still in flight.
     private func screenTargetChanged() {
         screenTarget = UUID()
+        visualGate.reset(keepingBudget: true)
+        screenWatchPhase = screenWatchLifecycle.phase
         screenWatchTask?.cancel(); screenWatchTask = nil; screenWatchTaskID = nil
         lastCapturedFrame = nil
         insightFrame = nil
@@ -652,7 +657,7 @@ enum Page: Hashable { case home, documents, settings, history }
         screenWatchTask = nil
         screenWatchTaskID = nil
         screenWatchPhase = .off
-        lastCapturedFrame = nil
+        invalidateStream()
         Task { await screenWatcher.stop() }
     }
 
@@ -669,7 +674,7 @@ enum Page: Hashable { case home, documents, settings, history }
             screenWatchTask?.cancel()
             screenWatchTask = nil
             screenWatchTaskID = nil
-            lastCapturedFrame = nil
+            invalidateStream()
             visualGate.markPausedHidden()
             screenWatchPhase = screenWatchLifecycle.phase
             Task { await screenWatcher.stop() }
@@ -684,6 +689,7 @@ enum Page: Hashable { case home, documents, settings, history }
 
     func restartScreenWatcher() async {
         guard screenWatchActive, recording, !screenWatchPausedForHide else { return }
+        let target = screenTarget
         let display = windows?.panelDisplay ?? CGMainDisplayID()
         followedDisplay = display
         do {
@@ -693,13 +699,16 @@ enum Page: Hashable { case home, documents, settings, history }
                 region: selectedScreenRegion,
                 fallbackDisplayID: display,
                 onFrame: { [weak self] frame in
+                    guard self?.screenTarget == target else { return }
                     self?.handleScreenFrame(frame)
                 },
                 onHeartbeat: { [weak self] now in
+                    guard self?.screenTarget == target else { return }
                     self?.handleScreenHeartbeat(now: now)
                 },
                 onStatus: { [weak self] phase, message in
-                    guard let self, self.screenWatchActive else { return }
+                    guard let self, self.screenWatchActive, self.screenTarget == target else { return }
+                    if phase == .error { self.invalidateStream() }
                     self.screenWatchPhase = phase
                     if let message, !message.isEmpty {
                         self.warn(message)
@@ -707,9 +716,17 @@ enum Page: Hashable { case home, documents, settings, history }
                 }
             )
         } catch {
+            guard screenWatchActive, screenTarget == target, !screenWatchPausedForHide else { return }
+            invalidateStream()
             screenWatchPhase = .error
             warn(error.localizedDescription)
         }
+    }
+
+    private func invalidateStream() {
+        lastCapturedFrame = nil
+        screenInsightIsCurrent = false
+        research.slideMoved()
     }
 
     /// Only a running watcher keeps its last frame up to date; otherwise a new capture is needed.
@@ -736,7 +753,7 @@ enum Page: Hashable { case home, documents, settings, history }
 
     /// Reserves the one analysis slot before anything is awaited, so a second request cannot overtake this one.
     /// Changing the target or stopping the watch cancels whatever holds the slot.
-    private func captureAndAnalyze() {
+    private func captureAndAnalyze(deadline: ContinuousClock.Instant = .now + .seconds(10)) {
         let s = settings, slot = UUID()
         followedDisplay = windows?.panelDisplay ?? CGMainDisplayID()
         screenWatchTaskID = slot
@@ -750,9 +767,12 @@ enum Page: Hashable { case home, documents, settings, history }
                     self.updateWindows(windows, pickingDefault: true)
                     guard self.selectedWindowInfo != nil else { throw Failure(Self.noScreenTarget(in: self.lang)) }
                     // Choosing the window changed the target and freed the slot, so this starts over with it.
-                    return self.analyzeScreenNow()
+                    return self.captureAndAnalyze(deadline: deadline)
                 }
-                let jpeg = try await self.captureScreen(s)
+                let jpeg = try await ScreenShot.answered(within: ContinuousClock.now.duration(to: deadline)) { @MainActor in
+                    try Task.checkCancellation()
+                    return try await self.captureScreen(s)
+                }
                 try Task.checkCancellation()
                 guard let image = NSImage(data: jpeg)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                     return
@@ -763,7 +783,6 @@ enum Page: Hashable { case home, documents, settings, history }
                 try Task.checkCancellation()
                 let frame = CapturedScreenFrame(
                     image: image, features: features, timestamp: ProcessInfo.processInfo.systemUptime)
-                self.lastCapturedFrame = frame
                 let lod: ImageDetail = features.isDenseTechnical ? .high : .low
                 self.runScreenAnalysis(frame: frame, lod: lod, forceHelp: true)
             } catch {
@@ -841,6 +860,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 let jpeg = await Task.detached(priority: .utility) {
                     ScreenWatcher.encodeJPEG(image: frame.image, lod: lod)
                 }.value
+                guard self?.screenWatchTaskID == taskID, !Task.isCancelled else { return }
                 guard let jpeg else {
                     self?.visualGate.completeAnalysis(features: frame.features, now: ProcessInfo.processInfo.systemUptime, succeeded: false)
                     self?.screenWatchPhase = self?.visualGate.phase ?? .watching
@@ -872,7 +892,8 @@ enum Page: Hashable { case home, documents, settings, history }
                 succeeded = true
                 let fallbackHeadline = tr("屏幕观察", en: "Screen insight", fr: "Aperçu écran", es: "Resumen visual", pt: "Observação da tela", in: self.lang)
                 let reported = ScreenInsightCandidate.decode(from: raw)
-                self.openQuestions.close(reported?.answeredQuestionIDs ?? [])
+                let checked = Set(questions.map(\.id))
+                self.openQuestions.close((reported?.answeredQuestionIDs ?? []).filter(checked.contains))
                 if let candidate = reported?.normalized(fallbackHeadline: fallbackHeadline) {
                     self.openQuestions.add(candidate.suggestedQuestion)
                     let insight = ScreenInsight(
@@ -889,7 +910,7 @@ enum Page: Hashable { case home, documents, settings, history }
                     }
                     self.screenInsight = insight
                     self.insightFrame = frame.features
-                    self.screenInsightIsCurrent = true
+                    self.screenInsightIsCurrent = forceHelp || self.lastCapturedFrame != nil
                     self.updateInsightFreshness()
                     if self.settings.researchSetup == researchSetup {
                         self.research.offer(
@@ -918,7 +939,7 @@ enum Page: Hashable { case home, documents, settings, history }
                     self?.warn(error.localizedDescription)
                 }
             }
-            if let self, self.generation == token {
+            if let self, self.generation == token, self.screenWatchTaskID == taskID, !Task.isCancelled {
                 if self.screenWatchPausedForHide {
                     self.screenWatchPhase = .pausedHidden
                     return
@@ -1175,6 +1196,7 @@ enum Page: Hashable { case home, documents, settings, history }
     }
     private enum Savable { case settings, draft }
     private var unsaved = Set<Savable>()
+    private var needsSettingsBackup = false
     private var pausing = Set<Savable>()
     /// Writes the first change at once, so a crash cannot lose a paste, and the ones that follow at most four times
     /// a second: a slider or a text field changes far more often, and a draft carries the text of its attachments.
@@ -1193,13 +1215,23 @@ enum Page: Hashable { case home, documents, settings, history }
     func saveNow() {
         let items = unsaved
         unsaved = []
-        if items.contains(.settings) { persist { try Store.save(settings, to: Store.preferences) } }
+        if items.contains(.settings) {
+            persist {
+                if needsSettingsBackup {
+                    _ = try Store.keepUnreadableSettings()
+                    needsSettingsBackup = false
+                }
+                try Store.save(settings, to: Store.preferences)
+            }
+        }
         if items.contains(.draft) { persist { try Store.save(draft, to: Store.draft) } }
     }
     private func reportUnreadableSettings(_ names: String, in lang: AppLanguage) {
         var notice = tr("无法读取的设置已改用默认值", en: "Settings that could not be read use their defaults", fr: "Les réglages illisibles utilisent leurs valeurs par défaut", es: "Los ajustes que no se pudieron leer usan sus valores predeterminados", pt: "As configurações que não puderam ser lidas usam os valores padrão", in: lang)
+        needsSettingsBackup = true
         persist {
             let copy = try Store.keepUnreadableSettings().lastPathComponent
+            needsSettingsBackup = false
             notice += tr("。原文件保存为 \(copy)", en: ". The old file is kept as \(copy)", fr: ". L’ancien fichier est conservé sous \(copy)", es: ". El archivo anterior se guarda como \(copy)", pt: ". O arquivo anterior foi guardado como \(copy)", in: lang)
         }
         warn(notice + " · " + names)

@@ -36,7 +36,7 @@ public struct LocalTranslationSpec: Codable, Equatable, Hashable, Sendable {
         id: "hy-mt3-1.8b-q4",
         displayName: "Hy-MT3 1.8B (Q4_K_M)",
         localFileName: "Hy-MT3-1.8B-Q4_K_M.gguf",
-        downloadURL: "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf",
+        downloadURL: "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf",
         expectedBytes: 1_348_432_160,
         sha256: "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942"
     )
@@ -52,6 +52,8 @@ public actor LocalServerHost {
     public let rerankModelsRoot: URL
     public let translationModelsRoot: URL
     public var idleTimeoutSeconds: TimeInterval = 300
+    /// Each host shares a fresh key with its own loopback workers.
+    public nonisolated let apiKey = UUID().uuidString
 
     private struct RunningWorker {
         var process: Process
@@ -183,116 +185,36 @@ public actor LocalServerHost {
         try trashOrRemove(url)
     }
 
-    public struct ReleaseAssetSelection: Equatable, Sendable {
-        public var tagName: String
-        public var assetName: String
-        public var downloadURL: URL
-        public var sizeBytes: Int64
-        public var sha256: String?
-    }
+    /// The llama.cpp build this version was tested with. Change the build and its checksum together.
+    private static let runtimeBuild = "b13525"
+    private static let runtimeSHA256 = "350bab8000f30b204214ea9121a5b5c8b380ee8f31f18df555b4807cb5f93f8b"
 
-    /// Scans recent `ggml-org/llama.cpp` releases and selects the first release that carries
-    /// a macOS binary archive (skipping non-binary tags such as `v1.1.1`).
-    public nonisolated static func selectMacOSReleaseAsset(
-        from releasesData: Data,
-        archToken: String
-    ) throws -> ReleaseAssetSelection {
-        let releases: [[String: Any]]
-        if let arr = try JSONSerialization.jsonObject(with: releasesData) as? [[String: Any]] {
-            releases = arr
-        } else if let obj = try JSONSerialization.jsonObject(with: releasesData) as? [String: Any] {
-            releases = [obj]
-        } else {
-            throw RAGError.downloadFailed("Unexpected GitHub releases payload for llama.cpp.")
-        }
-
-        for release in releases {
-            if (release["draft"] as? Bool) == true { continue }
-            let tag = release["tag_name"] as? String ?? "latest"
-            guard let assets = release["assets"] as? [[String: Any]] else { continue }
-            let match = assets.first(where: { asset in
-                guard let name = (asset["name"] as? String)?.lowercased() else { return false }
-                let isArchive = name.hasSuffix(".tar.gz") || name.hasSuffix(".zip")
-                let isLlama = name.hasPrefix("llama-")
-                return isArchive && isLlama && name.contains(archToken)
-            }) ?? assets.first(where: { asset in
-                guard let name = (asset["name"] as? String)?.lowercased() else { return false }
-                return (name.hasSuffix(".tar.gz") || name.hasSuffix(".zip")) && name.contains(archToken)
-            })
-            if let asset = match,
-                let assetName = asset["name"] as? String,
-                let dlStr = asset["browser_download_url"] as? String,
-                let dlURL = URL(string: dlStr)
-            {
-                let size = (asset["size"] as? NSNumber)?.int64Value ?? 0
-                let rawDigest = asset["digest"] as? String
-                let sha = rawDigest?.lowercased().hasPrefix("sha256:") == true
-                    ? String(rawDigest!.dropFirst("sha256:".count)).lowercased()
-                    : nil
-                return ReleaseAssetSelection(
-                    tagName: tag,
-                    assetName: assetName,
-                    downloadURL: dlURL,
-                    sizeBytes: size,
-                    sha256: sha
-                )
-            }
-        }
-        throw RAGError.downloadFailed("No \(archToken) binary archive found in recent ggml-org/llama.cpp releases.")
-    }
-
-    /// Downloads the latest official arm64 Metal `llama-server` release from `ggml-org/llama.cpp`.
+    /// Downloads the official Metal `llama-server` from `ggml-org/llama.cpp`.
     public func installRuntime(onProgress: (@Sendable (Double, String) -> Void)? = nil) async throws {
         if isRuntimeInstalled() {
             onProgress?(1.0, "llama-server ready")
             return
         }
-        onProgress?(0.02, "Checking latest llama.cpp macOS release...")
-        let releasesAPI = URL(string: "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=15")!
-        var req = URLRequest(url: releasesAPI)
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("MeetingMe/2.0", forHTTPHeaderField: "User-Agent")
-        req.timeoutInterval = 30
-
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
-            throw RAGError.downloadFailed("Could not query ggml-org/llama.cpp releases from GitHub (HTTP \(code)).")
-        }
-
-        let archToken = {
-            #if arch(arm64)
-                return "macos-arm64"
-            #else
-                return "macos-x64"
-            #endif
-        }()
-        let selection = try Self.selectMacOSReleaseAsset(from: data, archToken: archToken)
-
         let stagingDir = FileManager.default.temporaryDirectory.appendingPathComponent("MeetingMeLlama-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: stagingDir) }
 
-        let archiveURL = stagingDir.appendingPathComponent(selection.assetName)
-        onProgress?(0.06, "Downloading llama-server (\(selection.tagName))...")
+        let build = Self.runtimeBuild
+        let archiveURL = stagingDir.appendingPathComponent("llama-\(build)-bin-macos-arm64.tar.gz")
+        onProgress?(0.06, "Downloading llama-server (\(build))...")
         try await downloadFile(
-            from: selection.downloadURL,
+            from: URL(string: "https://github.com/ggml-org/llama.cpp/releases/download/\(build)/\(archiveURL.lastPathComponent)")!,
             to: archiveURL,
-            expectedBytes: selection.sizeBytes,
-            expectedSHA256: selection.sha256
+            expectedSHA256: Self.runtimeSHA256
         ) { frac, written, total in
             let byteStr = Self.formatBytePair(written, total)
-            onProgress?(0.06 + frac * 0.80, "Downloading llama-server (\(selection.tagName)) · \(byteStr)")
+            onProgress?(0.06 + frac * 0.80, "Downloading llama-server (\(build)) · \(byteStr)")
         }
 
         onProgress?(0.88, "Extracting & verifying llama-server...")
         let extractDir = stagingDir.appendingPathComponent("extracted", isDirectory: true)
         try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
-        if selection.assetName.lowercased().hasSuffix(".zip") {
-            try runShellTool("/usr/bin/ditto", ["-xk", archiveURL.path, extractDir.path])
-        } else {
-            try runShellTool("/usr/bin/tar", ["-xzf", archiveURL.path, "-C", extractDir.path])
-        }
+        try runShellTool("/usr/bin/tar", ["-xzf", archiveURL.path, "-C", extractDir.path])
 
         // Locate extracted `llama-server` and copy it along with its sibling `.dylib` / `.metallib` files.
         guard let foundServer = findFile(named: "llama-server", under: extractDir) else {
@@ -429,6 +351,8 @@ public actor LocalServerHost {
                 ]
             }
             proc.arguments = args
+            // Keep the key out of the command line.
+            proc.environment = ProcessInfo.processInfo.environment.merging(["LLAMA_API_KEY": apiKey]) { $1 }
             proc.standardOutput = FileHandle.nullDevice
             let errPipe = Pipe()
             proc.standardError = errPipe
@@ -538,6 +462,7 @@ public actor LocalServerHost {
 
     private func checkHealth(baseURL: URL) async -> Bool {
         var req = URLRequest(url: baseURL.appendingPathComponent("health"))
+        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         req.timeoutInterval = 1.5
         guard let (_, resp) = try? await URLSession.shared.data(for: req),
             let http = resp as? HTTPURLResponse

@@ -8,7 +8,7 @@ struct ConceptCard: Identifiable, Codable, Equatable, Sendable {
     let searchQuery: String
     let createdAt: Date
     let model: String
-    var researchQuery: String { searchQuery.clean.isEmpty ? term : searchQuery.clean }
+    var researchQuery: String { ResearchQueryPolicy.visible(searchQuery.clean.isEmpty ? term : searchQuery) }
 
     init(
         id: UUID = UUID(),

@@ -29,15 +29,10 @@ install_uv_if_missing() {
     return 0
   fi
   emit_stage "uv"
-  local arch target archive sha_url tmp
-  arch="$(uname -m)"
-  if [[ "$arch" == "arm64" ]]; then
-    target="uv-aarch64-apple-darwin"
-  else
-    target="uv-x86_64-apple-darwin"
-  fi
-  archive="https://github.com/astral-sh/uv/releases/latest/download/${target}.tar.gz"
-  sha_url="${archive}.sha256"
+  local archive expected actual found_uv tmp
+  # Change the version and its checksum together.
+  archive="https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz"
+  expected=9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1
   TMP_UV_DIR="$(mktemp -d)"
   tmp="$TMP_UV_DIR"
 
@@ -45,11 +40,6 @@ install_uv_if_missing() {
     echo "[UV_DOWNLOAD_FAILED] Failed to download uv from GitHub Releases ($archive)." >&2
     exit 2
   fi
-  if ! fetch "$sha_url" "$tmp/uv.sha256"; then
-    echo "[UV_DOWNLOAD_FAILED] Failed to download the uv checksum from GitHub Releases ($sha_url)." >&2
-    exit 2
-  fi
-  expected="$(awk '{print $1}' "$tmp/uv.sha256")"
   actual="$(shasum -a 256 "$tmp/uv.tar.gz" | awk '{print $1}')"
   if [[ "$expected" != "$actual" ]]; then
     echo "[CHECKSUM_FAILED] uv SHA-256 verification failed." >&2
@@ -78,7 +68,8 @@ if [[ ! -x "$env/bin/python" ]]; then
 fi
 
 emit_stage "mlx"
-if ! "$uv_bin" pip install --python "$env/bin/python" 'mlx-audio==0.6.11' >/dev/null; then
+# The date fixes the versions of everything mlx-audio needs, not only its own.
+if ! "$uv_bin" pip install --python "$env/bin/python" --exclude-newer 2026-12-20T00:00:00Z 'mlx-audio==0.6.11' >/dev/null; then
   echo "[MLX_ENV_FAILED] Failed to install mlx-audio dependencies." >&2
   exit 4
 fi

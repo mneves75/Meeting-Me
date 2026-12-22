@@ -39,7 +39,7 @@ struct ScreenInsight: Identifiable, Codable, Equatable, Sendable {
     let lod: ImageDetail
     let model: String
     let createdAt: Date
-    var researchQuery: String { searchQuery.clean.isEmpty ? headline : searchQuery.clean }
+    var researchQuery: String { ResearchQueryPolicy.visible(searchQuery.clean.isEmpty ? headline : searchQuery) }
 
     init(
         id: UUID = UUID(),
@@ -265,6 +265,7 @@ struct VisualChangeGate: Sendable {
     private(set) var phase: ScreenWatchPhase = .watching
     private(set) var lastAnalyzed: VisualFrameFeatures?
     private(set) var previousFrame: VisualFrameFeatures?
+    private var deferredFrame: VisualFrameFeatures?
     private(set) var pendingChange: VisualFrameFeatures?
     private(set) var pendingChangeAt: TimeInterval?
     private(set) var firstChangedAt: TimeInterval?
@@ -278,7 +279,8 @@ struct VisualChangeGate: Sendable {
             || features.ocrDelta(from: other) >= changeOCRThreshold
     }
 
-    mutating func reset() {
+    mutating func reset(keepingBudget: Bool = false) {
+        deferredFrame = nil
         phase = .watching
         lastAnalyzed = nil
         previousFrame = nil
@@ -286,12 +288,15 @@ struct VisualChangeGate: Sendable {
         pendingChangeAt = nil
         firstChangedAt = nil
         settleStartedAt = nil
-        lastAnalysisAt = nil
-        analysisTimestamps.removeAll()
+        if !keepingBudget {
+            lastAnalysisAt = nil
+            analysisTimestamps.removeAll()
+        }
         recentOCRHashes.removeAll()
     }
 
     mutating func markPausedHidden() {
+        deferredFrame = nil
         phase = .pausedHidden
         pendingChange = nil
         pendingChangeAt = nil
@@ -368,6 +373,15 @@ struct VisualChangeGate: Sendable {
             phase = .analyzing
             return .skip(reason: "busy")
         }
+        // A single dirty frame can arrive while the previous slide is still being analyzed.
+        // Compare it with the completed baseline, keeping cooldown and budget checks in one place.
+        if let deferredFrame {
+            let decision = evaluate(features: deferredFrame, now: now, isBusy: false, config: config)
+            if lastAnalyzed == nil && (phase == .cooldown || phase == .budgetCapped) {
+                self.deferredFrame = deferredFrame
+            }
+            return decision
+        }
         guard let pending = pendingChange else {
             if let last = lastAnalysisAt, now - last < Double(config.clampedCooldown) {
                 phase = .cooldown
@@ -407,6 +421,7 @@ struct VisualChangeGate: Sendable {
         pruneBudget(now: now)
 
         if isBusy {
+            if features.hasDirtyRects { deferredFrame = features }
             phase = .analyzing
             return .skip(reason: "busy")
         }
@@ -417,6 +432,7 @@ struct VisualChangeGate: Sendable {
             return evaluateIdleHeartbeat(now: now, isBusy: isBusy, config: config)
         }
 
+        deferredFrame = nil
         let lod: ImageDetail = features.isDenseTechnical ? .high : .low
 
         // Initial baseline frame: enforce cooldown & budget even when previous attempts failed.

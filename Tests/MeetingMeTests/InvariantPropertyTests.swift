@@ -206,6 +206,17 @@ final class InvariantPropertyTests: XCTestCase {
         }
         XCTAssertTrue(analyzedUnderMotion, "Bounded motion wait must prevent continuous animation starvation")
 
+        // A single cut while the first response is in flight may be the last dirty frame for minutes.
+        var delayed = VisualChangeGate()
+        XCTAssertEqual(delayed.evaluate(features: baseF, now: 0, isBusy: false, config: config), .analyze(lod: .low))
+        let next = feat("Consensus and quorums", 190)
+        XCTAssertEqual(delayed.evaluate(features: next, now: 1, isBusy: true, config: config), .skip(reason: "busy"))
+        delayed.completeAnalysis(features: baseF, now: 2, succeeded: true)
+        if case .analyze = delayed.evaluateIdleHeartbeat(now: 3, isBusy: false, config: config) {
+            XCTFail("A queued slide must respect cooldown")
+        }
+        XCTAssertEqual(delayed.evaluateIdleHeartbeat(now: 23, isBusy: false, config: config), .analyze(lod: .low))
+
         // Real conform trace derived directly from VisualChangeGate state (no hardcoded phases)
         var g = VisualChangeGate()
         var trace = [String]()

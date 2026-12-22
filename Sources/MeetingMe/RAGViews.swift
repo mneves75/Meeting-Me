@@ -148,17 +148,18 @@ struct DocumentsView: View {
     }
 
     private func onlineConfirmation(_ request: RAGCoordinator.OnlineIndexRequest, in l: AppLanguage) -> String {
+        let spec = request.spec
+        let service = "\(spec.backend.displayName) (\(URL(string: spec.endpoint)?.host ?? spec.endpoint))"
         switch request {
-        case .project(let project, let preview):
+        case .project(let project, let preview, _):
             return tr(
-                "在线付费模型建库确认：项目「\(project.name)」共发现 \(preview.readableFiles) 个可读文件，预计约 \(preview.estimatedChars) 字（约 \(preview.estimatedTokens) Tokens）。",
-                en: "Online embedding confirmation: \"\(project.name)\" has \(preview.readableFiles) readable files (~\(preview.estimatedChars) chars / ~\(preview.estimatedTokens) tokens).",
-                fr: "Confirmation API en ligne : « \(project.name) » contient \(preview.readableFiles) fichiers (~\(preview.estimatedTokens) tokens).",
-                es: "Confirmación API en línea: «\(project.name)» tiene \(preview.readableFiles) archivos (~\(preview.estimatedTokens) tokens).",
-                pt: "Confirmação de API online: “\(project.name)” tem \(preview.readableFiles) arquivos legíveis (~\(preview.estimatedTokens) tokens).",
+                "在线付费模型建库确认：项目「\(project.name)」的 \(preview.readableFiles) 个可读文件（约 \(preview.estimatedTokens) Tokens）将发送到 \(service)。之后扫描发现的新文件也会发送。",
+                en: "Online embedding confirmation: \(preview.readableFiles) readable files of \"\(project.name)\" (~\(preview.estimatedTokens) tokens) go to \(service). Files that later scans find go there too.",
+                fr: "Confirmation API en ligne : \(preview.readableFiles) fichiers lisibles de « \(project.name) » (~\(preview.estimatedTokens) tokens) partent vers \(service). Les fichiers trouvés plus tard aussi.",
+                es: "Confirmación API en línea: \(preview.readableFiles) archivos legibles de «\(project.name)» (~\(preview.estimatedTokens) tokens) se envían a \(service). Los que se encuentren después, también.",
+                pt: "Confirmação de API online: \(preview.readableFiles) arquivos legíveis de “\(project.name)” (~\(preview.estimatedTokens) tokens) vão para \(service). Os encontrados depois também.",
                 in: l)
         case .pastMeetings:
-            let service = s.settings.ragEmbeddingModel.backend.displayName
             return tr(
                 "在线向量模型确认：所有历史会议的转录和总结将发送到 \(service)。之后每场会议结束时也会自动发送。",
                 en: "Online embedding confirmation: the transcripts and summaries of all past meetings go to \(service). After that, each meeting goes there when it ends.",
@@ -283,6 +284,10 @@ struct DocumentsView: View {
                         ? tr("\(ms.meetingCount) 场会议 · \(ms.chunkCount) 片段", en: "\(ms.meetingCount) meetings · \(ms.chunkCount) chunks", fr: "\(ms.meetingCount) réunions · \(ms.chunkCount) segments", es: "\(ms.meetingCount) reuniones · \(ms.chunkCount) fragmentos", in: l)
                         : tr("未同步", en: "Not synced", fr: "Non synchronisé", es: "Sin sincronizar", in: l)
                 ).font(.caption).foregroundStyle(.secondary)
+                if ms.exists && coordinator.pastMeetingsNeedConsent(settings: s.settings) {
+                    Text(tr("在你扫描并同意发送之前，新会议不会加入此索引。", en: "New meetings stay out of this index until you scan and agree to send them.", fr: "Les nouvelles réunions n'entrent pas dans cet index tant que tu n'as pas scanné et accepté l'envoi.", es: "Las reuniones nuevas no entran en este índice hasta que escanees y aceptes el envío.", pt: "Novas reuniões ficam fora deste índice até você escanear e aceitar o envio.", in: l))
+                        .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
             Button(tr("变动扫描", en: "Scan Changes", fr: "Scanner", es: "Escanear", in: l)) {
@@ -445,7 +450,7 @@ struct DocumentsView: View {
                                 coordinator.removeFolder(path, from: project, settings: s.settings)
                             } label: {
                                 Image(systemName: "xmark.circle").font(.caption).foregroundStyle(.secondary)
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(.plain).disabled(coordinator.isBusy)
                         }
                     }
                 }

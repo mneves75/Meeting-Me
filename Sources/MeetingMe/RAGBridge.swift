@@ -31,7 +31,16 @@ import MeetingMeRAG
     @Published private(set) var testSummary = ""
     @Published private(set) var testing = false
 
-    enum OnlineIndexRequest { case project(RAGProject, FolderScanPreview), pastMeetings }
+    enum OnlineIndexRequest {
+        case project(RAGProject, FolderScanPreview, EmbeddingModelSpec)
+        case pastMeetings(EmbeddingModelSpec)
+
+        var spec: EmbeddingModelSpec {
+            switch self {
+            case .project(_, _, let spec), .pastMeetings(let spec): spec
+            }
+        }
+    }
     @Published var pendingOnlineConfirmation: OnlineIndexRequest?
 
     private var activeTask: Task<Void, Never>?
@@ -62,7 +71,10 @@ import MeetingMeRAG
 
     func refresh(settings: Settings, scanChanges: Bool = false) {
         let spec = settings.ragEmbeddingModel
-        projects = engine.projects()
+        do { projects = try engine.projects() } catch {
+            projects = []
+            self.error = error.localizedDescription
+        }
         var map = [UUID: ProjectIndexStatus]()
         for p in projects {
             map[p.id] = engine.projectStatus(projectId: p.id, spec: spec)
@@ -292,14 +304,21 @@ import MeetingMeRAG
     }
 
     func removeFolder(_ path: String, from project: RAGProject, settings: Settings) {
+        guard !isBusy else { return }
         error = ""
         var updated = project
         updated.folderPaths.removeAll { $0 == path }
-        do {
-            try engine.updateProject(updated)
-            refresh(settings: settings)
-        } catch {
+        do { try engine.updateProject(updated) } catch {
             self.error = error.localizedDescription
+            return
+        }
+        busyLabel = tr("正在移除 ", en: "Removing ", fr: "Suppression de ", es: "Eliminando ", pt: "Removendo ", in: settings.resolvedLanguage) + path
+        Task {
+            // A large index takes seconds.
+            let removal = Task.detached { [engine] in try engine.forgetFolder(path, projectId: project.id) }
+            do { try await removal.value } catch { self.error = error.localizedDescription }
+            busyLabel = ""
+            refresh(settings: settings)
         }
     }
 
@@ -328,22 +347,19 @@ import MeetingMeRAG
 
     // MARK: - Sync & Downloads
 
-    func requestSyncProject(_ project: RAGProject, settings: Settings, skipConfirmation: Bool = false) {
+    func requestSyncProject(_ project: RAGProject, settings: Settings) {
         guard !isBusy else { return }
         error = ""
         notice = ""
         let spec = resolvedSpec(for: settings)
-        let currentStatus = statuses[project.id]
-        if !skipConfirmation && spec.backend.isOnlinePaid && (currentStatus?.exists != true) {
+        if needsConsent(projectId: project.id, spec: spec) {
             let preview = engine.previewFolders(
                 paths: project.folderPaths,
                 ignorePatterns: project.ignorePatterns,
                 maxFileSizeMB: project.maxFileSizeMB
             )
-            if preview.readableFiles > 0 {
-                pendingOnlineConfirmation = .project(project, preview)
-                return
-            }
+            pendingOnlineConfirmation = .project(project, preview, spec)
+            return
         }
 
         let creds = credentials(for: settings)
@@ -396,26 +412,45 @@ import MeetingMeRAG
         do { try engine.deleteMeetings(Set(ids.map(\.uuidString))) } catch { self.error = error.localizedDescription }
     }
 
+    /// Documents and transcripts go to an online address only after the user agreed to that address.
+    private func needsConsent(projectId: UUID?, spec: EmbeddingModelSpec) -> Bool {
+        if spec.backend == .localGGUF { return false }
+        if spec.backend == .ollama, let host = URL(string: spec.endpoint)?.host?.lowercased(),
+            ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host)
+        { return false }
+        return !engine.hasOnlineConsent(projectId: projectId, spec: spec)
+    }
+
+    func pastMeetingsNeedConsent(settings: Settings) -> Bool {
+        needsConsent(projectId: nil, spec: resolvedSpec(for: settings))
+    }
+
     func confirmOnlineIndex(settings: Settings, activeMeetingID: UUID?) {
-        let request = pendingOnlineConfirmation
+        guard !isBusy, let request = pendingOnlineConfirmation else { return }
         pendingOnlineConfirmation = nil
-        switch request {
-        case .project(let project, _): requestSyncProject(project, settings: settings, skipConfirmation: true)
-        case .pastMeetings:
-            syncPastMeetings(settings: settings, activeMeetingID: activeMeetingID, skipConfirmation: true)
-        case nil: break
-        }
+        let spec = resolvedSpec(for: settings)
+        guard spec == request.spec else { return }
+        do {
+            switch request {
+            case .project(let project, _, _):
+                guard try engine.projects().contains(project) else { return }
+                try engine.recordOnlineConsent(projectId: project.id, spec: spec)
+                requestSyncProject(project, settings: settings)
+            case .pastMeetings:
+                try engine.recordOnlineConsent(projectId: nil, spec: spec)
+                syncPastMeetings(settings: settings, activeMeetingID: activeMeetingID)
+            }
+        } catch { self.error = error.localizedDescription }
     }
 
     /// Returns nil when nothing was started.
     @discardableResult func syncPastMeetings(
-        settings: Settings, activeMeetingID: UUID? = nil, quiet: Bool = false, skipConfirmation: Bool = false
+        settings: Settings, activeMeetingID: UUID? = nil, quiet: Bool = false
     ) -> Task<Void, Never>? {
         guard !isBusy || quiet else { return nil }
         let spec = resolvedSpec(for: settings)
-        // Transcripts go to an online service only after the user agreed once. The index is the record of that.
-        if !skipConfirmation && spec.backend.isOnlinePaid && !engine.meetingsStatus(spec: spec).exists {
-            if !quiet { pendingOnlineConfirmation = .pastMeetings }
+        if needsConsent(projectId: nil, spec: spec) {
+            if !quiet { pendingOnlineConfirmation = .pastMeetings(spec) }
             return nil
         }
         if !quiet {
@@ -428,7 +463,6 @@ import MeetingMeRAG
         let lang = settings.resolvedLanguage
 
         let task = Task.detached(priority: .utility) { [engine, weak self] in
-            let inputs = Self.collectMeetingDocuments(excluding: activeMeetingID)
             let onProgress: @Sendable (IndexingProgress) -> Void = { [weak self] prog in
                 guard !quiet else { return }
                 Task { @MainActor in
@@ -437,6 +471,7 @@ import MeetingMeRAG
                 }
             }
             do {
+                let inputs = try Self.collectMeetingDocuments(excluding: activeMeetingID)
                 let status = try await engine.syncMeetings(inputs, spec: spec, chunking: settings.ragChunking, credentials: creds, onProgress: onProgress)
                 await MainActor.run { [weak self] in
                     guard let self else { return }
@@ -455,13 +490,14 @@ import MeetingMeRAG
                     self.refresh(settings: settings)
                 }
             } catch {
+                let cancelled = Task.isCancelled
                 await MainActor.run { [weak self] in
                     guard let self else { return }
                     if !quiet {
                         self.busyLabel = ""
                         self.progressFraction = nil
                         self.activeTask = nil
-                        self.error = error.localizedDescription
+                        if !cancelled { self.error = error.localizedDescription }
                     }
                     self.refresh(settings: settings)
                 }
@@ -643,10 +679,10 @@ import MeetingMeRAG
         }
     }
 
-    nonisolated private static func collectMeetingDocuments(excluding activeMeetingID: UUID?) -> [MeetingDocumentInput] {
-        guard let meetings = try? Store.meetings() else { return [] }
+    /// Throws when the folder cannot be read: an empty list would remove every meeting from the index.
+    nonisolated private static func collectMeetingDocuments(excluding activeMeetingID: UUID?) throws -> [MeetingDocumentInput] {
         var out = [MeetingDocumentInput]()
-        for m in meetings {
+        for m in try Store.meetings() {
             if let activeMeetingID, m.id == activeMeetingID { continue }
             let summaryPath = m.folder.appendingPathComponent("summary.md")
             let summary = (try? String(contentsOf: summaryPath, encoding: .utf8)) ?? (m.summary.isEmpty ? nil : m.summary)

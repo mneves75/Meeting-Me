@@ -280,20 +280,28 @@ public enum DocumentExtractor {
         throw RAGError.invalidConfiguration("Unsupported text encoding")
     }
 
+    /// Reads each character a fixed number of times. A regular expression starts again at every `<`, which takes
+    /// hours on a file full of them.
     public static func stripHTML(_ html: String) -> String {
-        var text = html
-        // Drop script/style blocks first.
-        for tag in ["script", "style", "noscript"] {
-            if let regex = try? NSRegularExpression(pattern: "<\(tag)[^>]*>[\\s\\S]*?</\(tag)>", options: [.caseInsensitive]) {
-                text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " ")
+        var text = ""
+        var rest = html[...]
+        var neverClosed = Set<String>()
+        while let open = rest.utf8.firstIndex(of: UInt8(ascii: "<")),
+            let close = rest[open...].utf8.firstIndex(of: UInt8(ascii: ">"))
+        {
+            text += rest[..<open]
+            let name = rest[open...].dropFirst().prefix { $0.isLetter || $0.isNumber }.lowercased()
+            rest = rest[rest.utf8.index(after: close)...]
+            switch name {
+            case "script", "style", "noscript":
+                text += " "
+                guard !neverClosed.contains(name) else { continue }
+                if let end = endOfElement(name, in: rest) { rest = rest[end...] } else { neverClosed.insert(name) }
+            case "br", "p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6": text += "\n"
+            default: text += " "
             }
         }
-        if let regex = try? NSRegularExpression(pattern: "<(br|p|div|li|tr|h[1-6])\\b[^>]*>", options: [.caseInsensitive]) {
-            text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "\n")
-        }
-        if let regex = try? NSRegularExpression(pattern: "<[^>]+>", options: []) {
-            text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " ")
-        }
+        text += rest
         let entities: [(String, String)] = [
             ("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"),
         ]
@@ -301,6 +309,19 @@ public enum DocumentExtractor {
             text = text.replacingOccurrences(of: entity, with: replacement)
         }
         return text
+    }
+
+    private static func endOfElement(_ name: String, in text: Substring) -> Substring.Index? {
+        let tag = Array("</\(name)>".utf8)
+        var from = text.startIndex
+        while let open = text[from...].utf8.firstIndex(of: UInt8(ascii: "<")) {
+            // Setting this bit makes an ASCII letter lowercase. `<`, `/` and `>` already have it.
+            if text[open...].utf8.prefix(tag.count).elementsEqual(tag, by: { $0 | 0x20 == $1 }) {
+                return text.utf8.index(open, offsetBy: tag.count)
+            }
+            from = text.utf8.index(after: open)
+        }
+        return nil
     }
 
     public static func normalizeWhitespace(_ text: String) -> String {

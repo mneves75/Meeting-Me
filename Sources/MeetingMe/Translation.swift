@@ -126,6 +126,7 @@ enum HyMTLocal {
         let json = try await HTTP.json(
             baseURL.appendingPathComponent("v1/chat/completions").absoluteString,
             body,
+            headers: ["Authorization": "Bearer " + LocalServerHost.shared.apiKey],
             timeout: 20)
         let content = ((json["choices"] as? [JSON])?.first?["message"] as? JSON)?["content"] as? String
         return try nonempty(content.map(cleanOutput))

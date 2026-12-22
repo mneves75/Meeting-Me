@@ -56,7 +56,7 @@ final class RecoveryTests: XCTestCase {
     }
 
     /// Transcripts go to an online service only after the user agreed, as the files of a project do.
-    @MainActor func testPastMeetingsAskBeforeTheFirstOnlineIndex() {
+    @MainActor func testPastMeetingsAskBeforeTheFirstOnlineIndex() throws {
         let rag = RAGCoordinator(embeddingRoot: Store.root.appendingPathComponent("consent"))
         var settings = Settings()
         settings.ragEmbeddingModel = .init(backend: .openai, modelId: "online", displayName: "Online", dimensions: 16)
@@ -64,6 +64,15 @@ final class RecoveryTests: XCTestCase {
         XCTAssertNil(rag.pendingOnlineConfirmation, "The run after a meeting must not ask")
         XCTAssertNil(rag.syncPastMeetings(settings: settings))
         guard case .pastMeetings = rag.pendingOnlineConfirmation else { return XCTFail("The user was not asked") }
+        let spec = rag.resolvedSpec(for: settings)
+        try rag.engine.recordOnlineConsent(projectId: nil, spec: spec)
+        XCTAssertFalse(rag.pastMeetingsNeedConsent(settings: settings))
+        settings.ragEmbeddingModel.endpoint = "https://changed.invalid"
+        XCTAssertNil(rag.syncPastMeetings(settings: settings, quiet: true))
+        settings.ragEmbeddingModel.backend = .ollama
+        XCTAssertTrue(rag.pastMeetingsNeedConsent(settings: settings), "An Ollama address can be remote")
+        settings.ragEmbeddingModel.endpoint = "http://127.0.0.1:11434"
+        XCTAssertFalse(rag.pastMeetingsNeedConsent(settings: settings))
     }
 
     /// The region is part of the host name, and that host gets the key.
