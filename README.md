@@ -4,9 +4,9 @@
 
 **Screen sharing.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
 
-**v2.8.0 · PT-BR.** O Companion no celular recebe só o que mudou, em fluxo comprimido, e a página não se move quando chega texto novo. Legendas longas, histórico e controles respondem mais rápido. O app continua oculto quando uma reunião termina de iniciar, e a observação de tela volta ao reabrir a janela principal. Medições em [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
+**v2.8.0 · PT-BR.** O Companion no celular recebe só o que mudou, em fluxo comprimido, e a página não se move quando chega texto novo. Legendas longas e controles respondem mais rápido. O app continua oculto quando uma reunião termina de iniciar, e a observação de tela volta ao reabrir a janela principal. Medições em [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
 
-**v2.8.0 · EN.** The phone Companion receives only what changed, over a compressed stream, and the page does not move when new text arrives. Long captions, history and controls respond faster. The app stays hidden when a meeting finishes starting, and Screen Watch resumes when the main window reopens. Measurements in [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
+**v2.8.0 · EN.** The phone Companion receives only what changed, over a compressed stream, and the page does not move when new text arrives. Long captions and controls respond faster. The app stays hidden when a meeting finishes starting, and Screen Watch resumes when the main window reopens. Measurements in [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
 
 **Aparência · PT-BR.** Em 0%, o fundo e a borda desaparecem nos painéis de reunião, legendas e chat. Reduzir Transparência mantém o fundo opaco. Ocultar o ícone do Dock no modo discreto vale para todas as janelas. O macOS controla a lista de Forçar Encerrar.
 

@@ -11,9 +11,9 @@ with `scripts/test.py --bench` (two-hour synthetic meeting, optimized build) bef
 | 1 | Tests never touch real user data; one process per test class | Every run since v2.1 overwrote the user's `settings.json` | Isolation test red, then green; optimized builds covered too |
 | 2 | Dependencies to the newest safe release | Requested | Lockfile, pins and Actions bumped; each verified by running it |
 | 3 | Audio meters leave `Session` | Each 100 ms audio chunk re-rendered every window | Session invalidations during audio near 0 |
-| 4 | Timeline stays sorted; settings and draft writes coalesce; meeting files decode once | O(n) work per partial, per keystroke, per slider step | Bench lines drop, order property test holds |
+| 4 | Captions redraw only what changed; settings and draft writes coalesce; meeting files decode once | Work grew with meeting length on each partial, keystroke and slider step | Bench lines drop, `testCaptionViewAlwaysShowsTheLatestText` holds |
 | 5 | Companion protocol v2: one compressed stream, per-client diffs, backpressure | The full 80-line transcript was resent 8 times a second | At least 50% fewer bytes in the live-minute bench |
-| 6 | Companion UI: keyed rendering, then break-ui, fix-layout-shift, mobile-native, review-animations, emil-design-eng | Buttons were rebuilt under the finger; iOS zoomed on focus | CLS 0 on slow network at phone and desktop widths, before and after interaction |
+| 6 | Companion UI: keyed rendering, then break-ui, fix-layout-shift, mobile-native, review-animations, emil-design-eng | Buttons were rebuilt under the finger; iOS zoomed on focus | CLS 0 on slow network at phone and desktop widths, before and after interaction, except the question box growing while typing |
 | 7 | Explicit state machines and TLA+ models: meeting lifecycle, companion stream | Four booleans allowed impossible combinations | everystate exhausts each model; each model has a mutation that fails |
 | 8 | Past bugs become property tests; trim tests that guard nothing | Requested | Every fix in CHANGELOG has an owner test or a recorded reason |
 | 9 | Delete dead code and duplicated code | Requested | Line count reported as measured |

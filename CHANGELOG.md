@@ -12,7 +12,7 @@ Build 22 for macOS 15+ on Apple silicon. Measurements and the full list of layou
 ### Changed
 - **Companion:** the phone gets the full state once and then only differences, over one compressed stream. A slow connection skips intermediate states instead of falling behind. An open page from an earlier version must be reloaded.
 - **Companion page:** rebuilt so that nothing moves when text, answers or errors arrive. Answers read in chat order with the live answer last. Send becomes Cancel while an answer streams. Rows keep their place, selection and focus.
-- **Lag:** audio meters no longer redraw every window, live captions edit only the changed end of the text, meeting history decodes each file once, and settings and draft writes are grouped.
+- **Lag:** audio meters no longer redraw every window, live captions edit only the changed end of the text, and settings and draft writes are grouped.
 - The meeting, window visibility and the companion stream are explicit state machines with TLA+ models. The checker also proves that a deliberate mistake in each of them is caught.
 - Removing one or several meetings uses one code path. Model downloads do too.
 - CI builds once, runs each test class in its own process and fails on lint rule violations. Actions and tools are pinned by hash.
@@ -20,11 +20,14 @@ Build 22 for macOS 15+ on Apple silicon. Measurements and the full list of layou
 
 ### Fixed
 - **Running the tests overwrote the real settings and draft** of whoever ran them, in every version since 2.1. Tests now use a temporary folder, in optimized builds too. The released app never did this.
+- **The app could freeze** when the Companion was turned off, or its settings changed, while it was still starting.
+- Renewing the Companion QR code, or switching local network access, could fail with "Address already in use" while a phone was connected.
+- A meeting removed from history or moved to the Trash no longer appears in meeting search. It stayed there until the next synchronization.
 - The app stays hidden when a meeting finishes starting after it was hidden.
 - Screen Watch resumes when the main window reopens. It could stay paused.
-- Document search kept only part of a word when a long paragraph had no punctuation, and ignored the end of very long code lines. Scan a project again to index them.
+- Document search kept only part of a word when a long paragraph had no punctuation, and ignored the end of very long code lines. Projects already indexed keep the old chunks: choose another chunk size and scan again.
 - Windows stay off screen after the sharing shortcut until the same shortcut brings them back. Companion, recording and other shortcuts cannot restore them.
-- The Companion server refuses to start if the system cannot produce a random token, and refuses ambiguous `Host` and `Content-Length` headers.
+- The Companion server refuses to start if the system cannot produce a random token, and refuses missing or ambiguous `Host` and ambiguous `Content-Length` headers.
 
 ### Removed
 - `GET /api/state` fields that the page never showed, and code nothing called.
