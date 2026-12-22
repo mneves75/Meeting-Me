@@ -218,8 +218,10 @@ import XCTest
         s.handleScreenFrame(frame("quic loss recovery"))
         try await waitUntil { s.screenInsight != nil }
         XCTAssertTrue(s.screenInsightIsCurrent)
+        XCTAssertEqual(s.companionSnapshot().screenInsight?.isCurrent, true)
         s.handleScreenFrame(frame("paxos quorum leader election"))
         XCTAssertFalse(s.screenInsightIsCurrent)
+        XCTAssertEqual(s.companionSnapshot().screenInsight?.isCurrent, false)
         s.handleScreenFrame(frame("quic loss recovery"))
         XCTAssertTrue(s.screenInsightIsCurrent)
     }
