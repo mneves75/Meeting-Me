@@ -71,7 +71,7 @@ if [[ ! -x "$env/bin/python" ]]; then
 fi
 
 emit_stage "mlx"
-if ! "$uv_bin" pip install --python "$env/bin/python" 'mlx-audio==0.6.9' >/dev/null; then
+if ! "$uv_bin" pip install --python "$env/bin/python" 'mlx-audio==0.6.11' >/dev/null; then
   echo "[MLX_ENV_FAILED] Failed to install mlx-audio dependencies." >&2
   exit 4
 fi
