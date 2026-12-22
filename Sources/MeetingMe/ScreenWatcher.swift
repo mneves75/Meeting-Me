@@ -91,6 +91,15 @@ struct CapturedScreenFrame: @unchecked Sendable {
         }
     }
 
+    /// The window in front, which is what the user is looking at because the overlay never takes focus.
+    static func frontmost(of windows: [ShareableWindowInfo]) -> ShareableWindowInfo? {
+        let onScreen =
+            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [JSON] ?? []
+        let candidates = Dictionary(windows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return onScreen.lazy.filter { $0[kCGWindowLayer as String] as? Int == 0 }
+            .compactMap { ($0[kCGWindowNumber as String] as? CGWindowID).flatMap { candidates[$0] } }.first
+    }
+
     nonisolated static func encodeJPEG(image: CGImage, lod: ImageDetail) -> Data? {
         let maxEdge: Double = (lod == .high) ? 1600.0 : 1024.0
         let quality: Double = (lod == .high) ? 0.84 : 0.72

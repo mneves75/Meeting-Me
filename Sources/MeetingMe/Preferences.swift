@@ -1152,6 +1152,7 @@ struct AppearanceSettings: View {
                 pt: "Apenas keyframes alterados e estabilizados são enviados ao modelo. Atalho global: ⌃⌥W. Pausar ao ocultar remove o indicador roxo da barra de menus do macOS.",
                 in: l)).font(.caption).foregroundStyle(.secondary)
         }
+        ScreenResearchSettings(s: s)
         Section(tr("自动概念哨兵（Proactive Concept Watch）", en: "Proactive Concept Watch", fr: "Veille de concepts", es: "Vigilancia proactiva de conceptos", pt: "Monitor proativo de conceitos", in: l)) {
             Toggle(
                 tr("开始时默认开启概念哨兵", en: "Enable Concept Watch by default when starting", fr: "Activer la veille de concepts au démarrage", es: "Activar vigilancia de conceptos al iniciar", pt: "Ativar monitor de conceitos ao iniciar apresentação", in: l),

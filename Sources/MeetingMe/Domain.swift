@@ -728,6 +728,7 @@ struct Settings: Codable {
     var piWatchThinkingLevel = "low"
     var piStrictPrivacyBlockNonZDR = false
     var screenWatch = ScreenWatchConfig()
+    var screenResearch = ScreenResearchConfig()
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -827,6 +828,7 @@ struct Settings: Codable {
         if let v = try c.decodeIfPresent(String.self, forKey: .piWatchThinkingLevel) { piWatchThinkingLevel = v }
         if let v = try c.decodeIfPresent(Bool.self, forKey: .piStrictPrivacyBlockNonZDR) { piStrictPrivacyBlockNonZDR = v }
         if let v = try c.decodeIfPresent(ScreenWatchConfig.self, forKey: .screenWatch) { screenWatch = v }
+        if let v = try c.decodeIfPresent(ScreenResearchConfig.self, forKey: .screenResearch) { screenResearch = v }
     }
     var clampedLocalTranslationSoftLimit: Int { min(max(localTranslationSoftLimit, 120), 600) }
     var showsDocumentsTab: Bool { ragModuleEnabled || showDocumentsWhenRAGDisabled }
@@ -1054,6 +1056,7 @@ struct Reply: Codable, Identifiable {
     var image: String?
     var isSummary: Bool?
     var ragCitations: [String]?
+    var webSources: [ResearchSource]?
 }
 func clockText(_ seconds: Double) -> String {
     let n = max(0, Int(seconds))

@@ -545,6 +545,8 @@ struct Overlay: View {
                 if let insight = s.screenInsight {
                     ScreenInsightCardView(s: s, insight: insight)
                 }
+                if !s.openQuestions.items.isEmpty { OpenQuestionsView(s: s) }
+                ResearchCardView(s: s, research: s.research)
                 if !s.slideTimeline.isEmpty {
                     SlideTimelineStrip(s: s)
                 }
@@ -613,6 +615,10 @@ struct ScreenInsightCardView: View {
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 4).padding(.vertical, 1)
                     .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 4))
+                if !s.screenInsightIsCurrent {
+                    Text(tr("上一张幻灯片", en: "Previous slide", fr: "Diapo précédente", es: "Diapositiva anterior", pt: "Slide anterior", in: l))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
                 Spacer(minLength: 4)
                 Button {
                     s.researchScreenInsight()
@@ -621,7 +627,6 @@ struct ScreenInsightCardView: View {
                         .font(.caption2)
                 }
                 .buttonStyle(.plain)
-                .disabled(s.busy)
                 Button {
                     s.dismissScreenInsight()
                 } label: {
@@ -828,7 +833,6 @@ struct ConceptCardStrip: View {
                                     .font(.caption2)
                             }
                             .buttonStyle(.plain)
-                            .disabled(s.busy)
                             Button {
                                 s.dismissConcept(card.id)
                             } label: {

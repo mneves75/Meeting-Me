@@ -272,6 +272,11 @@ struct VisualChangeGate: Sendable {
     private(set) var analysisTimestamps = [TimeInterval]()
     private(set) var recentOCRHashes = [String]()
 
+    static func isDifferentSlide(_ features: VisualFrameFeatures, from other: VisualFrameFeatures) -> Bool {
+        features.visualDistance(from: other) >= changeVisualThreshold
+            || features.ocrDelta(from: other) >= changeOCRThreshold
+    }
+
     mutating func reset() {
         phase = .watching
         lastAnalyzed = nil
@@ -433,10 +438,7 @@ struct VisualChangeGate: Sendable {
             return .analyze(lod: lod)
         }
 
-        let visualFromBaseline = features.visualDistance(from: baseline)
-        let ocrFromBaseline = features.ocrDelta(from: baseline)
-        let changedFromBaseline = visualFromBaseline >= Self.changeVisualThreshold
-            || ocrFromBaseline >= Self.changeOCRThreshold
+        let changedFromBaseline = Self.isDifferentSlide(features, from: baseline)
 
         let prev = previousFrame ?? baseline
         let frameVisual = features.visualDistance(from: prev)

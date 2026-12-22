@@ -22,7 +22,7 @@ private struct SeededRNG {
 }
 
 final class InvariantPropertyTests: XCTestCase {
-    private func runEverystateConform(spec: String, traceLines: [String]) throws {
+    private func runEverystateConform(spec: String, traceLines: [String], config: String? = nil) throws {
         let everystate = "/opt/homebrew/bin/everystate"
         guard FileManager.default.isExecutableFile(atPath: everystate) else {
             throw XCTSkip("everystate not installed")
@@ -40,7 +40,11 @@ final class InvariantPropertyTests: XCTestCase {
         let proc = Process()
         let pipe = Pipe()
         proc.executableURL = URL(fileURLWithPath: everystate)
-        proc.arguments = ["conform", "-trace", traceURL.path, specURL.path]
+        let configURL = traceURL.appendingPathExtension("cfg")
+        defer { try? FileManager.default.removeItem(at: configURL) }
+        try config?.write(to: configURL, atomically: true, encoding: .utf8)
+        proc.arguments = ["conform"] + (config == nil ? [] : ["-config", configURL.path])
+            + ["-trace", traceURL.path, specURL.path]
         proc.standardOutput = pipe
         proc.standardError = pipe
         try proc.run()
@@ -505,5 +509,83 @@ final class InvariantPropertyTests: XCTestCase {
         XCTAssertTrue(s.recording, "Disabling Screen Watch must not clear recording flag")
         s.screenWatchActive = true
         XCTAssertEqual(s.screenWatchPhase, .watching)
+    }
+
+    // MARK: - ScreenResearch (random run + everystate conform)
+
+    func testPropertyScreenResearchAndEverystateConform() throws {
+        var rng = SeededRNG(seed: 909)
+        var state = ScreenResearchState(), config = ScreenResearchConfig()
+        config.maxPerMeeting = 2
+        var mode = ScreenResearchMode.off, now = 0.0
+        var number = [UUID: Int](), wire = [UUID](), shown = 0
+        var trace = [String](), counts = [String: Int]()
+
+        func log(_ action: String?) throws {
+            if let request = state.request, number[request.id] == nil { number[request.id] = number.count + 1 }
+            let live = state.request.flatMap { number[$0.id] } ?? 0
+            let phase: String
+            switch state.phase {
+            case .idle: phase = "idle"; shown = 0
+            case .reviewing: phase = "reviewing"; shown = 0
+            case .searching: phase = "searching"; shown = 0
+            case .finished: phase = "finished"; shown = live
+            }
+            var line: [String: Any] = [
+                "state": [
+                    "phase": phase, "origin": state.request?.origin.rawValue ?? "none", "mode": mode.rawValue,
+                    "minute": state.attemptsLastMinute(now), "total": state.attemptsThisMeeting, "live": live,
+                    "wire": wire.map { number[$0]! }, "shown": shown, "issued": number.count,
+                ] as [String: Any]
+            ]
+            if let action { line["action"] = action; counts[action, default: 0] += 1 }
+            trace.append(try jsonLine(line))
+        }
+        try log(nil)
+
+        for step in 0..<500 {
+            switch rng.int(in: 0..<12) {
+            case 0...2:
+                let offer = ResearchOffer(query: "topic number \(step)", reason: .term, isCurrent: true, screenText: "")
+                switch state.offer(offer, mode: mode, config: config, now: now) {
+                case .skip: continue
+                case .review: try log("OfferSuggestion")
+                case .search(let request): wire.append(request.id); try log("OfferSearch")
+                }
+            case 3: state.propose("manual \(step)"); try log("Propose")
+            case 4:
+                guard case .reviewing = state.phase else { continue }
+                state.edit("edited \(step)"); try log("Edit")
+            case 5:
+                guard let request = state.submit() else { continue }
+                wire.append(request.id); try log("Submit")
+            case 6, 7:
+                // Any request may answer, including ones the user already left behind.
+                guard !wire.isEmpty else { continue }
+                let id = wire.remove(at: rng.int(in: 0..<wire.count))
+                let isLive = state.request?.id == id
+                XCTAssertEqual(state.complete(id, .empty, model: "m"), isLive)
+                XCTAssertFalse(state.complete(id, .timedOut, model: "m"), "A request answered twice")
+                try log("Respond")
+            case 8: state.dismiss(); try log("Dismiss")
+            case 9: state.contextChanged(); try log("ChangeTarget")
+            case 10:
+                let next = ScreenResearchMode.allCases[rng.int(in: 0..<4)]
+                guard next != mode else { continue }
+                mode = next; state.contextChanged(); try log("SetMode")
+            default:
+                if rng.bool() {
+                    now += 61; try log("MinutePasses")
+                } else {
+                    state.reset(); try log("EndMeeting")
+                }
+            }
+        }
+        XCTAssertEqual(counts.count, 11, "Every action must be exercised: \(counts)")
+        let specs = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("specs/tla/ScreenResearch.cfg")
+        let model = try String(contentsOf: specs, encoding: .utf8)
+            .replacingOccurrences(of: "MaxRequests = 5", with: "MaxRequests = 500")
+        try runEverystateConform(spec: "ScreenResearch", traceLines: trace, config: model)
     }
 }

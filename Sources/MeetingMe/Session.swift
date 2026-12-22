@@ -72,6 +72,8 @@ enum Page: Hashable { case home, documents, settings, history }
             {
                 syncCompanionServer()
             }
+            if settings.screenWatch.targetKind != oldValue.screenWatch.targetKind { screenTargetChanged() }
+            if settings.screenResearch != oldValue.screenResearch { research.contextChanged() }
             if settings.asr == .nemo && oldValue.asr != .nemo { preparation.prepare() }
             if settings.asr != oldValue.asr { prepareMLX() }
             if settings.translator != oldValue.translator
@@ -210,8 +212,21 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var screenInsight: ScreenInsight? { didSet { publishCompanionState() } }
     @Published var slideTimeline = [SlideKeyframe]() { didSet { publishCompanionState() } }
     @Published var availableWindows = [ShareableWindowInfo]()
-    @Published var selectedWindowInfo: ShareableWindowInfo?
-    @Published var selectedScreenRegion: RegionCapture?
+    @Published var selectedWindowInfo: ShareableWindowInfo? {
+        didSet { if selectedWindowInfo?.id != oldValue?.id { screenTargetChanged() } }
+    }
+    @Published var selectedScreenRegion: RegionCapture? { didSet { screenTargetChanged() } }
+    /// False once the presentation has moved past the slide the insight describes.
+    @Published private(set) var screenInsightIsCurrent = true
+    private var insightFrame: VisualFrameFeatures?
+    private var screenTarget = UUID()
+    @Published private(set) var openQuestions = OpenQuestionLog()
+    var answerScreen: (Settings, Prompt, Data, InferenceRequestOptions) async throws -> (String, String) = {
+        try await Models.answer($0, $1, $2, options: $3) { _ in }
+    }
+    lazy var captureScreen: (Settings) async throws -> Data = { [unowned self] in
+        try await self.captureScreenTarget($0)
+    }
     private let screenWatcher = ScreenWatcher()
     private var visualGate = VisualChangeGate()
     private var slideBuffer = SlideTimelineBuffer(capacity: 10)
@@ -233,6 +248,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private var companionStartTask: Task<Void, Never>?
     private var companionStartGeneration = UUID()
     let rag = RAGCoordinator()
+    let research = ScreenResearchController()
     let updater = AppUpdater()
     @Published var detail = false
     @Published var banner = ""
@@ -495,9 +511,50 @@ enum Page: Hashable { case home, documents, settings, history }
         conceptCards = conceptGate.cards
     }
     func researchConcept(_ card: ConceptCard) {
+        guard recording else { return }
+        proposeResearch(card.searchQuery.clean.isEmpty ? card.term : card.searchQuery)
+    }
+
+    // MARK: - Screen research
+
+    /// Shows the query and its destination. Nothing is sent until the user submits it.
+    private func proposeResearch(_ query: String) {
+        guard settings.researchRoute != nil else { return warn(Self.noWebModel(in: lang)) }
+        noteActivity()
+        research.propose(query)
+    }
+
+    func askOpenQuestion(_ question: OpenQuestion) {
         guard recording, !busy else { return }
-        let query = card.searchQuery.clean.isEmpty ? card.term : card.searchQuery.clean
-        ask(.webResearch, overrideQuestion: query, forceWebSearch: true)
+        openQuestions.close([question.id])
+        ask(.chat, overrideQuestion: question.text)
+    }
+
+    func dismissOpenQuestion(_ question: OpenQuestion) { openQuestions.close([question.id]) }
+
+    func submitResearch() {
+        noteActivity()
+        research.submit(settings: settings)
+    }
+
+    private func addResearchReply(_ evidence: ResearchEvidence, _ request: ResearchRequest, _ model: String) {
+        guard let m = meeting else { return }
+        let reply = Reply(
+            question: request.query, answer: evidence.text,
+            model: ResearchLabel.model(model, sourced: !evidence.sources.isEmpty, in: lang),
+            webSources: evidence.sources.isEmpty ? nil : evidence.sources)
+        replies.append(reply)
+        if savingCurrentMeeting { persist { try Store.append(reply, "answers", m) } }
+    }
+
+    private static func noWebModel(in l: AppLanguage) -> String {
+        tr(
+            "没有配置可以联网的模型。请在「设置 → 回答模型」中启用 DeepSeek、Gemini、OpenAI、Anthropic 或 OpenRouter 模型。",
+            en: "No web-search model is configured. Please enable a DeepSeek, Gemini, OpenAI, Anthropic, or OpenRouter model in Settings → Models.",
+            fr: "Aucun modèle compatible recherche web n'est configuré. Active un modèle DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter dans Réglages → Modèles.",
+            es: "No hay ningún modelo con búsqueda web configurado. Activa un modelo de DeepSeek, Gemini, OpenAI, Anthropic u OpenRouter en Ajustes → Modelos.",
+            pt: "Nenhum modelo com pesquisa na web está configurado. Ative um modelo DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter em Ajustes → Modelos.",
+            in: l)
     }
 
     // MARK: - Live Screen Copilot (v2.4.0)
@@ -506,14 +563,46 @@ enum Page: Hashable { case home, documents, settings, history }
         do {
             let list = try await ScreenWatcher.listWindows()
             availableWindows = list
-            if let current = selectedWindowInfo, !list.contains(where: { $0.id == current.id }) {
-                selectedWindowInfo = list.first
-            } else if selectedWindowInfo == nil {
-                selectedWindowInfo = list.first
+            guard let current = selectedWindowInfo else {
+                selectedWindowInfo = ScreenWatcher.frontmost(of: list)
+                return
             }
+            // A closed window is not replaced: another one could show something the user never chose to share.
+            if !list.contains(where: { $0.id == current.id }) { selectedWindowInfo = nil }
         } catch {
             warn(error.localizedDescription)
         }
+    }
+
+    /// Everything learned from the previous target stops being usable, including work still in flight.
+    private func screenTargetChanged() {
+        screenTarget = UUID()
+        screenWatchTask?.cancel(); screenWatchTask = nil; screenWatchTaskID = nil
+        lastCapturedFrame = nil
+        insightFrame = nil
+        screenInsightIsCurrent = false
+        research.contextChanged()
+    }
+
+    private func captureScreenTarget(_ s: Settings) async throws -> Data {
+        switch s.screenWatch.targetKind {
+        case .window:
+            guard let window = selectedWindowInfo else { throw Failure(Self.noScreenTarget(in: lang)) }
+            return try await ScreenShot.captureWindow(window.id, settings: s)
+        case .region:
+            guard let region = selectedScreenRegion else { throw Failure(Self.noScreenTarget(in: lang)) }
+            return try await ScreenShot.capture(s, overlay: region.display, region: region.rect, screen: region.size)
+        case .display:
+            return try await ScreenShot.capture(s, overlay: windows?.panelDisplay ?? CGMainDisplayID())
+        }
+    }
+
+    private static func noScreenTarget(in l: AppLanguage) -> String {
+        tr(
+            "请先选择要分析的窗口或区域。", en: "Choose the window or region to analyze first.",
+            fr: "Choisis d'abord la fenêtre ou la zone à analyser.",
+            es: "Elige primero la ventana o la zona que quieres analizar.",
+            pt: "Escolha primeiro a janela ou a região para analisar.", in: l)
     }
 
     func selectScreenWindow(_ info: ShareableWindowInfo) {
@@ -553,9 +642,8 @@ enum Page: Hashable { case home, documents, settings, history }
     }
 
     func researchScreenInsight() {
-        guard recording, !busy, let insight = screenInsight else { return }
-        let query = insight.searchQuery.clean.isEmpty ? insight.headline : insight.searchQuery.clean
-        ask(.webResearch, overrideQuestion: query, forceWebSearch: true)
+        guard recording, let insight = screenInsight else { return }
+        proposeResearch(insight.searchQuery.clean.isEmpty ? insight.headline : insight.searchQuery)
     }
 
     func askAboutSlide(_ keyframe: SlideKeyframe) {
@@ -657,6 +745,7 @@ enum Page: Hashable { case home, documents, settings, history }
             screenWatchTask?.cancel()
             screenWatchTask = nil
             screenWatchTaskID = nil
+            lastCapturedFrame = nil
             visualGate.markPausedHidden()
             screenWatchPhase = screenWatchLifecycle.phase
             Task { await screenWatcher.stop() }
@@ -698,6 +787,12 @@ enum Page: Hashable { case home, documents, settings, history }
         }
     }
 
+    /// Only a running watcher keeps its last frame up to date; otherwise a new capture is needed.
+    private var streamedFrame: CapturedScreenFrame? {
+        guard screenWatchActive, screenWatchPhase != .error, screenWatchPhase != .pausedHidden else { return nil }
+        return lastCapturedFrame
+    }
+
     func analyzeScreenNow() {
         guard recording else { return }
         noteActivity()
@@ -706,16 +801,18 @@ enum Page: Hashable { case home, documents, settings, history }
             return
         }
         guard !settings.enabledRoutes.isEmpty else { return }
-        if let frame = lastCapturedFrame {
+        if let frame = streamedFrame {
             let lod: ImageDetail = frame.features.isDenseTechnical ? .high : .low
             runScreenAnalysis(frame: frame, lod: lod, forceHelp: true)
             return
         }
         let s = settings
-        let display = windows?.panelDisplay ?? CGMainDisplayID()
         Task {
             do {
-                let jpeg = try await ScreenShot.capture(s, overlay: display)
+                // Picking the default window changes the target, so it has to happen first.
+                if s.screenWatch.targetKind == .window, selectedWindowInfo == nil { await refreshShareableWindows() }
+                let target = screenTarget
+                let jpeg = try await captureScreen(s)
                 guard let image = NSImage(data: jpeg)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                     return
                 }
@@ -727,6 +824,7 @@ enum Page: Hashable { case home, documents, settings, history }
                     features: features,
                     timestamp: ProcessInfo.processInfo.systemUptime
                 )
+                guard self.recording, self.screenTarget == target else { return }
                 self.lastCapturedFrame = frame
                 let lod: ImageDetail = features.isDenseTechnical ? .high : .low
                 self.runScreenAnalysis(frame: frame, lod: lod, forceHelp: true)
@@ -749,9 +847,10 @@ enum Page: Hashable { case home, documents, settings, history }
         }
     }
 
-    private func handleScreenFrame(_ frame: CapturedScreenFrame) {
+    func handleScreenFrame(_ frame: CapturedScreenFrame) {
         guard screenWatchActive, recording, !screenWatchPausedForHide else { return }
         lastCapturedFrame = frame
+        updateInsightFreshness()
         let decision = visualGate.evaluate(
             features: frame.features,
             now: frame.timestamp,
@@ -764,9 +863,16 @@ enum Page: Hashable { case home, documents, settings, history }
         }
     }
 
+    private func updateInsightFreshness() {
+        guard let insightFrame, let visible = lastCapturedFrame?.features else { return }
+        let current = !VisualChangeGate.isDifferentSlide(visible, from: insightFrame)
+        if current != screenInsightIsCurrent { screenInsightIsCurrent = current }
+    }
+
     private func runScreenAnalysis(frame: CapturedScreenFrame, lod: ImageDetail, forceHelp: Bool) {
         let token = generation
         let expectedMeetingID = meeting?.id
+        let target = screenTarget
         let taskID = UUID()
         screenWatchTaskID = taskID
         visualGate.markAnalyzing()
@@ -777,6 +883,7 @@ enum Page: Hashable { case home, documents, settings, history }
         let recent = Array(lines.filter { !Mode.allBothMicSpeakers.contains($0.speaker) }.suffix(12))
         let previousSummary = screenInsight?.headline ?? ""
         let titles = slideBuffer.titles
+        let questions = openQuestions.items
         let watchElapsed = elapsed
         let useLowEffort = s.screenWatch.useLowEffortForWatch
 
@@ -804,6 +911,7 @@ enum Page: Hashable { case home, documents, settings, history }
                     recentTranscript: recent,
                     previousSummary: previousSummary,
                     timelineTitles: titles,
+                    openQuestions: questions,
                     forceHelp: forceHelp
                 )
                 let options = InferenceRequestOptions(
@@ -813,15 +921,18 @@ enum Page: Hashable { case home, documents, settings, history }
                     ephemeral: true,
                     isProactiveWatch: useLowEffort
                 )
-                let (raw, model) = try await Models.answer(
-                    s, prompt, jpeg, webSearch: false, options: options,
-                    onDelta: nil, progress: { _ in }
-                )
+                guard let answer = self?.answerScreen else { return }
+                let (raw, model) = try await answer(s, prompt, jpeg, options)
                 try Task.checkCancellation()
-                guard let self, self.generation == token, self.meeting?.id == expectedMeetingID else { return }
+                guard let self, self.generation == token, self.meeting?.id == expectedMeetingID,
+                    self.screenTarget == target
+                else { return }
                 succeeded = true
                 let fallbackHeadline = tr("屏幕观察", en: "Screen insight", fr: "Aperçu écran", es: "Resumen visual", pt: "Observação da tela", in: self.lang)
-                if let candidate = ScreenInsightCandidate.parse(from: raw, fallbackHeadline: fallbackHeadline) {
+                let reported = ScreenInsightCandidate.decode(from: raw)
+                self.openQuestions.close(reported?.answeredQuestionIDs ?? [])
+                if let candidate = reported?.normalized(fallbackHeadline: fallbackHeadline) {
+                    self.openQuestions.add(candidate.suggestedQuestion)
                     let insight = ScreenInsight(
                         headline: candidate.headline,
                         bullets: candidate.bullets,
@@ -832,6 +943,14 @@ enum Page: Hashable { case home, documents, settings, history }
                         model: model
                     )
                     self.screenInsight = insight
+                    self.insightFrame = frame.features
+                    self.screenInsightIsCurrent = true
+                    self.updateInsightFreshness()
+                    self.research.offer(
+                        ResearchOffer(
+                            query: candidate.searchQuery, reason: candidate.researchReason,
+                            isCurrent: self.screenInsightIsCurrent, screenText: frame.features.ocrText),
+                        settings: self.settings)
                     let firstOCRLine = frame.features.ocrText.split(whereSeparator: \.isNewline).first.map(String.init)?.clean ?? ""
                     let slideTitle = candidate.headline.isEmpty ? (firstOCRLine.isEmpty ? "Slide" : String(firstOCRLine.prefix(60))) : candidate.headline
                     let keyframe = SlideKeyframe(
@@ -992,6 +1111,11 @@ enum Page: Hashable { case home, documents, settings, history }
         if settings.asr.localModel != nil { prepareMLX() }
         if usesHyMTTranslator && HyMTLocal.ready { prepareHyMT() }
         if let d = try? Store.load(Meeting.self, Store.draft) { draft = d }
+        research.documents = { [rag] query, settings in
+            guard let project = settings.ragSelectedProjectID else { return [] }
+            return try await rag.retrieveForChat(question: query, projectID: project, settings: settings).snippets
+        }
+        research.onAnswer = { [weak self] in self?.addResearchReply($0, $1, $2) }
         configureCompanionHandlers()
         refresh()
         if settings.remoteCompanionEnabled {
@@ -1713,6 +1837,7 @@ enum Page: Hashable { case home, documents, settings, history }
         stopScreenWatch()
         _ = screenWatchLifecycle.stopRecording()
         slideBuffer.reset(); slideTimeline = []; screenInsight = nil
+        research.reset(); openQuestions = OpenQuestionLog(); insightFrame = nil
         streamingQuestion = ""; streamingAnswer = ""; streamingModel = ""
         windows?.closePanelMenu()
         resetSilencePrompt()
@@ -1794,13 +1919,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 replies.append(
                     Reply(
                         question: title,
-                        answer: tr(
-                            "没有配置可以联网的模型。请在「设置 → 回答模型」中启用 DeepSeek、Gemini、OpenAI、Anthropic 或 OpenRouter 模型。",
-                            en: "No web-search model is configured. Please enable a DeepSeek, Gemini, OpenAI, Anthropic, or OpenRouter model in Settings → Models.",
-                            fr: "Aucun modèle compatible recherche web n'est configuré. Active un modèle DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter dans Réglages → Modèles.",
-                            es: "No hay ningún modelo con búsqueda web configurado. Activa un modelo de DeepSeek, Gemini, OpenAI, Anthropic u OpenRouter en Ajustes → Modelos.",
-                            pt: "Nenhum modelo com pesquisa na web está configurado. Ative um modelo DeepSeek, Gemini, OpenAI, Anthropic ou OpenRouter em Ajustes → Modelos.",
-                            in: l),
+                        answer: Self.noWebModel(in: l),
                         model: tr("联网搜索", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", pt: "Pesquisa web", in: l)
                     )
                 )
@@ -1856,6 +1975,7 @@ enum Page: Hashable { case home, documents, settings, history }
                         ragSnippets: finalSnippets, now: now
                     )
                 }.value
+                var webSources = [ResearchSource]()
                 var jpeg: Data?
                 if let selection {
                     progress = tr("正在发送框选截图", en: "Capturing selected region...", fr: "Capture de la zone sélectionnée…", es: "Capturando área seleccionada…", in: lang)
@@ -1874,6 +1994,7 @@ enum Page: Hashable { case home, documents, settings, history }
                         ephemeral: true,
                         isProactiveWatch: false
                     ),
+                    onSources: { webSources = $0 },
                     onDelta: { delta in
                         guard self.requestID == token else { return }
                         self.streamingAnswer += delta
@@ -1892,13 +2013,16 @@ enum Page: Hashable { case home, documents, settings, history }
                 )
                 guard requestID == token, meeting?.id == m.id else { return }
                 var tags = [model]
-                if useWebSearch { tags.append(tr("联网", en: "Web", fr: "Web", es: "Web", in: lang)) }
+                if useWebSearch {
+                    tags.append(webSources.isEmpty ? ResearchLabel.unsourced(in: lang) : ResearchLabel.sourced(in: lang))
+                }
                 if !ragSnippets.isEmpty { tags.append("RAG") }
                 let modelLabel = tags.joined(separator: " · ")
                 var reply = Reply(
                     question: title, answer: answer, model: modelLabel, turn: prompt.turn,
                     isSummary: action == .summary,
-                    ragCitations: ragSnippets.isEmpty ? nil : ragSnippets.map(\.citationLabel))
+                    ragCitations: ragSnippets.isEmpty ? nil : ragSnippets.map(\.citationLabel),
+                    webSources: webSources.isEmpty ? nil : webSources)
                 if savingCurrentMeeting, let jpeg {
                     let file = reply.id.uuidString + ".jpg"
                     try jpeg.write(to: m.folder.appendingPathComponent(file), options: .atomic)
