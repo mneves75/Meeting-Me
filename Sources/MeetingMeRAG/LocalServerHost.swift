@@ -321,97 +321,55 @@ public actor LocalServerHost {
     }
 
     public func downloadEmbeddingModel(
-        _ spec: EmbeddingModelSpec,
-        onProgress: (@Sendable (Double, String) -> Void)? = nil
+        _ spec: EmbeddingModelSpec, onProgress: (@Sendable (Double, String) -> Void)? = nil
     ) async throws {
-        guard let urlStr = spec.downloadURL, let url = URL(string: urlStr), let dest = embeddingModelURL(for: spec) else {
-            throw RAGError.invalidConfiguration("Model \(spec.displayName) has no download URL.")
-        }
-        let needRuntime = !isRuntimeInstalled()
-        if needRuntime {
-            try await installRuntime { frac, msg in
-                onProgress?(frac * 0.15, "Step 1/2 · \(msg)")
-            }
-        }
-        try FileManager.default.createDirectory(at: embeddingModelsRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let fileLabel = spec.localFileName ?? spec.displayName
-        let prefix = needRuntime ? "Step 2/2 · " : ""
-        let startFrac = needRuntime ? 0.16 : 0.02
-        onProgress?(startFrac, "\(prefix)Downloading \(fileLabel)...")
-        try await downloadFile(
-            from: url,
-            to: dest,
-            expectedBytes: spec.expectedBytes ?? 0,
-            expectedSHA256: spec.sha256
-        ) { frac, written, total in
-            let byteStr = Self.formatBytePair(written, total)
-            onProgress?(startFrac + frac * (1.0 - startFrac), "\(prefix)Downloading \(fileLabel) · \(byteStr)")
-        }
-        onProgress?(1.0, "Model verified and ready")
+        try await downloadModel(
+            spec.downloadURL, to: embeddingModelURL(for: spec), named: spec.localFileName ?? spec.displayName,
+            bytes: spec.expectedBytes ?? 0, sha256: spec.sha256, onProgress)
     }
 
     public func downloadRerankModel(
-        _ spec: LocalRerankerSpec,
-        onProgress: (@Sendable (Double, String) -> Void)? = nil
+        _ spec: LocalRerankerSpec, onProgress: (@Sendable (Double, String) -> Void)? = nil
     ) async throws {
-        guard let url = URL(string: spec.downloadURL) else {
-            throw RAGError.invalidConfiguration("Invalid download URL for \(spec.displayName).")
-        }
-        let needRuntime = !isRuntimeInstalled()
-        if needRuntime {
-            try await installRuntime { frac, msg in
-                onProgress?(frac * 0.15, "Step 1/2 · \(msg)")
-            }
-        }
-        try FileManager.default.createDirectory(at: rerankModelsRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let dest = rerankModelURL(for: spec)
-        let prefix = needRuntime ? "Step 2/2 · " : ""
-        let startFrac = needRuntime ? 0.16 : 0.02
-        onProgress?(startFrac, "\(prefix)Downloading \(spec.localFileName)...")
-        try await downloadFile(
-            from: url,
-            to: dest,
-            expectedBytes: spec.expectedBytes,
-            expectedSHA256: spec.sha256
-        ) { frac, written, total in
-            let byteStr = Self.formatBytePair(written, total)
-            onProgress?(startFrac + frac * (1.0 - startFrac), "\(prefix)Downloading \(spec.localFileName) · \(byteStr)")
-        }
-        onProgress?(1.0, "Reranker ready")
+        try await downloadModel(
+            spec.downloadURL, to: rerankModelURL(for: spec), named: spec.localFileName, bytes: spec.expectedBytes,
+            sha256: spec.sha256, onProgress)
     }
 
     public func downloadTranslationModel(
-        _ spec: LocalTranslationSpec,
-        onProgress: (@Sendable (Double, String) -> Void)? = nil
+        _ spec: LocalTranslationSpec, onProgress: (@Sendable (Double, String) -> Void)? = nil
     ) async throws {
-        guard let url = URL(string: spec.downloadURL) else {
-            throw RAGError.invalidConfiguration("Invalid download URL for \(spec.displayName).")
+        try await downloadModel(
+            spec.downloadURL, to: translationModelURL(for: spec), named: spec.localFileName, bytes: spec.expectedBytes,
+            sha256: spec.sha256, isInstalled: isTranslationModelInstalled(spec), onProgress)
+    }
+
+    /// Installs the llama-server runtime first when it is missing.
+    private func downloadModel(
+        _ address: String?, to destination: URL?, named name: String, bytes: Int64, sha256: String?,
+        isInstalled: Bool = false, _ onProgress: (@Sendable (Double, String) -> Void)?
+    ) async throws {
+        guard let url = address.flatMap(URL.init(string:)), let destination else {
+            throw RAGError.invalidConfiguration("Invalid download URL for \(name).")
         }
-        let needRuntime = !isRuntimeInstalled()
-        if needRuntime {
-            try await installRuntime { frac, msg in
-                onProgress?(frac * 0.12, "Step 1/2 · \(msg)")
+        var start = 0.02, prefix = ""
+        if !isRuntimeInstalled() {
+            try await installRuntime { fraction, message in onProgress?(fraction * 0.15, "Step 1/2 · \(message)") }
+            start = 0.16
+            prefix = "Step 2/2 · "
+        }
+        if !isInstalled {
+            try FileManager.default.createDirectory(
+                at: destination.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            let label = "\(prefix)Downloading \(name)"
+            onProgress?(start, label + "...")
+            try await downloadFile(from: url, to: destination, expectedBytes: bytes, expectedSHA256: sha256) {
+                [start] fraction, written, total in
+                onProgress?(start + fraction * (1 - start), "\(label) · \(Self.formatBytePair(written, total))")
             }
         }
-        try FileManager.default.createDirectory(at: translationModelsRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let dest = translationModelURL(for: spec)
-        if isTranslationModelInstalled(spec) {
-            onProgress?(1.0, "Translation model ready")
-            return
-        }
-        let prefix = needRuntime ? "Step 2/2 · " : ""
-        let startFrac = needRuntime ? 0.13 : 0.02
-        onProgress?(startFrac, "\(prefix)Downloading \(spec.localFileName)...")
-        try await downloadFile(
-            from: url,
-            to: dest,
-            expectedBytes: spec.expectedBytes,
-            expectedSHA256: spec.sha256
-        ) { frac, written, total in
-            let byteStr = Self.formatBytePair(written, total)
-            onProgress?(startFrac + frac * (1.0 - startFrac), "\(prefix)Downloading \(spec.localFileName) · \(byteStr)")
-        }
-        onProgress?(1.0, "Translation model verified and ready")
+        onProgress?(1.0, "Model verified and ready")
     }
 
     /// Ensures the requested `llama-server` worker slot is running for `modelPath` and returns its base URL.

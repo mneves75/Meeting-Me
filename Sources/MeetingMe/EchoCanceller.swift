@@ -11,7 +11,6 @@ import Foundation
 final class EchoCanceller: @unchecked Sendable {
     static let sampleRate = 16_000
     static let frameSamples = 160  // 10 ms at 16 kHz
-    static let frameBytes = frameSamples * MemoryLayout<Int16>.size
 
     #if canImport(MeetingMeAEC3)
         static let available = true

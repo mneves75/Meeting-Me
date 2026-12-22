@@ -362,7 +362,7 @@ struct History: View {
                     role: .destructive
                 ) {
                     player.stop()
-                    s.removeMeeting(item, trashFiles: trashFiles)
+                    s.removeMeetings([item], trashFiles: trashFiles)
                 }
                 Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", in: l), role: .cancel) {}
             } message: { item in

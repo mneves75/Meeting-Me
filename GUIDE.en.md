@@ -2,9 +2,9 @@
 
 [简体中文](GUIDE.md) · English · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [← Back to README](README.md)
 
-## Floating Chat · v2.7.1 (build 21)
+## Floating Chat · v2.8.0 (build 22)
 
-Open **Floating Chat** in the sidebar or Meeting Me menu. The default is **Codex App Server · `gpt-6.3-astra` · `medium`**; the footer selector switches to any route enabled in **Settings → Models** (local CLI, Ollama/OpenAI-compatible endpoint, OpenAI, Anthropic, Gemini, etc.). Type or paste text and **up to 4 images** with **⌘V** (each becomes a JPEG up to 1,600 px), review the thumbnails and send with **⌘↩**. Quick chips **Explain concept**, **Summarize slide**, and **Translate to PT-BR** fill the prompt. The collapse button turns the panel into a single-row bar; it expands automatically while a reply streams in and returns to the bar when done.
+Open **Floating Chat** in the sidebar or Meeting Me menu. The default is **Codex App Server · `gpt-6.3-astra` · `medium`** (needs Codex 0.179 or later); the footer selector switches to any route enabled in **Settings → Models** (local CLI, Ollama/OpenAI-compatible endpoint, OpenAI, Anthropic, Gemini, etc.). Type or paste text and **up to 4 images** with **⌘V** (each becomes a JPEG up to 1,600 px), review the thumbnails and send with **⌘↩**. Quick chips **Explain concept**, **Summarize slide**, and **Translate to PT-BR** fill the prompt. The collapse button turns the panel into a single-row bar; it expands automatically while a reply streams in and returns to the bar when done.
 
 **Explicit context:** no meeting data is attached by default. **Region**, **Window**, **RAG**, and **Transcript** buttons add context only to the current message, with visible badges: a manual region or window capture, one indexed local RAG project (chat uses Local GGUF embeddings and built-in reranking only), or up to the last 24 transcript lines (max 8,000 characters). Those selections clear after a successful send; captures and documents go to the selected provider only when you choose them. Recent chat keeps up to 10 complete exchanges within 48,000 UTF-8 bytes, is not saved to meeting archives, and requires an authenticated provider. The floating panel can appear in screen shares; no invisibility guarantee.
 

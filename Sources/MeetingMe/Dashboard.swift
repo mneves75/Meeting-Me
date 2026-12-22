@@ -152,11 +152,13 @@ struct Home: View {
                                 ? tr("会议进行中", en: "Meeting in Progress", fr: "Réunion en cours", es: "Reunión en curso", in: l)
                                 : tr("准备会议", en: "Ready to Meet", fr: "Préparer la réunion", es: "Preparar reunión", in: l)
                         ).font(.system(size: 26, weight: .semibold))
-                        Text(
-                            s.recording
-                                ? clockText(s.elapsed)
-                                : tr("选择要录制的声音，按需补充背景资料。", en: "Choose audio sources and optionally add background notes.", fr: "Choisis les sources audio et ajoute des notes de contexte si besoin.", es: "Elige las fuentes de audio y añade notas de contexto si lo deseas.", in: l)
-                        ).foregroundStyle(.secondary)
+                        Group {
+                            if s.recording {
+                                MeetingClock(meters: s.meters)
+                            } else {
+                                Text(tr("选择要录制的声音，按需补充背景资料。", en: "Choose audio sources and optionally add background notes.", fr: "Choisis les sources audio et ajoute des notes de contexte si besoin.", es: "Elige las fuentes de audio y añade notas de contexto si lo deseas.", pt: "Escolha as fontes de áudio e, se quiser, adicione notas de contexto.", in: l))
+                            }
+                        }.foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button {
@@ -257,7 +259,7 @@ struct Home: View {
                     MeetingRAGSetupBar(s: s)
                 }
                 if s.recording {
-                    ForEach(s.settings.mode.sources, id: \.self) { Meter(s: s, src: $0) }
+                    ForEach(s.settings.mode.sources, id: \.self) { Meter(meters: s.meters, src: $0, lang: s.lang) }
                     ContextEditor(s: s, live: true)
                 } else {
                     TextField(tr("会议名称（留空按日期命名）", en: "Meeting title (leave blank to use date)", fr: "Titre de la réunion (vide = date)", es: "Título de la reunión (vacío = fecha)", in: l), text: $s.draft.title).textFieldStyle(.roundedBorder).controlSize(
@@ -335,15 +337,16 @@ struct ContextEditor: View {
     }
 }
 struct Meter: View {
-    @ObservedObject var s: Session
+    @ObservedObject var meters: Meters
     let src: Source
+    let lang: AppLanguage
     var body: some View {
-        let l = s.lang
+        let level = meters.levels[src] ?? 0
         HStack {
-            Label(src.label(in: l), systemImage: src == .mic ? "mic" : "speaker.wave.2").frame(
+            Label(src.label(in: lang), systemImage: src == .mic ? "mic" : "speaker.wave.2").frame(
                 width: 112, alignment: .leading)
-            ProgressView(value: s.levels[src] ?? 0).tint(.jade)
-            Text("\(Int((s.levels[src] ?? 0)*100))%").monospacedDigit().frame(width: 44, alignment: .trailing)
+            ProgressView(value: level).tint(.jade)
+            Text("\(Int((level * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
         }
     }
 }

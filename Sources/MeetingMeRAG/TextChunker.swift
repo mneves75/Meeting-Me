@@ -313,25 +313,22 @@ public enum TextChunker {
         return chunks
     }
 
+    /// Cuts at the first sentence end in the second half of each piece, or else between words. Only a single word
+    /// longer than half a piece is ever cut.
     private static func splitOversizedParagraph(_ para: String, maxChars: Int) -> [String] {
         let sentenceBoundaries: Set<Character> = [".", "!", "?", "。", "！", "？", ";", "；", "\n"]
+        let size = max(1, maxChars)
         var units = [String]()
-        var current = ""
-        for ch in para {
-            current.append(ch)
-            if sentenceBoundaries.contains(ch) && current.count >= maxChars / 2 {
-                let piece = current.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !piece.isEmpty { units.append(piece) }
-                current = ""
-            } else if current.count >= maxChars {
-                let piece = current.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !piece.isEmpty { units.append(piece) }
-                current = ""
-            }
+        var rest = para[...]
+        while let limit = rest.index(rest.startIndex, offsetBy: size, limitedBy: rest.endIndex), limit < rest.endIndex {
+            let half = rest[rest.index(rest.startIndex, offsetBy: max(1, size / 2))..<limit]
+            let cut =
+                half.firstIndex(where: sentenceBoundaries.contains).map(rest.index(after:))
+                ?? half.lastIndex(where: \.isWhitespace) ?? limit
+            units.append(String(rest[..<cut]))
+            rest = rest[cut...]
         }
-        let rem = current.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !rem.isEmpty { units.append(rem) }
-        return units
+        return (units + [String(rest)]).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
     private static func overlapTail(of text: String, maxChars: Int) -> String {
@@ -354,8 +351,11 @@ public enum TextChunker {
         maxChars: Int,
         overlapLines: Int
     ) -> [ExtractedSection] {
-        let lines = code.components(separatedBy: "\n")
-        guard !lines.isEmpty else { return [] }
+        // A minified file can be one line of any length.
+        let numbered = code.components(separatedBy: "\n").enumerated().flatMap { index, line in
+            (line.count > maxChars ? splitOversizedParagraph(line, maxChars: maxChars) : [line]).map { (index + 1, $0) }
+        }
+        let numbers = numbered.map(\.0), lines = numbered.map(\.1)
         var sections = [ExtractedSection]()
         var startIdx = 0
         while startIdx < lines.count {
@@ -375,7 +375,7 @@ public enum TextChunker {
             if endIdx == startIdx { endIdx += 1 }
             let slice = lines[startIdx..<endIdx].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             if !slice.isEmpty {
-                sections.append(ExtractedSection(locator: "L\(startIdx + 1)–L\(endIdx)", text: slice))
+                sections.append(ExtractedSection(locator: "L\(numbers[startIdx])–L\(numbers[endIdx - 1])", text: slice))
             }
             if endIdx >= lines.count { break }
             startIdx = max(startIdx + 1, endIdx - overlapLines)

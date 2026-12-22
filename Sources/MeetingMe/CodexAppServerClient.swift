@@ -3,11 +3,15 @@ import Foundation
 
 /// Persistent stdio JSON-RPC client for `codex app-server --listen stdio://`.
 /// Uses ChatGPT subscription auth via `CODEX_HOME` (auto-resolved via `~/bin/codex-auto home`).
-/// Security invariants: ephemeral threads, empty 0700 sandbox cwd, read-only sandboxPolicy,
-/// approvalPolicy="never", 0600 temp images deleted in `defer`, unconditional denial of incoming
-/// approval requests, and strict child + descendant cleanup via `StdioJSONLTransport`.
+/// Security invariants: a new thread per question that Codex confirms is isolated (no tools, servers, hooks or
+/// personal instructions), empty 0700 sandbox cwd, read-only sandboxPolicy, approvalPolicy="never", 0600 temp
+/// images deleted in `defer`, unconditional denial of incoming approval requests, and strict child + descendant
+/// cleanup via `StdioJSONLTransport`.
 final class CodexAppServerClient: @unchecked Sendable {
     typealias LaunchSpecProvider = @Sendable (Settings) throws -> (spec: CLILaunchSpec, codexHome: String?)
+
+    /// Everything else Codex can report (commands, files, servers, searches, agents) is an action.
+    private static let textItems: Set = ["userMessage", "agentMessage", "reasoning", "plan", "contextCompaction"]
 
     private let lock = NSLock()
     private let requestGate = AsyncSerialGate()
@@ -130,12 +134,30 @@ final class CodexAppServerClient: @unchecked Sendable {
                     "approvalPolicy": "never",
                     "baseInstructions": prompt.system,
                     "cwd": sandbox.path,
-                    "ephemeral": options.ephemeral,
+                    "developerInstructions": "",
+                    "environments": [String](),
+                    "ephemeral": true,
+                    "isolatedDynamicTools": true,
                     "model": cleanModel,
                     "sandbox": "read-only",
                 ]
             )
             try Task.checkCancellation()
+            // The read-only sandbox alone lets the model read any file and use the user's servers without asking.
+            // Older versions ignore the flag and keep every tool, so only Codex's own confirmation counts.
+            guard threadResult["isolatedDynamicTools"] as? Bool == true else {
+                self.stopSync()
+                throw Failure(
+                    tr(
+                        "此版本的 Codex 无法关闭其工具，因此问题未发送。请将 Codex 更新到 0.179 或更高版本。",
+                        en: "This Codex version cannot turn its tools off, so the question was not sent. Update Codex to 0.179 or later.",
+                        fr: "Cette version de Codex ne peut pas désactiver ses outils, la question n’a donc pas été envoyée. Mets Codex à jour vers la version 0.179 ou ultérieure.",
+                        es: "Esta versión de Codex no puede desactivar sus herramientas, así que la pregunta no se envió. Actualiza Codex a la versión 0.179 o posterior.",
+                        pt: "Esta versão do Codex não consegue desligar as próprias ferramentas, por isso a pergunta não foi enviada. Atualize o Codex para a versão 0.179 ou mais recente.",
+                        in: settings.resolvedLanguage
+                    )
+                )
+            }
             let threadId = (((threadResult["thread"] as? JSON)?["id"] as? String) ?? (threadResult["threadId"] as? String) ?? "").clean
             guard !threadId.isEmpty else { throw Failure("Codex App Server returned no thread ID.") }
 
@@ -239,7 +261,11 @@ final class CodexAppServerClient: @unchecked Sendable {
         )
         do {
             _ = try await sendRPC(
-                method: "initialize", params: ["clientInfo": ["name": "meeting-me", "version": "2.7.1"]])
+                method: "initialize",
+                params: [
+                    "clientInfo": ["name": "meeting-me", "version": "2.8.0"],
+                    "capabilities": ["experimentalApi": true],
+                ])
             transport.sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": JSON()])
             transport.markReady()
         } catch {
@@ -287,6 +313,15 @@ final class CodexAppServerClient: @unchecked Sendable {
                 return turn.onDelta
             }
             if let cb { Task { @MainActor in cb(delta) } }
+
+        case "item/started", "item/completed":
+            guard let type = (params["item"] as? JSON)?["type"] as? String, !Self.textItems.contains(type),
+                let token = lock.withLock({ activeTurn?.token })
+            else { return }
+            finishActiveTurn(
+                expectedToken: token,
+                result: .failure(Failure("Codex used a tool (\(type)) in an isolated thread. Its answer was discarded.")))
+            stopSync()
 
         case "turn/completed":
             let turnObj = (params["turn"] as? JSON) ?? [:]

@@ -31,7 +31,7 @@ if local {
         .target(
             name: "FluidAudio", dependencies: ["FastClusterWrapper", "MachTaskSelfWrapper"],
             path: src + "/FluidAudio", exclude: ["ASR/Parakeet/Unified/benchmark.md"],
-            resources: [.process("TTS/LuxTts/G2p/Resources")], swiftSettings: [.unsafeFlags(["-suppress-warnings"])]
+            swiftSettings: [.unsafeFlags(["-suppress-warnings"])]
         ),
     ]
 }

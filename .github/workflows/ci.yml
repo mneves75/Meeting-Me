@@ -5,57 +5,62 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  EVERYSTATE_URL: https://github.com/mattzcarey/everystate/releases/download/v0.4.13/everystate-darwin-arm64.tar.gz
+  EVERYSTATE_SHA256: 007c7ecf51531580a227f0f8521ed36103b04bd64941be615057389d8305fb40
+
 jobs:
-  verify:
+  models-and-lint:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Select newest Xcode (Swift 6.2+)
-        run: |
-          newest=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
-          if [[ -n "$newest" ]]; then
-            echo "Selecting $newest"
-            sudo xcode-select -s "$newest/Contents/Developer"
-          fi
-          swift --version
-          xcodebuild -version
-
-      - name: Cache SwiftPM build artifacts
-        uses: actions/cache@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: |
-            .build/checkouts
-            .build/repositories
-            .build/artifacts
-            .build/arm64-apple-macosx/debug/ModuleCache
-          key: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Sources/**/*.swift', 'Tests/**/*.swift') }}
-          restore-keys: |
-            spm-${{ runner.os }}-
+          persist-credentials: false
 
       - name: Install everystate
         run: |
-          if ! command -v everystate >/dev/null 2>&1; then
-            brew install mattzcarey/tap/everystate
-          fi
-          everystate --version
+          mkdir -p "$RUNNER_TEMP/everystate"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/everystate.tar.gz" "$EVERYSTATE_URL"
+          echo "$EVERYSTATE_SHA256  $RUNNER_TEMP/everystate.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/everystate.tar.gz" -C "$RUNNER_TEMP/everystate"
+          dirname "$(find "$RUNNER_TEMP/everystate" -type f -name everystate)" >> "$GITHUB_PATH"
 
-      - name: Run TLA+ formal model checks (everystate)
+      - name: Check every TLA+ model and every deliberate fault
         run: ./init.sh --tla
 
-      - name: Lint and compile check
+      - name: Lint
         run: ./init.sh --lint
+
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select the newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$newest/Contents/Developer"
+          swift --version
+
+      - name: Build
+        run: swift build --build-tests
 
       - name: Initialize the system Python used by timed HTTP and CLI fixtures
         run: /usr/bin/python3 -I -c 'import http.server, json, pathlib'
 
-      - name: Run Swift test suite in parallel
-        run: swift test --parallel --num-workers 2
+      - name: Test
+        run: scripts/test.py --skip-build --slowest 5
 
-      - name: Exercise AppKit window transitions with isolated settings
-        run: MEETING_ME_PREVIEW="$(mktemp -d)" swift test --skip-build --filter PanelWindowTests
+      - name: Exercise real windows
+        run: scripts/test.py --skip-build --windows

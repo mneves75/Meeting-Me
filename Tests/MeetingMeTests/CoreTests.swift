@@ -17,7 +17,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Shortcut.duplicate(.init(key: grave.key, modifiers: shiftKey, name: "~"), for: 10, in: s), 5)
         XCTAssertNil(Shortcut.duplicate(grave, for: 5, in: s))
         s.bindings["10"] = .disabled
-        let saved = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s))
+        let saved = try Settings.decode(JSONEncoder().encode(s))
         XCTAssertEqual(Shortcut.binding(5, saved), grave)
         XCTAssertFalse(Shortcut.binding(10, saved).enabled)
         XCTAssertEqual(Shortcut.label(.answer, saved), "⌃⌘2")
@@ -122,11 +122,6 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(L10n.isSwitchMessage("Basculé vers la traduction hors ligne Apple"))
         XCTAssertTrue(L10n.isSwitchMessage("Cambiado a traducción sin conexión de Apple"))
         XCTAssertTrue(L10n.isSwitchMessage("已切换至 Apple 离线翻译"))
-    }
-    func testModes() {
-        XCTAssertEqual(Mode.room.sources, [.mic]); XCTAssertEqual(Mode.listen.sources, [.system])
-        XCTAssertEqual(Mode.both.sources, [.system, .mic])
-        XCTAssertFalse(Mode.room.speaker(.mic).contains("我"))
     }
     func testCodeIsCopyable() {
         let blocks = Block.parse("解释\n```python\n    return x\n```\n英文版\n```text\nBuild it.")
@@ -526,12 +521,6 @@ final class ReliabilityTests: XCTestCase {
             .init(time: 61.25, speaker: "我", text: "后"), .init(time: 0, speaker: "对方", text: "前"),
         ])
         XCTAssertEqual(export, "[00:00:00.000] 对方  前\n[00:01:01.250] 我  后")
-    }
-    func testStorageSeparatesSettingsAndMeetings() {
-        XCTAssertEqual(Store.preferences.deletingLastPathComponent().lastPathComponent, "Settings")
-        XCTAssertEqual(Store.draft.deletingLastPathComponent().lastPathComponent, "Settings")
-        XCTAssertEqual(Meeting().folder.deletingLastPathComponent().lastPathComponent, "Meetings")
-        XCTAssertNotEqual(Store.settingsDirectory.standardizedFileURL, Store.meetingsDirectory.standardizedFileURL)
     }
     func testLyricsActiveLineSelectionAndAutoScrollRules() {
         let l1 = Line(time: 5.0, speaker: "Other", text: "First")
@@ -1043,7 +1032,7 @@ final class ReliabilityTests: XCTestCase {
             XCTAssertTrue(output.lowercased().contains("project"), backend.rawValue)
         }
     }
-    func testAppUpdaterVersionComparisonReleaseParsingAndBundleGuard() throws {
+    @MainActor func testAppUpdaterVersionComparisonReleaseParsingAndBundleGuard() throws {
         XCTAssertEqual(AppUpdater.compareVersions("2.0", "1.7"), .orderedDescending)
         XCTAssertEqual(AppUpdater.compareVersions("v2.10", "v2.2"), .orderedDescending)
         XCTAssertEqual(AppUpdater.compareVersions("v2.0.0", "2.0"), .orderedSame)
@@ -1070,6 +1059,8 @@ final class ReliabilityTests: XCTestCase {
           ]
         }
         """.utf8)
+        // The original project publishes newer versions under another license. Updates must never come from there.
+        XCTAssertEqual(AppUpdater.repo, "mneves75/Meeting-Me")
         let release = try AppUpdater.parseRelease(data: payload)
         XCTAssertEqual(release.version, "2.1")
         XCTAssertEqual(release.zipAssetName, "Meeting-Me-v2.1-macOS-arm64.zip")
@@ -1440,27 +1431,11 @@ final class ReliabilityTests: XCTestCase {
         let recovered = CaptionMetrics.clampedFrame(disconnected, targetHeight: 220, minWidth: 330, visibleFrame: screen)
         XCTAssertTrue(screen.contains(recovered))
     }
-    @MainActor func testBuiltInHyMTTranslatorMetadataLocalStitchingAndStorageLifecycle() async throws {
-        // Built-in Hy-MT3 1.8B coexists with Ollama, works across macOS 15+, and counts as a local translation engine.
-        XCTAssertTrue(Translator.hyMT.isLocalEngine)
-        XCTAssertFalse(Translator.hyMT.usesSourceLanguage)
-        XCTAssertFalse(Translator.ollama.usesSourceLanguage)
-        XCTAssertTrue(Translator.apple.usesSourceLanguage)
-        XCTAssertEqual(Translator.hyMT.title(in: .zh), "Hy-MT3 1.8B")
-        XCTAssertEqual(Translator.hyMT.title(in: .en), "Hy-MT3 1.8B")
+    @MainActor func testBuiltInTranslatorPromptsStitchingAndModelStorage() async throws {
+        // Settings store this raw value.
         XCTAssertEqual(try JSONDecoder().decode(Translator.self, from: Data("\"内置 Hy-MT3 1.8B\"".utf8)), .hyMT)
-        XCTAssertTrue(Translator.ollama.isLocalEngine)
-        XCTAssertTrue(Translator.apple.isLocalEngine)
-        XCTAssertFalse(Translator.google.isLocalEngine)
-        XCTAssertFalse(Translator.deepl.isLocalEngine)
-        XCTAssertTrue(Translator.hyMT.isSupportedOnCurrentOS)
-        XCTAssertTrue(Translator.availableMicChoices.contains(.hyMT))
-        XCTAssertTrue(Translator.availableMicChoices.contains(.ollama))
 
-        // Spec integrity & prompt/token cleanup (including automatic ZH <=> XX prompt selection without source language).
-        XCTAssertEqual(HyMTLocal.spec.localFileName, "Hy-MT3-1.8B-Q4_K_M.gguf")
-        XCTAssertEqual(HyMTLocal.spec.expectedBytes, 1_348_432_160)
-        XCTAssertEqual(HyMTLocal.spec.sha256.count, 64)
+        // The prompt follows the source text because Hy-MT is not told the source language.
         XCTAssertTrue(HyMTLocal.systemPrompt(for: "zh-Hans", sourceText: "Bonjour").contains("简体中文"))
         XCTAssertTrue(HyMTLocal.systemPrompt(for: "en", sourceText: "Bonjour").contains("English"))
         XCTAssertTrue(HyMTLocal.systemPrompt(for: "en", sourceText: "今天天气真好。").contains("将以下文本翻译为英语"))

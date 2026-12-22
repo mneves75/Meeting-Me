@@ -7,6 +7,7 @@ private final class MockEmbeddingClient: EmbeddingClientProtocol, @unchecked Sen
     private let lock = NSLock()
     var callCount = 0
     var failQueries = false
+    var onEmbed: (([String]) throws -> Void)?
     let dim: Int
 
     init(dim: Int = 16) {
@@ -25,6 +26,7 @@ private final class MockEmbeddingClient: EmbeddingClientProtocol, @unchecked Sen
         if shouldFail {
             throw RAGError.embeddingFailed("Simulated network outage")
         }
+        try onEmbed?(texts)
         return texts.map { Self.deterministicVector(for: $0, dim: dim) }
     }
 
@@ -298,6 +300,39 @@ final class MeetingMeRAGTests: XCTestCase {
         )
         XCTAssertFalse(retrieved.snippets.isEmpty)
         XCTAssertTrue(retrieved.snippets.allSatisfy { $0.sourceName != "Current Standup" })
+
+        // A removed meeting leaves the index of every model, not only the one in use.
+        let other = EmbeddingModelSpec(backend: .localGGUF, modelId: "test-n", displayName: "Other", dimensions: 16)
+        _ = try await engine.syncMeetings([past, active], spec: other, credentials: RAGCredentials())
+        let unreadable = engine.indexer.modelManifestURL(for: spec.spaceKey)
+        try Data("{}".utf8).write(to: unreadable)
+        let broken = engine.indexer.meetingsDatabaseURL(spaceKey: "broken")
+        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try engine.deleteMeetings(["meeting-past"]), "a failure must be reported")
+        for model in [spec, other] {
+            XCTAssertEqual(engine.meetingsStatus(spec: model).meetingCount, 1, model.modelId)
+        }
+    }
+
+    /// The user removes meetings while a sync waits for the embedding service.
+    func testMeetingRemovedDuringSyncStaysOutOfTheIndex() async throws {
+        let embed = MockEmbeddingClient()
+        let engine = RAGEngine(embeddingRoot: tempDir.appendingPathComponent("Embedding"), embeddingClient: embed)
+        let spec = EmbeddingModelSpec(backend: .localGGUF, modelId: "race", displayName: "Race", dimensions: 16)
+        let meetings = ["in-flight", "waiting", "kept"].map {
+            MeetingDocumentInput(
+                id: $0, title: $0, date: Date(), summary: "Notes of \($0)", transcript: [], contentHash: $0
+            )
+        }
+        var sent = [String]()
+        embed.onEmbed = { texts in
+            if sent.isEmpty { try engine.deleteMeetings(["in-flight", "waiting"]) }
+            sent += texts
+        }
+        let status = try await engine.syncMeetings(meetings, spec: spec, credentials: RAGCredentials())
+        XCTAssertEqual(status.meetingCount, 1)
+        XCTAssertFalse(sent.contains { $0.contains("waiting") }, "a removed meeting must not reach the service")
+        XCTAssertTrue(sent.contains { $0.contains("kept") })
     }
 
     func testRerankTimeoutCircuitBreakerAndWireParsers() async throws {
@@ -451,5 +486,64 @@ final class MeetingMeRAGTests: XCTestCase {
         let p2 = String(repeating: "B", count: 950) + "TAIL_MARKER_END"
         let chunks = TextChunker.splitTextWindowed(p1 + "\n\n" + p2, targetChars: 800, maxChars: 1000, overlapChars: 180)
         XCTAssertTrue(chunks.contains { $0.contains("TAIL_MARKER_END") })
+    }
+
+    private func repeatableRandom(_ seed: Int) -> (Range<Int>) -> Int {
+        var state = UInt64(seed)
+        return { range in
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return range.lowerBound + Int((state >> 33) % UInt64(range.count))
+        }
+    }
+
+    /// Text the index drops cannot be found, and an oversized chunk is cut by the embedding model.
+    func testChunksKeepEveryWordInOrderWithinTheLimit() {
+        for seed in 1...60 {
+            let random = repeatableRandom(seed)
+            let separators = [" ", " ", " ", ". ", "\n", "\n\n", "? ", "\n    ", "\n# Heading\n", "\n```\n"]
+            let words = (0..<random(1..<400)).map { "w\($0)" + String(repeating: "x", count: random(0..<12)) }
+            let text = words.map { $0 + separators[random(0..<separators.count)] }.joined()
+            let target = random(80..<300), limit = target + random(20..<200), overlap = random(0..<60)
+            for (markdown, code) in [(true, false), (false, true), (false, false)] {
+                let chunks = TextChunker.chunkDocument(
+                    sourceId: "s", sourceName: "s", sections: [ExtractedSection(locator: "", text: text)],
+                    isMarkdown: markdown, isCode: code, targetChars: target, maxChars: limit, overlapChars: overlap)
+                let kind = "seed \(seed) markdown \(markdown) code \(code)"
+                XCTAssertEqual(chunks.map(\.chunkIndex), Array(chunks.indices), kind)
+                for chunk in chunks {
+                    XCTAssertLessThanOrEqual(chunk.text.count, limit + chunk.locator.count + 1, kind)
+                }
+                var next = 0
+                for word in chunks.flatMap({ $0.text.split { $0.isWhitespace || ".?".contains($0) } })
+                where next < words.count && word == words[next] { next += 1 }
+                XCTAssertEqual(next, words.count, "\(kind): lost or cut \(next < words.count ? words[next] : "")")
+            }
+        }
+    }
+
+    func testMeetingChunksKeepEveryLineInOrder() {
+        for seed in 1...60 {
+            let random = repeatableRandom(seed)
+            let lines = (0..<random(1..<80)).map { index in
+                MeetingTranscriptEntry(
+                    time: Double(index), speaker: random(0..<2) == 0 ? "A" : "B",
+                    text: "line\(index)" + String(repeating: " word", count: random(0..<60)) + (random(0..<3) == 0 ? "?" : "."))
+            }
+            let chunks = TextChunker.chunkMeeting(
+                MeetingDocumentInput(
+                    id: "m", title: "M", date: Date(timeIntervalSince1970: 0), summary: nil, transcript: lines,
+                    contentHash: ""), targetChars: 400, maxChars: 600)
+            let kept = chunks.flatMap { $0.text.split(separator: "\n") }.map(String.init)
+            var next = 0
+            for line in kept where next < lines.count && line.hasSuffix(": " + lines[next].text) { next += 1 }
+            XCTAssertEqual(next, lines.count, "seed \(seed) lost line \(next)")
+            for (question, answer) in zip(lines, lines.dropFirst())
+            where question.text.hasSuffix("?") && question.speaker != answer.speaker
+                && question.text.count + answer.text.count < 360 {
+                XCTAssertTrue(
+                    chunks.contains { $0.text.contains(question.text + "\n") && $0.text.contains(answer.text) },
+                    "seed \(seed) split a question from its answer")
+            }
+        }
     }
 }

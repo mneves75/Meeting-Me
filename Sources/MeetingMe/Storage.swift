@@ -6,12 +6,17 @@ enum Store {
     static let root: URL = {
         #if DEBUG
             if AudioCheck.enabled { return AudioCheck.scratch }
-            if let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"]
-                ?? ProcessInfo.processInfo.environment["MEETING_ME_SHOWCASE"]
-            {
+            if let dir = ProcessInfo.processInfo.environment["MEETING_ME_PREVIEW"] {
                 return URL(fileURLWithPath: dir).appendingPathComponent("sandbox")
             }
         #endif
+        // Unit tests build live sessions, which persist on every change. Not DEBUG-only: optimized test
+        // builds must not reach the user's meetings either.
+        if NSClassFromString("XCTestCase") != nil {
+            atexit { try? FileManager.default.removeItem(at: Store.root) }
+            return FileManager.default.temporaryDirectory
+                .appendingPathComponent("meeting-me-tests-\(getpid())", isDirectory: true)
+        }
         return URL.documentsDirectory.appendingPathComponent("Meeting Me", isDirectory: true)
     }()
     static func prepare(_ url: URL) throws {
@@ -31,13 +36,7 @@ enum Store {
     static var preferences: URL { settingsDirectory.appendingPathComponent("settings.json") }
     static var draft: URL { settingsDirectory.appendingPathComponent("draft.json") }
     static func settings() throws -> Settings {
-        var defaults = try object(JSONEncoder().encode(Settings()))
-        let saved = try object(Data(contentsOf: preferences))
-        defaults.merge(saved) { _, value in value }
-        if saved["normalIcon"] == nil, saved["activityIcon"] as? Bool == true {
-            defaults["normalIcon"] = DockIcon.activity.rawValue
-        }
-        var decoded = try JSONDecoder().decode(Settings.self, from: encoded(defaults))
+        var decoded = try Settings.decode(Data(contentsOf: preferences))
         decoded.normalizeForPlatform()
         if decoded.asr.isOnlineService && !decoded.enabledOnlineASR.contains(decoded.asr) {
             decoded.enabledOnlineASR.append(decoded.asr)

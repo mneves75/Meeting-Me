@@ -34,9 +34,6 @@ import MeetingMeRAG
     @Published var pendingOnlineConfirmation: (project: RAGProject, preview: FolderScanPreview)?
 
     private var activeTask: Task<Void, Never>?
-    #if DEBUG
-        private var showcaseLocked = false
-    #endif
 
     var isBusy: Bool { !busyLabel.isEmpty }
 
@@ -80,9 +77,6 @@ import MeetingMeRAG
         }
 
         Task {
-            #if DEBUG
-                if showcaseLocked { return }
-            #endif
             let rt = await engine.serverHost.isRuntimeInstalled()
             var embSet = Set<String>()
             for m in RAGCatalog.localEmbeddingModels {
@@ -308,19 +302,6 @@ import MeetingMeRAG
         }
     }
 
-    func renameProject(_ project: RAGProject, newName: String, settings: Settings) {
-        let cleaned = newName.clean
-        guard !cleaned.isEmpty else { return }
-        var updated = project
-        updated.name = cleaned
-        do {
-            try engine.updateProject(updated)
-            refresh(settings: settings)
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
     func deleteProject(_ project: RAGProject, settings: inout Settings) {
         error = ""
         do {
@@ -410,6 +391,10 @@ import MeetingMeRAG
         }
     }
 
+    func forgetMeetings(_ ids: Set<UUID>) {
+        do { try engine.deleteMeetings(Set(ids.map(\.uuidString))) } catch { self.error = error.localizedDescription }
+    }
+
     func syncPastMeetings(settings: Settings, activeMeetingID: UUID? = nil, quiet: Bool = false) {
         guard !isBusy || quiet else { return }
         if !quiet {
@@ -471,31 +456,41 @@ import MeetingMeRAG
     }
 
     func downloadLocalEmbedding(_ spec: EmbeddingModelSpec, settings: Settings) {
+        let done = tr("本地模型已校验并安装完成", en: "Local model verified and installed", fr: "Modèle local vérifié et installé", es: "Modelo local verificado e instalado", pt: "Modelo local verificado e instalado", in: settings.resolvedLanguage)
+        download(spec.modelId, spec.displayName, done: done, settings) { [engine] progress in
+            try await engine.serverHost.downloadEmbeddingModel(spec, onProgress: progress)
+        }
+    }
+
+    private func download(
+        _ id: String, _ name: String, done: String, _ settings: Settings,
+        _ work: @escaping (@escaping @Sendable (Double, String) -> Void) async throws -> Void
+    ) {
         guard !isBusy else { return }
         error = ""
         notice = ""
-        downloadingModelID = spec.modelId
-        busyLabel = tr("正在准备下载 ", en: "Preparing download: ", fr: "Préparation : ", es: "Preparando descarga: ", in: settings.resolvedLanguage) + spec.displayName
+        downloadingModelID = id
+        busyLabel = tr("正在准备下载 ", en: "Preparing download: ", fr: "Préparation : ", es: "Preparando descarga: ", pt: "Preparando download: ", in: settings.resolvedLanguage) + name
         progressFraction = 0
         activeTask = Task { [weak self] in
             guard let self else { return }
             defer {
-                self.downloadingModelID = nil
-                self.busyLabel = ""
-                self.progressFraction = nil
-                self.activeTask = nil
-                self.refresh(settings: settings)
+                downloadingModelID = nil
+                busyLabel = ""
+                progressFraction = nil
+                activeTask = nil
+                refresh(settings: settings)
             }
             do {
-                try await self.engine.serverHost.downloadEmbeddingModel(spec) { [weak self] frac, msg in
+                try await work { [weak self] fraction, message in
                     Task { @MainActor in
-                        self?.progressFraction = frac
-                        self?.busyLabel = msg
+                        self?.progressFraction = fraction
+                        self?.busyLabel = message
                     }
                 }
-                self.notice = tr("本地模型已校验并安装完成", en: "Local model verified and installed", fr: "Modèle local vérifié et installé", es: "Modelo local verificado e instalado", in: settings.resolvedLanguage)
+                notice = done
             } catch is CancellationError {
-                self.notice = tr("已取消下载", en: "Download cancelled", fr: "Téléchargement annulé", es: "Descarga cancelada", in: settings.resolvedLanguage)
+                notice = tr("已取消下载", en: "Download cancelled", fr: "Téléchargement annulé", es: "Descarga cancelada", pt: "Download cancelado", in: settings.resolvedLanguage)
             } catch {
                 self.error = error.localizedDescription
             }
@@ -515,34 +510,9 @@ import MeetingMeRAG
     }
 
     func downloadLocalReranker(_ spec: LocalRerankerSpec, settings: Settings) {
-        guard !isBusy else { return }
-        error = ""
-        notice = ""
-        downloadingModelID = spec.id
-        busyLabel = tr("正在准备下载 ", en: "Preparing download: ", fr: "Préparation : ", es: "Preparando descarga: ", in: settings.resolvedLanguage) + spec.displayName
-        progressFraction = 0
-        activeTask = Task { [weak self] in
-            guard let self else { return }
-            defer {
-                self.downloadingModelID = nil
-                self.busyLabel = ""
-                self.progressFraction = nil
-                self.activeTask = nil
-                self.refresh(settings: settings)
-            }
-            do {
-                try await self.engine.serverHost.downloadRerankModel(spec) { [weak self] frac, msg in
-                    Task { @MainActor in
-                        self?.progressFraction = frac
-                        self?.busyLabel = msg
-                    }
-                }
-                self.notice = tr("本地精排模型已安装完成", en: "Local reranker installed", fr: "Reranker local installé", es: "Reranker local instalado", in: settings.resolvedLanguage)
-            } catch is CancellationError {
-                self.notice = tr("已取消下载", en: "Download cancelled", fr: "Téléchargement annulé", es: "Descarga cancelada", in: settings.resolvedLanguage)
-            } catch {
-                self.error = error.localizedDescription
-            }
+        let done = tr("本地精排模型已安装完成", en: "Local reranker installed", fr: "Reranker local installé", es: "Reranker local instalado", pt: "Reordenador local instalado", in: settings.resolvedLanguage)
+        download(spec.id, spec.displayName, done: done, settings) { [engine] progress in
+            try await engine.serverHost.downloadRerankModel(spec, onProgress: progress)
         }
     }
 
@@ -554,16 +524,6 @@ import MeetingMeRAG
                 refresh(settings: settings)
             } catch {
                 self.error = error.localizedDescription
-            }
-        }
-    }
-
-    func refreshOllamaModels(baseURL: String) {
-        Task {
-            do {
-                ollamaModels = try await UniversalEmbeddingClient.listOllamaModels(baseURL: baseURL)
-            } catch {
-                ollamaModels = []
             }
         }
     }
@@ -685,23 +645,4 @@ import MeetingMeRAG
         }
         return out
     }
-
-    #if DEBUG
-        func applyShowcaseState(
-            runtimeInstalled: Bool,
-            installedLocalEmbeddings: Set<String>,
-            installedLocalRerankers: Set<String>,
-            testQuery: String,
-            testSummary: String,
-            testSnippets: [RAGSnippet]
-        ) {
-            self.showcaseLocked = true
-            self.runtimeInstalled = runtimeInstalled
-            self.installedLocalEmbeddings = installedLocalEmbeddings
-            self.installedLocalRerankers = installedLocalRerankers
-            self.testQuery = testQuery
-            self.testSummary = testSummary
-            self.testSnippets = testSnippets
-        }
-    #endif
 }

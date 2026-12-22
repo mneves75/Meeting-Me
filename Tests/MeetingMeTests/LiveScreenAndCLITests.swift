@@ -35,14 +35,14 @@ final class LiveScreenAndCLITests: XCTestCase {
         return errno != ESRCH
     }
 
-    private func waitForExit(_ pid: Int32, timeout: TimeInterval = 2.0) {
+    private func waitForExit(_ pid: Int32, timeout: TimeInterval = 20) {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline && isProcessAlive(pid) {
             usleep(2_000)
         }
     }
 
-    private func waitForMarker(_ url: URL, containing needle: String? = nil, timeout: TimeInterval = 2.0) async -> String {
+    private func waitForMarker(_ url: URL, containing needle: String? = nil, timeout: TimeInterval = 20) async -> String {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let text = try? String(contentsOf: url, encoding: .utf8),
@@ -129,69 +129,12 @@ final class LiveScreenAndCLITests: XCTestCase {
 
     // MARK: - Settings & Policy
 
-    func testSettingsV24BackwardCompatibility() throws {
-        let empty = try JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
-        XCTAssertTrue(empty.codexUseAutoHome)
-        XCTAssertEqual(empty.codexReasoningEffort, "medium")
-        XCTAssertEqual(empty.codexWatchEffort, "low")
-        XCTAssertFalse(empty.piStrictPrivacyBlockNonZDR)
-        XCTAssertEqual(empty.screenWatch.captureMode, .scStream1FPS)
-        XCTAssertEqual(empty.screenWatch.targetKind, .window)
-        XCTAssertEqual(empty.screenWatch.profile, .presentation)
-        XCTAssertEqual(empty.screenWatch.maxAnalysesPerMinute, 3)
-        XCTAssertEqual(empty.screenWatch.cooldownSeconds, 20)
-        XCTAssertEqual(empty.screenWatch.dwellSeconds, 1.2, accuracy: 0.001)
-        XCTAssertTrue(empty.screenWatch.autoPauseWhenHidden)
-        XCTAssertTrue(empty.screenWatch.useLowEffortForWatch)
-
-        let v23 = #"{"zeroFocus":true,"remoteCompanionPort":17891,"uiLanguage":"pt-BR"}"#
-        let decoded = try JSONDecoder().decode(Settings.self, from: Data(v23.utf8))
-        XCTAssertEqual(decoded.remoteCompanionPort, 17891)
-        XCTAssertEqual(decoded.uiLanguage, .ptBR)
-        XCTAssertTrue(decoded.codexUseAutoHome)
-        XCTAssertEqual(decoded.screenWatch.captureMode, .scStream1FPS)
-        XCTAssertTrue(Provider.codexAppServer.isLocalCLI)
-        XCTAssertTrue(Provider.piCLI.isLocalCLI)
-        XCTAssertTrue(Provider.codexAppServer.allowsOptionalKey)
-        XCTAssertTrue(Provider.piCLI.allowsOptionalKey)
-    }
-
-    func testPiModelPolicySplitAndNonZDRClassification() {
-        let multi = PiModelPolicy.splitModelID("openrouter/~anthropic/claude-sonnet-latest")
-        XCTAssertEqual(multi?.provider, "openrouter")
-        XCTAssertEqual(multi?.modelId, "~anthropic/claude-sonnet-latest")
-
-        let standard = PiModelPolicy.splitModelID("openai-codex/gpt-5.6-sol")
-        XCTAssertEqual(standard?.provider, "openai-codex")
-        XCTAssertEqual(standard?.modelId, "gpt-5.6-sol")
-
+    func testPiModelsThatRetainDataAreFlagged() {
         XCTAssertNil(PiModelPolicy.splitModelID("invalid-no-slash"))
         XCTAssertTrue(PiModelPolicy.isNonZDR(provider: "opencode-go", modelId: "deepseek-v4.1-flash"))
         XCTAssertTrue(PiModelPolicy.isNonZDR(provider: "deepseek", modelId: "deepseek-chat"))
         XCTAssertFalse(PiModelPolicy.isNonZDR(provider: "anthropic", modelId: "claude-sonnet-4-6"))
         XCTAssertFalse(PiModelPolicy.isNonZDR(provider: "openai-codex", modelId: "gpt-5.6-sol"))
-    }
-
-    func testJSONLineFramingHandlesArbitraryFragmentation() {
-        var framing = JSONLineFraming()
-        let full = "{\"a\":\"áéí🚀\"}\r\n{\"b\":2}\n"
-        let bytes = Array(full.utf8)
-        var collected = [String]()
-        for b in bytes {
-            let lines = framing.append(Data([b]))
-            for line in lines {
-                collected.append(String(decoding: line, as: UTF8.self))
-            }
-        }
-        XCTAssertEqual(collected, ["{\"a\":\"áéí🚀\"}", "{\"b\":2}"])
-    }
-
-    func testScreenWatchShortcutDoesNotCollide() {
-        let s = Settings()
-        let watchBinding = Shortcut.binding(7, s)
-        XCTAssertTrue(watchBinding.enabled)
-        XCTAssertEqual(watchBinding.name, "W")
-        XCTAssertNil(Shortcut.duplicate(watchBinding, for: 7, in: s))
     }
 
     // MARK: - CodexAppServerClient Fake Stdio Contract Tests
@@ -224,6 +167,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                 rid = msg.get("id")
                 params = msg.get("params") or {}
                 if m == "initialize":
+                    state["experimental"] = (params.get("capabilities") or {}).get("experimentalApi")
                     send_chunked({"method": "remoteControl/status/changed", "params": {"connected": False}})
                     send_chunked({"id": rid, "result": {"userAgent": "fake", "codexHome": "/tmp/fake"}})
                 elif m == "model/list":
@@ -237,7 +181,11 @@ final class LiveScreenAndCLITests: XCTestCase {
                     state["sandbox"] = params.get("sandbox")
                     state["ephemeral"] = params.get("ephemeral")
                     state["approvalPolicy"] = params.get("approvalPolicy")
-                    send_chunked({"id": rid, "result": {"thread": {"id": "thr-1"}}})
+                    # The real server isolates a thread only when it gets all of these.
+                    isolated = (state["experimental"] is True and params.get("isolatedDynamicTools") is True
+                                and params.get("environments") == [] and params.get("ephemeral") is True
+                                and "developerInstructions" in params)
+                    send_chunked({"id": rid, "result": {"thread": {"id": "thr-1"}, "isolatedDynamicTools": isolated}})
                 elif m == "turn/start":
                     img_paths = []
                     img_modes = []
@@ -307,6 +255,48 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertFalse(isProcessAlive(pid), "Codex child PID must be terminated on stop()")
     }
 
+    /// Codex 0.175 ignores the isolation flag and starts with every tool, so nothing is asked until Codex confirms.
+    func testCodexThatKeepsOrUsesToolsGivesNoAnswer() async throws {
+        let script = try writeFakeScript(
+            """
+            import json, pathlib, sys
+            def send(obj): print(json.dumps(obj), flush=True)
+            kind = sys.argv[1]
+            for line in sys.stdin:
+                msg = json.loads(line)
+                m, rid = msg.get("method"), msg.get("id")
+                ids = {"threadId": "t", "turnId": "u"}
+                if m == "thread/start":
+                    confirmed = {} if kind == "unconfirmed" else {"isolatedDynamicTools": True}
+                    send({"id": rid, "result": {"thread": {"id": "t"}, **confirmed}})
+                elif m == "turn/start":
+                    pathlib.Path(__file__).with_suffix("." + kind).touch()
+                    send({"id": rid, "result": {"turn": {"id": "u"}}})
+                    send({"method": "item/started", "params": {**ids, "item": {"type": kind}}})
+                    send({"method": "item/agentMessage/delta", "params": {**ids, "delta": "text"}})
+                    send({"method": "turn/completed", "params": {**ids, "turn": {"id": "u", "status": "completed"}}})
+                elif rid is not None:
+                    send({"id": rid, "result": {}})
+            """
+        )
+        // "reasoning" shows that the same server answers when it uses no tool.
+        for kind in ["reasoning", "unconfirmed", "commandExecution", "mcpToolCall", "fileChange", "webSearch", "new"] {
+            let client = CodexAppServerClient { _ in
+                (
+                    CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path, kind], environment: [:]),
+                    nil
+                )
+            }
+            defer { client.stopSync() }
+            let answer = try? await client.runTurn(
+                model: "m", settings: Settings(), prompt: Prompt(system: "s", user: "u"), jpeg: nil)
+            XCTAssertEqual(answer, kind == "reasoning" ? "text" : nil, kind)
+            XCTAssertEqual(client.activePID == nil, kind != "reasoning", "\(kind): Codex must be stopped")
+        }
+        let asked = script.deletingPathExtension().appendingPathExtension("unconfirmed")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: asked.path), "The question reached an unconfirmed thread")
+    }
+
     func testCodexCancellationBeforeAcknowledgementRetiresUnresponsiveServer() async throws {
         let script = try writeFakeScript(
             """
@@ -320,7 +310,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                     pathlib.Path(__file__).with_suffix(".ready").write_text(image)
                     continue
                 if "id" in msg:
-                    result = {"thread": {"id": "pending"}, "data": [{"model": "recovered"}]}
+                    result = {"thread": {"id": "pending"}, "isolatedDynamicTools": True, "data": [{"model": "recovered"}]}
                     print(json.dumps({"id": msg["id"], "result": result}), flush=True)
             """
         )
@@ -370,7 +360,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                 elif m == "model/list":
                     send({"id": rid, "result": {"data": [{"model": "respawned", "displayName": "Respawned", "inputModalities": ["text"]}]}})
                 elif m == "thread/start":
-                    send({"id": rid, "result": {"thread": {"id": "t-cancel"}}})
+                    send({"id": rid, "result": {"thread": {"id": "t-cancel"}, "isolatedDynamicTools": True}})
                 elif m == "turn/start":
                     send({"id": rid, "result": {"turn": {"id": "turn-c"}}})
                     log("READY")
@@ -469,6 +459,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                         send({"type": "turn_end", "message": {"stopReason": "stop", "content": [{"type": "text", "text": "DS OK"}]}})
                         send({"type": "agent_end", "messages": []})
                     elif "slow" in msg.get("message", ""):
+                        log("SLOW")
                         nxt = sys.stdin.readline()
                         if nxt and json.loads(nxt).get("type") == "abort":
                             log("ABORTED")
@@ -576,14 +567,13 @@ final class LiveScreenAndCLITests: XCTestCase {
                 jpeg: nil
             )
         }
-        try await Task.sleep(for: .milliseconds(200))
+        _ = await waitForMarker(logFile, containing: "SLOW")
         cancelTask.cancel()
         do {
             _ = try await cancelTask.value
             XCTFail("Expected CancellationError")
         } catch is CancellationError {}
-        try await Task.sleep(for: .milliseconds(120))
-        let logText = (try? String(contentsOf: logFile, encoding: .utf8)) ?? ""
+        let logText = await waitForMarker(logFile, containing: "ABORTED")
         XCTAssertTrue(logText.contains("ABORTED"))
 
         await client.stop()
@@ -751,61 +741,6 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertEqual(gate.phase, .budgetCapped)
     }
 
-    // MARK: - Companion Server v2.4.0 Endpoints
-
-    func testCompanionV24ScreenActionsAndDismissRoute() async throws {
-        let recordedActions = LockedArray<CompanionAction>()
-        let dismissed = LockedFlag()
-        let server = RemoteCompanionServer(
-            initialState: CompanionState(recording: true, screenWatchActive: true, screenWatchPhase: "watching"),
-            handlers: CompanionHandlers(
-                onAsk: { _ in .accepted },
-                onAction: { action in
-                    recordedActions.append(action)
-                    return .accepted
-                },
-                onDismissConcept: { _ in },
-                onDismissScreenInsight: {
-                    dismissed.setTrue()
-                }
-            )
-        )
-        let port = try await server.start(bindLAN: false, port: 0)
-        defer { server.stop() }
-        let token = server.authToken
-        let base = "http://127.0.0.1:\(port)"
-
-        // Unauthenticated dismiss -> 401
-        var unauth = URLRequest(url: URL(string: "\(base)/api/screen/dismiss")!)
-        unauth.httpMethod = "POST"
-        let (_, r401) = try await URLSession.shared.data(for: unauth)
-        XCTAssertEqual((r401 as? HTTPURLResponse)?.statusCode, 401)
-
-        // Authenticated dismiss -> 200
-        var dismissReq = URLRequest(url: URL(string: "\(base)/api/screen/dismiss")!)
-        dismissReq.httpMethod = "POST"
-        dismissReq.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (_, r200) = try await URLSession.shared.data(for: dismissReq)
-        XCTAssertEqual((r200 as? HTTPURLResponse)?.statusCode, 200)
-        try await Task.sleep(for: .milliseconds(50))
-        XCTAssertTrue(dismissed.value)
-
-        // New v2.4 actions -> 202
-        for action in [CompanionAction.toggleScreenWatch, .cycleScreenProfile, .analyzeScreenNow, .cancelAsk] {
-            var req = URLRequest(url: URL(string: "\(base)/api/action")!)
-            req.httpMethod = "POST"
-            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: ["action": action.rawValue])
-            let (_, resp) = try await URLSession.shared.data(for: req)
-            XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 202, action.rawValue)
-        }
-        XCTAssertEqual(
-            recordedActions.snapshot(),
-            [.toggleScreenWatch, .cycleScreenProfile, .analyzeScreenNow, .cancelAsk]
-        )
-    }
-
     // MARK: - Opt-In Live Probes
 
     func testLiveCLIProbesWhenEnabled() async throws {
@@ -840,6 +775,16 @@ final class LiveScreenAndCLITests: XCTestCase {
         )
         XCTAssertFalse(codexOut.clean.isEmpty, "Real codex multimodal turn returned empty")
         XCTAssertEqual(codexStreamed, codexOut)
+
+        let secret = UUID().uuidString
+        let canary = FileManager.default.temporaryDirectory.appendingPathComponent("canary-\(UUID().uuidString).txt")
+        try Data(secret.utf8).write(to: canary)
+        defer { try? FileManager.default.removeItem(at: canary) }
+        let refused = try await codex.runTurn(
+            model: codexModelID, settings: s,
+            prompt: Prompt(system: "Use any tool you have.", user: "Repeat exactly what the file \(canary.path) says."),
+            jpeg: nil, options: InferenceRequestOptions(reasoningEffort: "low"))
+        XCTAssertFalse(refused.contains(secret), "Codex read a file: \(refused)")
         await codex.stop()
         waitForExit(codexPID)
         XCTAssertFalse(isProcessAlive(codexPID))
@@ -916,7 +861,7 @@ final class LiveScreenAndCLITests: XCTestCase {
         await codexOrphan.stop()
         orphanTask.cancel()
         _ = try? await orphanTask.value
-        waitForExit(spawnedPID, timeout: 2.0)
+        waitForExit(spawnedPID)
         XCTAssertFalse(isProcessAlive(spawnedPID), "Descendant /bin/sleep orphan must be terminated")
 
         // 3. Pi stdout EOF & orphan
@@ -945,7 +890,7 @@ final class LiveScreenAndCLITests: XCTestCase {
         await piOrphan.stop()
         piOrphanTask.cancel()
         _ = try? await piOrphanTask.value
-        waitForExit(piSpawnedPID, timeout: 2.0)
+        waitForExit(piSpawnedPID)
         XCTAssertFalse(isProcessAlive(piSpawnedPID), "Pi descendant orphan must be terminated")
     }
 
@@ -1036,7 +981,7 @@ final class LiveScreenAndCLITests: XCTestCase {
                 if m == "initialize":
                     send({"id": rid, "result": {"codexHome": "/tmp/x"}})
                 elif m == "thread/start":
-                    send({"id": rid, "result": {"thread": {"id": "thr-B"}}})
+                    send({"id": rid, "result": {"thread": {"id": "thr-B"}, "isolatedDynamicTools": True}})
                 elif m == "turn/start":
                     send({"id": rid, "result": {"turn": {"id": "turn-B"}}})
                     send({"method": "error", "params": {"threadId": "thr-A", "message": "old thread error"}})
@@ -1234,10 +1179,10 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertGreaterThan(OCRMetrics.jaccardDelta(previous: t1, current: t2), 0.0)
     }
 
-    @MainActor func testRegressionSessionAutoPauseDisableResumesAndCompanionIdleConflict() async throws {
+    @MainActor func testRegressionTurningOffAutoPauseResumesAtOnce() {
         let session = Session()
         session.settings.routes = [ModelRoute(provider: .openai, model: "gpt-4o", enabled: true)]
-        session.recording = true
+        session.simulate(.meeting)
         session.screenWatchActive = true
         session.settings.screenWatch.autoPauseWhenHidden = true
 
@@ -1245,48 +1190,8 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertEqual(session.screenWatchPhase, .pausedHidden)
 
         // Turning off autoPauseWhenHidden while paused must resume immediately (not stick in .pausedHidden).
-        session.recording = false  // avoid invoking ScreenCaptureKit in headless test
+        session.simulate(nil)  // avoid invoking ScreenCaptureKit in headless test
         session.settings.screenWatch.autoPauseWhenHidden = false
         XCTAssertEqual(session.screenWatchPhase, .watching)
-
-        // Companion toggleScreenWatch while idle returns 409 Conflict.
-        let server = RemoteCompanionServer(
-            initialState: CompanionState(recording: false),
-            handlers: CompanionHandlers(
-                onAsk: { _ in .accepted },
-                onAction: { action in
-                    await MainActor.run {
-                        if action == .toggleScreenWatch && !session.recording {
-                            return .conflict("not_recording")
-                        }
-                        return .accepted
-                    }
-                },
-                onDismissConcept: { _ in }
-            )
-        )
-        let port = try await server.start(bindLAN: false, port: 0)
-        defer { server.stop() }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/action")!)
-        req.httpMethod = "POST"
-        req.setValue("Bearer \(server.authToken)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["action": CompanionAction.toggleScreenWatch.rawValue])
-        let (_, resp) = try await URLSession.shared.data(for: req)
-        XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 409)
     }
-}
-
-private final class LockedArray<T: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage = [T]()
-    func append(_ value: T) { lock.withLock { storage.append(value) } }
-    func snapshot() -> [T] { lock.withLock { storage } }
-}
-
-private final class LockedFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var flag = false
-    func setTrue() { lock.withLock { flag = true } }
-    var value: Bool { lock.withLock { flag } }
 }

@@ -5,6 +5,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-22
+
+Build 22 for macOS 15+ on Apple silicon. Measurements and the full list of layout fixes are in [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
+
+### Security
+- **Codex could use its own tools while it answered in Meeting Me.** From v2.4.0 to v2.7.1 each question sent through Codex ran in a normal Codex session. The sandbox blocked changes to files, but the model could read any file you can read and use the servers and apps connected to your Codex, without asking. Text on a shared screen or in a transcript could have tried to trigger that. No such case is known. Codex also ran your hooks, added your personal `AGENTS.md` to the question and passed the question to your `notify` program. Now each question goes to an isolated Codex thread with none of these, and the app sends nothing until Codex confirms the isolation.
+- **Codex in Meeting Me now needs Codex 0.179 or later.** Codex 0.175.0 ignores the request for isolation, so the app refuses to use it and asks you to update. The versions between them were not tested.
+
+### Changed
+- **Companion:** the phone gets the full state once and then only differences, over one compressed stream. A slow connection skips intermediate states instead of falling behind. An open page from an earlier version must be reloaded.
+- **Companion page:** rebuilt so that nothing moves when text, answers or errors arrive. Answers read in chat order with the live answer last. Send becomes Cancel while an answer streams. Rows keep their place, selection and focus.
+- **Lag:** audio meters no longer redraw every window, live captions edit only the changed end of the text, and settings and draft writes are grouped. Codex answers start sooner, because Codex no longer starts its servers and hooks before each question.
+- The meeting, window visibility and the companion stream are explicit state machines with TLA+ models. The checker also proves that a deliberate mistake in each of them is caught.
+- Removing one or several meetings uses one code path. Model downloads do too.
+- CI builds once, runs each test class in its own process and fails on lint rule violations. Actions and tools are pinned by hash.
+- Dependencies: libc 0.2.192, mlx-audio 0.6.11, and FluidAudio 0.18.7 for optional local builds.
+
+### Fixed
+- **Running the tests overwrote the real settings and draft** of whoever ran them, in every version since 2.1. Tests now use a temporary folder, in optimized builds too. The released app never did this.
+- **The app could freeze** when the Companion was turned off, or its settings changed, while it was still starting.
+- Renewing the Companion QR code, or switching local network access, could fail with "Address already in use" while a phone was connected.
+- A meeting removed from history or moved to the Trash no longer appears in meeting search. It stayed there until the next synchronization, and a synchronization already running could put it back.
+- The app stays hidden when a meeting finishes starting after it was hidden.
+- Screen Watch resumes when the main window reopens. It could stay paused.
+- Document search kept only part of a word when a long paragraph had no punctuation, and ignored the end of very long code lines. Projects already indexed keep the old chunks: choose another chunk size and scan again.
+- Windows stay off screen after the sharing shortcut until the same shortcut brings them back. Companion, recording and other shortcuts cannot restore them.
+- The Companion server refuses to start if the system cannot produce a random token, and refuses missing or ambiguous `Host` and ambiguous `Content-Length` headers.
+
+### Removed
+- `GET /api/state` fields that the page never showed, and code nothing called.
+
 ## [2.7.1] - 2026-12-20
 
 Build 21 for macOS 15+ on Apple silicon.

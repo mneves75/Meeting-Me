@@ -26,16 +26,18 @@ Uma confirmação tardia já podia gerar uma interrupção na versão anterior. 
 | C5 · Barra compacta | `testCompactBarExpandsWhileStreaming` recolhe para 66 pt, expande durante o streaming e volta a 66 pt; o teste sintético verifica que Gravando, RAG, Transcrição e o botão de parar continuam visíveis na barra compacta | O layout não oculta estado de gravação nem contexto ativo; erro mantém o painel expandido; o painel continua podendo aparecer em capturas |
 | C6 · Recorte de transcrição | `testTranscriptExcerptLimitsAndOrdering` verifica ordem cronológica, últimas 24 linhas, limite de 8.000 caracteres e truncamento seguro | Só as linhas recentes selecionadas entram no contexto explícito |
 | C7 · RAG local no chat | `RAGCoordinator.retrieveForChat` recusa embeddings online e Ollama arbitrário antes de recuperar e força rerank embutido; a interface desabilita o menu RAG fora de Local GGUF; validação também ocorre no envio e na raiz do painel | O chat não envia trechos a um reranker online nem usa embedding online; o teste de contexto usa carregador injetado e o motor RAG tem 12 testes próprios |
+| C8 · Codex sem ferramentas | `testCodexThatKeepsOrUsesToolsGivesNoAnswer` simula um Codex que ignora o isolamento e outro que tenta usar uma ferramenta; o teste real opcional pede ao Codex um arquivo fora do app | Nenhuma pergunta sai antes da confirmação do isolamento; qualquer ação encerra o processo e descarta a resposta; o Codex real não leu o arquivo |
 
 ## Reprodução
 
 Use um Mac com sessão gráfica e Xcode compatível. Crie um diretório vazio exclusivo e defina a variável de ambiente `MEETING_ME_PREVIEW` com seu caminho absoluto. O código de depuração usa a subpasta `sandbox` para as preferências e reuniões. Não use uma pasta com dados pessoais.
 
 ```sh
-MEETING_ME_CHAT_PREVIEW="$MEETING_ME_PREVIEW/chat.png" swift test --filter ChatTests
-swift test --filter 'LiveScreenAndCLITests.test.*Codex'
+MEETING_ME_CHAT_PREVIEW="$MEETING_ME_PREVIEW/chat.png" scripts/test.py ChatTests
+scripts/test.py LiveScreenAndCLITests
 MEETING_ME_CHAT_LIVE=1 swift test --filter ChatTests/testLiveChatWhenEnabled
-swift test
+MEETING_ME_LIVE_CLI_PROBES=1 scripts/test.py LiveScreenAndCLITests
+scripts/test.py
 ./init.sh --tla
 ```
 

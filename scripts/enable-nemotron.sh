@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-rev=503b4bd1bbf7220882de39fe8ae6716aae4132da
+rev=a4a2679591e9c9c2fa73c417f60c5cdc1930bdfb
 repo=${1:-"$PWD/.build/fluid-source"}
 if [[ ! -d "$repo/.git" ]]; then
   git init -q "$repo"
