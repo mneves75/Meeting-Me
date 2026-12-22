@@ -40,13 +40,15 @@ install_uv_if_missing() {
     echo "[UV_DOWNLOAD_FAILED] Failed to download uv from GitHub Releases ($archive)." >&2
     exit 2
   fi
-  if curl --retry 2 --connect-timeout 15 -fsSL "$sha_url" -o "$tmp/uv.sha256"; then
-    expected="$(awk '{print $1}' "$tmp/uv.sha256")"
-    actual="$(shasum -a 256 "$tmp/uv.tar.gz" | awk '{print $1}')"
-    if [[ -n "$expected" && "$expected" != "$actual" ]]; then
-      echo "[CHECKSUM_FAILED] uv SHA-256 verification failed." >&2
-      exit 3
-    fi
+  if ! curl --retry 2 --connect-timeout 15 -fsSL "$sha_url" -o "$tmp/uv.sha256"; then
+    echo "[UV_DOWNLOAD_FAILED] Failed to download the uv checksum from GitHub Releases ($sha_url)." >&2
+    exit 2
+  fi
+  expected="$(awk '{print $1}' "$tmp/uv.sha256")"
+  actual="$(shasum -a 256 "$tmp/uv.tar.gz" | awk '{print $1}')"
+  if [[ "$expected" != "$actual" ]]; then
+    echo "[CHECKSUM_FAILED] uv SHA-256 verification failed." >&2
+    exit 3
   fi
   tar -xzf "$tmp/uv.tar.gz" -C "$tmp"
   found_uv="$(find "$tmp" -type f -name uv | head -n 1)"
