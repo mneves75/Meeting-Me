@@ -33,16 +33,16 @@ struct DocumentsView: View {
                     }
                 }
                 .alert(
-                    tr("删除项目及向量数据库？", en: "Delete Project and Vector Database?", fr: "Supprimer le projet et sa base vectorielle ?", es: "¿Eliminar proyecto y base vectorial?", in: l),
+                    tr("删除项目及向量数据库？", en: "Delete Project and Vector Database?", fr: "Supprimer le projet et sa base vectorielle ?", es: "¿Eliminar proyecto y base vectorial?", pt: "Excluir projeto e banco de dados vetorial?", in: l),
                     isPresented: Binding(get: { projectToDelete != nil }, set: { if !$0 { projectToDelete = nil } })
                 ) {
-                    Button(tr("删除", en: "Delete", fr: "Supprimer", es: "Eliminar", in: l), role: .destructive) {
+                    Button(tr("删除", en: "Delete", fr: "Supprimer", es: "Eliminar", pt: "Excluir", in: l), role: .destructive) {
                         if let p = projectToDelete {
                             coordinator.deleteProject(p, settings: &s.settings)
                             projectToDelete = nil
                         }
                     }
-                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", in: l), role: .cancel) {
+                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l), role: .cancel) {
                         projectToDelete = nil
                     }
                 } message: {
@@ -51,19 +51,20 @@ struct DocumentsView: View {
                         en: "This removes \"\(projectToDelete?.name ?? "")\" and its vector databases across all models. Your original files are untouched.",
                         fr: "Supprime « \(projectToDelete?.name ?? "") » et ses bases vectorielles pour tous les modèles. Tes fichiers d'origine restent intacts.",
                         es: "Elimina «\(projectToDelete?.name ?? "")» y sus bases vectoriales en todos los modelos. Tus archivos originales no se tocan.",
+                        pt: "Isso remove “\(projectToDelete?.name ?? "")” e seus bancos de dados vetoriais em todos os modelos. Os arquivos originais serão mantidos.",
                         in: l))
                 }
                 .alert(
-                    tr("清理旧模型向量数据库？", en: "Remove Unused Model Index?", fr: "Supprimer l'index de cet ancien modèle ?", es: "¿Eliminar índice del modelo anterior?", in: l),
+                    tr("清理旧模型向量数据库？", en: "Remove Unused Model Index?", fr: "Supprimer l'index de cet ancien modèle ?", es: "¿Eliminar índice del modelo anterior?", pt: "Remover índice de modelo sem uso?", in: l),
                     isPresented: Binding(get: { spaceToDelete != nil }, set: { if !$0 { spaceToDelete = nil } })
                 ) {
-                    Button(tr("删除", en: "Delete", fr: "Supprimer", es: "Eliminar", in: l), role: .destructive) {
+                    Button(tr("删除", en: "Delete", fr: "Supprimer", es: "Eliminar", pt: "Excluir", in: l), role: .destructive) {
                         if let sp = spaceToDelete {
                             coordinator.deleteModelSpace(sp.spaceKey, settings: s.settings)
                             spaceToDelete = nil
                         }
                     }
-                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", in: l), role: .cancel) {
+                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l), role: .cancel) {
                         spaceToDelete = nil
                     }
                 } message: {
@@ -78,10 +79,10 @@ struct DocumentsView: View {
             Image(systemName: "books.vertical.circle.fill")
                 .font(.system(size: 50))
                 .foregroundStyle(Color.jade)
-            Text(tr("文档知识库（RAG）", en: "Document Knowledge Base (RAG)", fr: "Base documentaire (RAG)", es: "Base documental (RAG)", in: l))
+            Text(tr("文档知识库（RAG）", en: "Document Knowledge Base (RAG)", fr: "Base documentaire (RAG)", es: "Base documental (RAG)", pt: "Base de conhecimento de documentos (RAG)", in: l))
                 .font(.title2.bold())
             Toggle(
-                tr("启用 RAG 知识库", en: "Enable RAG Knowledge Base", fr: "Activer RAG", es: "Activar RAG", in: l),
+                tr("启用 RAG 知识库", en: "Enable RAG Knowledge Base", fr: "Activer RAG", es: "Activar RAG", pt: "Ativar base de conhecimento RAG", in: l),
                 isOn: $s.settings.ragModuleEnabled
             )
             .toggleStyle(.switch)
@@ -115,14 +116,14 @@ struct DocumentsView: View {
                 try? Store.prepare(Store.embeddingDirectory)
                 NSWorkspace.shared.open(Store.embeddingDirectory)
             } label: {
-                Label(tr("Embedding 目录", en: "Embedding Folder", fr: "Dossier Embedding", es: "Carpeta Embedding", in: l), systemImage: "folder")
+                Label(tr("Embedding 目录", en: "Embedding Folder", fr: "Dossier Embedding", es: "Carpeta Embedding", pt: "Pasta de embeddings", in: l), systemImage: "folder")
             }
             Button {
                 coordinator.refresh(settings: s.settings, scanChanges: true)
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
-            .help(tr("检测变动并刷新", en: "Check changes & refresh", fr: "Vérifier et actualiser", es: "Comprobar cambios", in: l))
+            .help(tr("检测变动并刷新", en: "Check changes & refresh", fr: "Vérifier et actualiser", es: "Comprobar cambios", pt: "Verificar alterações e atualizar", in: l))
         }
     }
 
@@ -180,7 +181,7 @@ struct DocumentsView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("向量模型", en: "Embedding Model", fr: "Modèle Embedding", es: "Modelo Embedding", in: l))
+                    Text(tr("向量模型", en: "Embedding Model", fr: "Modèle Embedding", es: "Modelo Embedding", pt: "Modelo de embeddings", in: l))
                         .font(.headline)
                     HStack(spacing: 8) {
                         Text(active.backend.displayName)
@@ -193,7 +194,7 @@ struct DocumentsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         Text("·")
                             .foregroundStyle(.secondary)
-                        Text(tr("切片 \(s.settings.ragChunking.clampedTarget) 字", en: "Chunk \(s.settings.ragChunking.clampedTarget)", fr: "Bloc \(s.settings.ragChunking.clampedTarget)", es: "Bloque \(s.settings.ragChunking.clampedTarget)", in: l))
+                        Text(tr("切片 \(s.settings.ragChunking.clampedTarget) 字", en: "Chunk \(s.settings.ragChunking.clampedTarget)", fr: "Bloc \(s.settings.ragChunking.clampedTarget)", es: "Bloque \(s.settings.ragChunking.clampedTarget)", pt: "Trecho de \(s.settings.ragChunking.clampedTarget)", in: l))
                             .font(.caption).foregroundStyle(.secondary)
                         Text("·")
                             .foregroundStyle(.secondary)
@@ -202,7 +203,7 @@ struct DocumentsView: View {
                     }
                 }
                 Spacer()
-                Button(tr("模型与精排", en: "Models & Rerank", fr: "Modèles & Rerank", es: "Modelos y Rerank", in: l)) {
+                Button(tr("模型与精排", en: "Models & Rerank", fr: "Modèles & Rerank", es: "Modelos y Rerank", pt: "Modelos e reclassificação", in: l)) {
                     showingModelSheet = true
                 }.buttonStyle(.borderedProminent).tint(.jade)
             }
@@ -210,26 +211,26 @@ struct DocumentsView: View {
             if active.backend == .localGGUF && !localInstalled {
                 HStack {
                     Label(
-                        tr("模型尚未下载", en: "Model not downloaded yet", fr: "Modèle non téléchargé", es: "Modelo no descargado", in: l),
+                        tr("模型尚未下载", en: "Model not downloaded yet", fr: "Modèle non téléchargé", es: "Modelo no descargado", pt: "Modelo ainda não baixado", in: l),
                         systemImage: "arrow.down.circle"
                     ).font(.caption).foregroundStyle(.orange)
                     Spacer()
                     if active.downloadURL != nil {
-                        Button(tr("立即下载", en: "Download", fr: "Télécharger", es: "Descargar", in: l)) {
+                        Button(tr("立即下载", en: "Download", fr: "Télécharger", es: "Descargar", pt: "Baixar", in: l)) {
                             coordinator.downloadLocalEmbedding(active, settings: s.settings)
                         }.controlSize(.small).disabled(coordinator.isBusy)
                     }
                 }
             } else if !hasSpace && !coordinator.projects.isEmpty {
                 Label(
-                    tr("当前模型尚未创建向量数据库，请为下方项目建立索引。", en: "No vector database for this model yet. Build an index below.", fr: "Aucune base pour ce modèle. Indexe un projet ci-dessous.", es: "Sin base para este modelo. Indexa un proyecto abajo.", in: l),
+                    tr("当前模型尚未创建向量数据库，请为下方项目建立索引。", en: "No vector database for this model yet. Build an index below.", fr: "Aucune base pour ce modèle. Indexe un projet ci-dessous.", es: "Sin base para este modelo. Indexa un proyecto abajo.", pt: "Ainda não há banco de dados vetorial para este modelo. Crie um índice abaixo.", in: l),
                     systemImage: "info.circle"
                 ).font(.caption).foregroundStyle(.orange)
             }
 
             if !coordinator.modelSpaces.isEmpty {
                 DisclosureGroup(
-                    tr("已存储的模型向量库空间（\(coordinator.modelSpaces.count)）", en: "Stored Model Vector Spaces (\(coordinator.modelSpaces.count))", fr: "Espaces vectoriels stockés (\(coordinator.modelSpaces.count))", es: "Espacios vectoriales guardados (\(coordinator.modelSpaces.count))", in: l),
+                    tr("已存储的模型向量库空间（\(coordinator.modelSpaces.count)）", en: "Stored Model Vector Spaces (\(coordinator.modelSpaces.count))", fr: "Espaces vectoriels stockés (\(coordinator.modelSpaces.count))", es: "Espacios vectoriales guardados (\(coordinator.modelSpaces.count))", pt: "Espaços vetoriais salvos por modelo (\(coordinator.modelSpaces.count))", in: l),
                     isExpanded: $showModelSpaces
                 ) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -239,12 +240,12 @@ struct DocumentsView: View {
                                     .foregroundStyle(sp.spaceKey == active.spaceKey ? Color.jade : .secondary)
                                 Text(sp.spaceKey).font(.system(.caption, design: .monospaced)).lineLimit(1)
                                 Spacer()
-                                Text(tr("\(sp.projectCount) 项目", en: "\(sp.projectCount) projects", fr: "\(sp.projectCount) projets", es: "\(sp.projectCount) proyectos", in: l))
+                                Text(tr("\(sp.projectCount) 项目", en: "\(sp.projectCount) projects", fr: "\(sp.projectCount) projets", es: "\(sp.projectCount) proyectos", pt: "\(sp.projectCount) projetos", in: l))
                                     .font(.caption).foregroundStyle(.secondary)
                                 Text(ByteCountFormatter.string(fromByteCount: sp.totalBytes, countStyle: .file))
                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 if sp.spaceKey != active.spaceKey {
-                                    Button(tr("清理", en: "Delete", fr: "Supprimer", es: "Eliminar", in: l)) {
+                                    Button(tr("清理", en: "Delete", fr: "Supprimer", es: "Eliminar", pt: "Excluir", in: l)) {
                                         spaceToDelete = sp
                                     }.buttonStyle(.link).foregroundStyle(.red).font(.caption)
                                 }
@@ -262,11 +263,11 @@ struct DocumentsView: View {
     private func rerankBadgeText(in l: AppLanguage) -> String {
         switch s.settings.ragRerank.mode {
         case .builtIn:
-            return tr("精排：L0 内置 RRF", en: "Rerank: L0 Built-in RRF", fr: "Rerank : L0 RRF intégré", es: "Rerank: L0 RRF integrado", in: l)
+            return tr("精排：L0 内置 RRF", en: "Rerank: L0 Built-in RRF", fr: "Rerank : L0 RRF intégré", es: "Rerank: L0 RRF integrado", pt: "Reclassificação · L0 RRF integrado", in: l)
         case .online:
-            return tr("精排：L1 ", en: "Rerank: L1 ", fr: "Rerank : L1 ", es: "Rerank: L1 ", in: l) + s.settings.ragRerank.onlineProvider.displayName
+            return tr("精排：L1 ", en: "Rerank: L1 ", fr: "Rerank : L1 ", es: "Rerank: L1 ", pt: "Reclassificação · L1 ", in: l) + s.settings.ragRerank.onlineProvider.displayName
         case .localGGUF:
-            return tr("精排：L2 本地 GGUF", en: "Rerank: L2 Local GGUF", fr: "Rerank : L2 GGUF local", es: "Rerank: L2 GGUF local", in: l)
+            return tr("精排：L2 本地 GGUF", en: "Rerank: L2 Local GGUF", fr: "Rerank : L2 GGUF local", es: "Rerank: L2 GGUF local", pt: "Reclassificação · L2 GGUF local", in: l)
         }
     }
 
@@ -276,13 +277,13 @@ struct DocumentsView: View {
             Image(systemName: "clock.arrow.circlepath").font(.title3).foregroundStyle(Color.jade)
             VStack(alignment: .leading, spacing: 3) {
                 Toggle(
-                    tr("历史会议背景", en: "Past Meetings Context", fr: "Réunions passées", es: "Reuniones pasadas", in: l),
+                    tr("历史会议背景", en: "Past Meetings Context", fr: "Réunions passées", es: "Reuniones pasadas", pt: "Contexto de reuniões anteriores", in: l),
                     isOn: $s.settings.ragIncludePastMeetings
                 ).font(.callout.weight(.medium))
                 Text(
                     ms.exists && ms.chunkCount > 0
-                        ? tr("\(ms.meetingCount) 场会议 · \(ms.chunkCount) 片段", en: "\(ms.meetingCount) meetings · \(ms.chunkCount) chunks", fr: "\(ms.meetingCount) réunions · \(ms.chunkCount) segments", es: "\(ms.meetingCount) reuniones · \(ms.chunkCount) fragmentos", in: l)
-                        : tr("未同步", en: "Not synced", fr: "Non synchronisé", es: "Sin sincronizar", in: l)
+                        ? tr("\(ms.meetingCount) 场会议 · \(ms.chunkCount) 片段", en: "\(ms.meetingCount) meetings · \(ms.chunkCount) chunks", fr: "\(ms.meetingCount) réunions · \(ms.chunkCount) segments", es: "\(ms.meetingCount) reuniones · \(ms.chunkCount) fragmentos", pt: "\(ms.meetingCount) reuniões · \(ms.chunkCount) trechos", in: l)
+                        : tr("未同步", en: "Not synced", fr: "Non synchronisé", es: "Sin sincronizar", pt: "Sem sincronização", in: l)
                 ).font(.caption).foregroundStyle(.secondary)
                 if ms.exists && coordinator.pastMeetingsNeedConsent(settings: s.settings) {
                     Text(tr("在你扫描并同意发送之前，新会议不会加入此索引。", en: "New meetings stay out of this index until you scan and agree to send them.", fr: "Les nouvelles réunions n'entrent pas dans cet index tant que tu n'as pas scanné et accepté l'envoi.", es: "Las reuniones nuevas no entran en este índice hasta que escanees y aceptes el envío.", pt: "Novas reuniões ficam fora deste índice até você escanear e aceitar o envio.", in: l))
@@ -290,7 +291,7 @@ struct DocumentsView: View {
                 }
             }
             Spacer()
-            Button(tr("变动扫描", en: "Scan Changes", fr: "Scanner", es: "Escanear", in: l)) {
+            Button(tr("变动扫描", en: "Scan Changes", fr: "Scanner", es: "Escanear", pt: "Verificar alterações", in: l)) {
                 coordinator.syncPastMeetings(settings: s.settings, activeMeetingID: s.meeting?.id)
             }.disabled(coordinator.isBusy)
         }
@@ -302,30 +303,30 @@ struct DocumentsView: View {
     private func projectsSection(in l: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(tr("项目", en: "Projects", fr: "Projets", es: "Proyectos", in: l)).font(.headline)
+                Text(tr("项目", en: "Projects", fr: "Projets", es: "Proyectos", pt: "Projetos", in: l)).font(.headline)
                 Spacer()
                 if showingNewProject {
-                    TextField(tr("项目名称", en: "Project name", fr: "Nom du projet", es: "Nombre", in: l), text: $newProjectName)
+                    TextField(tr("项目名称", en: "Project name", fr: "Nom du projet", es: "Nombre", pt: "Nome do projeto", in: l), text: $newProjectName)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 200)
                         .onSubmit { createProjectFromField() }
-                    Button(tr("创建", en: "Create", fr: "Créer", es: "Crear", in: l)) { createProjectFromField() }
+                    Button(tr("创建", en: "Create", fr: "Créer", es: "Crear", pt: "Criar", in: l)) { createProjectFromField() }
                         .buttonStyle(.borderedProminent).tint(.jade)
                         .disabled(newProjectName.clean.isEmpty)
-                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", in: l)) {
+                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l)) {
                         showingNewProject = false; newProjectName = ""
                     }
                 } else {
                     Button {
                         showingNewProject = true
                     } label: {
-                        Label(tr("新建项目", en: "New Project", fr: "Nouveau projet", es: "Nuevo proyecto", in: l), systemImage: "plus")
+                        Label(tr("新建项目", en: "New Project", fr: "Nouveau projet", es: "Nuevo proyecto", pt: "Novo projeto", in: l), systemImage: "plus")
                     }
                 }
             }
 
             if coordinator.projects.isEmpty {
-                Text(tr("暂无项目，点击「新建项目」添加文件夹。", en: "No projects yet. Click New Project to link folders.", fr: "Aucun projet.", es: "Sin proyectos.", in: l))
+                Text(tr("暂无项目，点击「新建项目」添加文件夹。", en: "No projects yet. Click New Project to link folders.", fr: "Aucun projet.", es: "Sin proyectos.", pt: "Ainda não há projetos. Clique em Novo projeto para vincular pastas.", in: l))
                     .font(.callout).foregroundStyle(.secondary)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -358,7 +359,7 @@ struct DocumentsView: View {
 
                 Text(project.name).font(.headline)
                 if selected {
-                    Text(tr("当前项目", en: "Active", fr: "Actif", es: "Activo", in: l))
+                    Text(tr("当前项目", en: "Active", fr: "Actif", es: "Activo", pt: "Ativo", in: l))
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.jade.opacity(0.16), in: Capsule())
@@ -368,7 +369,7 @@ struct DocumentsView: View {
                 Button {
                     pickFolders(for: project)
                 } label: {
-                    Label(tr("添加文件夹", en: "Add Folder", fr: "Ajouter dossier", es: "Añadir carpeta", in: l), systemImage: "folder.badge.plus")
+                    Label(tr("添加文件夹", en: "Add Folder", fr: "Ajouter dossier", es: "Añadir carpeta", pt: "Adicionar pasta", in: l), systemImage: "folder.badge.plus")
                 }.controlSize(.small).disabled(coordinator.isBusy)
 
                 Button {
@@ -380,8 +381,8 @@ struct DocumentsView: View {
                 } label: {
                     Label(
                         (status?.exists == true)
-                            ? tr("文件变动扫描", en: "Scan File Changes", fr: "Scanner les changements", es: "Escanear cambios", in: l)
-                            : tr("建立索引", en: "Build Index", fr: "Indexer", es: "Crear índice", in: l),
+                            ? tr("文件变动扫描", en: "Scan File Changes", fr: "Scanner les changements", es: "Escanear cambios", pt: "Verificar alterações nos arquivos", in: l)
+                            : tr("建立索引", en: "Build Index", fr: "Indexer", es: "Crear índice", pt: "Criar índice", in: l),
                         systemImage: "arrow.triangle.2.circlepath"
                     )
                 }.controlSize(.small).buttonStyle(.borderedProminent).tint((diff?.hasChanges == true && status?.exists == true) ? .orange : .jade)
@@ -401,6 +402,7 @@ struct DocumentsView: View {
                            en: "\(status.readyFileCount) files · \(status.chunkCount) chunks · \(ByteCountFormatter.string(fromByteCount: status.databaseBytes, countStyle: .file))",
                            fr: "\(status.readyFileCount) fichiers · \(status.chunkCount) segments",
                            es: "\(status.readyFileCount) archivos · \(status.chunkCount) fragmentos",
+                           pt: "\(status.readyFileCount) arquivos · \(status.chunkCount) trechos · \(ByteCountFormatter.string(fromByteCount: status.databaseBytes, countStyle: .file))",
                            in: l),
                         systemImage: "checkmark.seal"
                     ).font(.caption).foregroundStyle(Color.jade)
@@ -412,23 +414,23 @@ struct DocumentsView: View {
                             .foregroundStyle(.orange)
                     }
                     if status.ocrRequiredCount > 0 {
-                        Label(tr("\(status.ocrRequiredCount) 扫描件", en: "\(status.ocrRequiredCount) scanned", fr: "\(status.ocrRequiredCount) scannés", es: "\(status.ocrRequiredCount) escaneados", in: l), systemImage: "doc.viewfinder")
+                        Label(tr("\(status.ocrRequiredCount) 扫描件", en: "\(status.ocrRequiredCount) scanned", fr: "\(status.ocrRequiredCount) scannés", es: "\(status.ocrRequiredCount) escaneados", pt: "\(status.ocrRequiredCount) digitalizados", in: l), systemImage: "doc.viewfinder")
                             .font(.caption).foregroundStyle(.orange)
                     }
                     if status.failedCount > 0 {
-                        Label(tr("\(status.failedCount) 失败", en: "\(status.failedCount) failed", fr: "\(status.failedCount) échecs", es: "\(status.failedCount) fallos", in: l), systemImage: "exclamationmark.triangle")
+                        Label(tr("\(status.failedCount) 失败", en: "\(status.failedCount) failed", fr: "\(status.failedCount) échecs", es: "\(status.failedCount) fallos", pt: "\(status.failedCount) com falha", in: l), systemImage: "exclamationmark.triangle")
                             .font(.caption).foregroundStyle(.orange)
                     }
                 } else {
                     Label(
-                        tr("尚未建库", en: "Not indexed", fr: "Non indexé", es: "Sin índice", in: l),
+                        tr("尚未建库", en: "Not indexed", fr: "Non indexé", es: "Sin índice", pt: "Sem índice", in: l),
                         systemImage: "exclamationmark.circle"
                     ).font(.caption).foregroundStyle(.orange)
                 }
             }
 
             if project.folderPaths.isEmpty {
-                Text(tr("暂无文件夹", en: "No folders", fr: "Aucun dossier", es: "Sin carpetas", in: l))
+                Text(tr("暂无文件夹", en: "No folders", fr: "Aucun dossier", es: "Sin carpetas", pt: "Nenhuma pasta", in: l))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 let missingSet = Set(diff?.missingFolders ?? [])
@@ -442,7 +444,7 @@ struct DocumentsView: View {
                             Text(path).font(.system(.caption, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                                 .foregroundStyle(missing ? .orange : .primary)
                             if missing {
-                                Text(tr("文件夹不存在", en: "Missing", fr: "Introuvable", es: "No existe", in: l))
+                                Text(tr("文件夹不存在", en: "Missing", fr: "Introuvable", es: "No existe", pt: "Não encontrado", in: l))
                                     .font(.caption2).foregroundStyle(.orange)
                             }
                             Spacer()
@@ -463,16 +465,16 @@ struct DocumentsView: View {
 
     private func changeBadgeParts(_ diff: ProjectChangeSummary, in l: AppLanguage) -> String {
         var parts = [String]()
-        if diff.addedCount > 0 { parts.append(tr("+\(diff.addedCount) 新增", en: "+\(diff.addedCount) new", fr: "+\(diff.addedCount)", es: "+\(diff.addedCount)", in: l)) }
-        if diff.modifiedCount > 0 { parts.append(tr("\(diff.modifiedCount) 修改", en: "\(diff.modifiedCount) changed", fr: "\(diff.modifiedCount) mod.", es: "\(diff.modifiedCount) mod.", in: l)) }
-        if diff.deletedCount > 0 { parts.append(tr("\(diff.deletedCount) 已删", en: "\(diff.deletedCount) deleted", fr: "\(diff.deletedCount) suppr.", es: "\(diff.deletedCount) elim.", in: l)) }
+        if diff.addedCount > 0 { parts.append(tr("+\(diff.addedCount) 新增", en: "+\(diff.addedCount) new", fr: "+\(diff.addedCount)", es: "+\(diff.addedCount)", pt: "+\(diff.addedCount) novos", in: l)) }
+        if diff.modifiedCount > 0 { parts.append(tr("\(diff.modifiedCount) 修改", en: "\(diff.modifiedCount) changed", fr: "\(diff.modifiedCount) mod.", es: "\(diff.modifiedCount) mod.", pt: "\(diff.modifiedCount) alterados", in: l)) }
+        if diff.deletedCount > 0 { parts.append(tr("\(diff.deletedCount) 已删", en: "\(diff.deletedCount) deleted", fr: "\(diff.deletedCount) suppr.", es: "\(diff.deletedCount) elim.", pt: "\(diff.deletedCount) excluídos", in: l)) }
         return parts.joined(separator: " · ")
     }
 
     private func searchSandboxCard(in l: AppLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(tr("检索测试", en: "Search Test", fr: "Test de recherche", es: "Prueba de búsqueda", in: l))
+                Text(tr("检索测试", en: "Search Test", fr: "Test de recherche", es: "Prueba de búsqueda", pt: "Teste de busca", in: l))
                     .font(.headline)
                 Spacer()
                 if !coordinator.testSummary.isEmpty {
@@ -483,12 +485,12 @@ struct DocumentsView: View {
             }
             HStack {
                 TextField(
-                    tr("输入测试问题…", en: "Enter a test query...", fr: "Question test…", es: "Consulta de prueba…", in: l),
+                    tr("输入测试问题…", en: "Enter a test query...", fr: "Question test…", es: "Consulta de prueba…", pt: "Digite uma consulta de teste…", in: l),
                     text: $coordinator.testQuery
                 )
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { coordinator.runTestSearch(settings: s.settings) }
-                Button(tr("试搜", en: "Search", fr: "Chercher", es: "Buscar", in: l)) {
+                Button(tr("试搜", en: "Search", fr: "Chercher", es: "Buscar", pt: "Buscar", in: l)) {
                     coordinator.runTestSearch(settings: s.settings)
                 }
                 .disabled(coordinator.testing || coordinator.testQuery.clean.isEmpty)
@@ -520,9 +522,10 @@ struct DocumentsView: View {
             en: "\(hit.text.count) chars",
             fr: "\(hit.text.count) car.",
             es: "\(hit.text.count) car.",
+            pt: "\(hit.text.count) caracteres",
             in: l
         )
-        let copyHelp = tr("复制完整片段", en: "Copy full chunk", fr: "Copier le segment", es: "Copiar fragmento", in: l)
+        let copyHelp = tr("复制完整片段", en: "Copy full chunk", fr: "Copier le segment", es: "Copiar fragmento", pt: "Copiar trecho completo", in: l)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text("#\(idx + 1)  \(hit.citationLabel)")
@@ -605,7 +608,7 @@ struct RAGProgressBanner: View {
                         if let frac = coordinator.progressFraction, frac > 0 {
                             Text("\(Int(frac * 100))%").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
-                        Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", in: lang)) {
+                        Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: lang)) {
                             coordinator.cancelActiveTask()
                         }.controlSize(.small)
                     }
@@ -684,17 +687,17 @@ struct RAGModelConfigSheet: View {
         let l = s.lang
         VStack(spacing: 0) {
             HStack {
-                Text(tr("向量模型与精排设置", en: "Embedding & Rerank Settings", fr: "Embedding & Rerank", es: "Embedding y Rerank", in: l))
+                Text(tr("向量模型与精排设置", en: "Embedding & Rerank Settings", fr: "Embedding & Rerank", es: "Embedding y Rerank", pt: "Ajustes de embeddings e reclassificação", in: l))
                     .font(.headline)
                 Spacer()
                 Picker("", selection: $sheetTab) {
-                    Text(tr("向量模型 (Embedding)", en: "Embedding Model", fr: "Modèle Embedding", es: "Modelo Embedding", in: l)).tag(RAGSheetTab.embedding)
-                    Text(tr("精排模型 (Rerank)", en: "Rerank Model", fr: "Modèle Rerank", es: "Modelo Rerank", in: l)).tag(RAGSheetTab.rerank)
+                    Text(tr("向量模型 (Embedding)", en: "Embedding Model", fr: "Modèle Embedding", es: "Modelo Embedding", pt: "Modelo de embeddings", in: l)).tag(RAGSheetTab.embedding)
+                    Text(tr("精排模型 (Rerank)", en: "Rerank Model", fr: "Modèle Rerank", es: "Modelo Rerank", pt: "Modelo de reclassificação", in: l)).tag(RAGSheetTab.rerank)
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 280)
                 Spacer()
-                Button(tr("完成", en: "Done", fr: "Terminer", es: "Listo", in: l)) {
+                Button(tr("完成", en: "Done", fr: "Terminer", es: "Listo", pt: "Concluído", in: l)) {
                     onClose()
                 }.buttonStyle(.borderedProminent).tint(.jade)
             }
@@ -738,16 +741,16 @@ struct RAGModelConfigSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.jade)
-                    Text(tr("当前模型：", en: "Active:", fr: "Actif :", es: "Activo:", in: l)).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("当前模型：", en: "Active:", fr: "Actif :", es: "Activo:", pt: "Ativo:", in: l)).font(.caption).foregroundStyle(.secondary)
                     Text("\(active.backend.displayName) · \(active.modelId)").font(.system(.caption, design: .monospaced).weight(.semibold)).lineLimit(1)
                     Text("\(active.dimensions)d").font(.caption2).padding(.horizontal, 5).padding(.vertical, 1).background(Color.jade.opacity(0.14), in: Capsule())
                     Spacer()
                 }
                 let recChunk = active.recommendedChunkChars
                 HStack(spacing: 6) {
-                    Text(tr("切片大小", en: "Chunk", fr: "Bloc", es: "Bloque", in: l))
+                    Text(tr("切片大小", en: "Chunk", fr: "Bloc", es: "Bloque", pt: "Trecho", in: l))
                         .font(.caption).foregroundStyle(.secondary)
-                    Button(tr("推荐 \(recChunk)", en: "Rec. \(recChunk)", fr: "Rec. \(recChunk)", es: "Rec. \(recChunk)", in: l)) {
+                    Button(tr("推荐 \(recChunk)", en: "Rec. \(recChunk)", fr: "Rec. \(recChunk)", es: "Rec. \(recChunk)", pt: "Sugestão · \(recChunk)", in: l)) {
                         s.settings.ragChunking.targetChars = recChunk
                     }
                     .controlSize(.mini)
@@ -763,14 +766,14 @@ struct RAGModelConfigSheet: View {
                         .tint(activeSize ? .jade : .secondary)
                     }
                     Stepper(
-                        "\(s.settings.ragChunking.clampedTarget) " + tr("字", en: "chars", fr: "car.", es: "car.", in: l),
+                        "\(s.settings.ragChunking.clampedTarget) " + tr("字", en: "chars", fr: "car.", es: "car.", pt: "caracteres", in: l),
                         value: $s.settings.ragChunking.targetChars,
                         in: 400...8000,
                         step: 200
                     )
                     .font(.caption.monospacedDigit())
                     Spacer()
-                    Text(tr("重叠 \(s.settings.ragChunking.overlapChars)", en: "Overlap \(s.settings.ragChunking.overlapChars)", fr: "Chevauch. \(s.settings.ragChunking.overlapChars)", es: "Solape \(s.settings.ragChunking.overlapChars)", in: l))
+                    Text(tr("重叠 \(s.settings.ragChunking.overlapChars)", en: "Overlap \(s.settings.ragChunking.overlapChars)", fr: "Chevauch. \(s.settings.ragChunking.overlapChars)", es: "Solape \(s.settings.ragChunking.overlapChars)", pt: "Sobreposição de \(s.settings.ragChunking.overlapChars)", in: l))
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -778,9 +781,9 @@ struct RAGModelConfigSheet: View {
             .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8))
 
             Picker("", selection: $sourceTab) {
-                Text(tr("本地离线 (GGUF · 推荐)", en: "Local Offline (GGUF)", fr: "Local hors ligne (GGUF)", es: "Local sin conexión (GGUF)", in: l)).tag(EmbeddingSourceTab.localGGUF)
-                Text(tr("本机 Ollama", en: "Local Ollama", fr: "Ollama local", es: "Ollama local", in: l)).tag(EmbeddingSourceTab.ollama)
-                Text(tr("在线服务（已配密钥）", en: "Online (Configured Keys)", fr: "En ligne (Clés configurées)", es: "En línea (Claves activas)", in: l)).tag(EmbeddingSourceTab.online)
+                Text(tr("本地离线 (GGUF · 推荐)", en: "Local Offline (GGUF)", fr: "Local hors ligne (GGUF)", es: "Local sin conexión (GGUF)", pt: "Local offline (GGUF)", in: l)).tag(EmbeddingSourceTab.localGGUF)
+                Text(tr("本机 Ollama", en: "Local Ollama", fr: "Ollama local", es: "Ollama local", pt: "Ollama local", in: l)).tag(EmbeddingSourceTab.ollama)
+                Text(tr("在线服务（已配密钥）", en: "Online (Configured Keys)", fr: "En ligne (Clés configurées)", es: "En línea (Claves activas)", pt: "Online (chaves configuradas)", in: l)).tag(EmbeddingSourceTab.online)
             }
             .pickerStyle(.segmented)
             .onChange(of: sourceTab) { _, tab in
@@ -851,7 +854,7 @@ struct RAGModelConfigSheet: View {
                                         Text("\(preset.dimensions)d · \(ByteCountFormatter.string(fromByteCount: preset.expectedBytes ?? 0, countStyle: .file))")
                                             .font(.caption).foregroundStyle(.secondary)
                                         if !installed && !isDownloadingThis {
-                                            Text(tr("未下载 · 点击下载", en: "Not downloaded · Click to download", fr: "Non téléchargé", es: "Sin descargar", in: l))
+                                            Text(tr("未下载 · 点击下载", en: "Not downloaded · Click to download", fr: "Non téléchargé", es: "Sin descargar", pt: "Ainda não baixado · Clique para baixar", in: l))
                                                 .font(.caption2).foregroundStyle(.orange)
                                         }
                                     }
@@ -867,24 +870,24 @@ struct RAGModelConfigSheet: View {
                             if let frac = coordinator.progressFraction, frac > 0 {
                                 Text("\(Int(frac * 100))%").font(.caption.monospacedDigit()).foregroundStyle(Color.jade)
                             } else {
-                                Text(tr("下载中…", en: "Downloading...", fr: "Téléchargement…", es: "Descargando…", in: l))
+                                Text(tr("下载中…", en: "Downloading...", fr: "Téléchargement…", es: "Descargando…", pt: "Baixando…", in: l))
                                     .font(.caption).foregroundStyle(Color.jade)
                             }
                         } else if installed {
                             if isSelected {
-                                Text(tr("使用中", en: "Active", fr: "Actif", es: "Activo", in: l))
+                                Text(tr("使用中", en: "Active", fr: "Actif", es: "Activo", pt: "Ativo", in: l))
                                     .font(.caption.weight(.semibold)).foregroundStyle(Color.jade)
                             } else {
-                                Button(tr("启用", en: "Use", fr: "Utiliser", es: "Usar", in: l)) {
+                                Button(tr("启用", en: "Use", fr: "Utiliser", es: "Usar", pt: "Usar", in: l)) {
                                     s.settings.ragCustomLocalEmbeddingPath = ""
                                     s.settings.ragEmbeddingModel = preset
                                 }.buttonStyle(.borderedProminent).tint(.jade).controlSize(.small)
                             }
-                            Button(tr("删除", en: "Remove", fr: "Supprimer", es: "Eliminar", in: l)) {
+                            Button(tr("删除", en: "Remove", fr: "Supprimer", es: "Eliminar", pt: "Remover", in: l)) {
                                 coordinator.removeLocalEmbedding(preset, settings: s.settings)
                             }.controlSize(.small).disabled(coordinator.isBusy)
                         } else {
-                            Button(tr("下载", en: "Download", fr: "Télécharger", es: "Descargar", in: l)) {
+                            Button(tr("下载", en: "Download", fr: "Télécharger", es: "Descargar", pt: "Baixar", in: l)) {
                                 s.settings.ragCustomLocalEmbeddingPath = ""
                                 s.settings.ragEmbeddingModel = preset
                                 coordinator.downloadLocalEmbedding(preset, settings: s.settings)
@@ -898,10 +901,10 @@ struct RAGModelConfigSheet: View {
 
                 Divider().padding(.vertical, 4)
                 HStack {
-                    Text(s.settings.ragCustomLocalEmbeddingPath.isEmpty ? tr("自定义本地 .gguf 模型", en: "Custom local .gguf", fr: "Fichier .gguf local", es: "Archivo .gguf local", in: l) : s.settings.ragCustomLocalEmbeddingPath)
+                    Text(s.settings.ragCustomLocalEmbeddingPath.isEmpty ? tr("自定义本地 .gguf 模型", en: "Custom local .gguf", fr: "Fichier .gguf local", es: "Archivo .gguf local", pt: "Arquivo .gguf local personalizado", in: l) : s.settings.ragCustomLocalEmbeddingPath)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Button(tr("选择 .gguf…", en: "Browse .gguf...", fr: "Parcourir…", es: "Elegir…", in: l)) {
+                    Button(tr("选择 .gguf…", en: "Browse .gguf...", fr: "Parcourir…", es: "Elegir…", pt: "Escolher arquivo .gguf…", in: l)) {
                         if let path = pickGGUFFile() {
                             let name = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
                             let spec = EmbeddingModelSpec(backend: .localGGUF, modelId: name, displayName: name, dimensions: 1024)
@@ -920,9 +923,9 @@ struct RAGModelConfigSheet: View {
         let filtered = filterText.clean.isEmpty ? models : models.filter { $0.id.localizedCaseInsensitiveContains(filterText.clean) }
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                TextField(tr("筛选本机 Ollama 模型…", en: "Filter local Ollama models...", fr: "Filtrer les modèles Ollama…", es: "Filtrar modelos de Ollama…", in: l), text: $filterText)
+                TextField(tr("筛选本机 Ollama 模型…", en: "Filter local Ollama models...", fr: "Filtrer les modèles Ollama…", es: "Filtrar modelos de Ollama…", pt: "Filtrar modelos locais do Ollama…", in: l), text: $filterText)
                     .textFieldStyle(.roundedBorder)
-                Button(tr("重新扫描", en: "Rescan", fr: "Scanner", es: "Escanear", in: l)) {
+                Button(tr("重新扫描", en: "Rescan", fr: "Scanner", es: "Escanear", pt: "Verificar novamente", in: l)) {
                     Task { await coordinator.scanModels(for: .ollama, settings: s.settings) }
                 }.disabled(coordinator.discoveringBackend == .ollama)
             }
@@ -932,12 +935,12 @@ struct RAGModelConfigSheet: View {
             if coordinator.discoveringBackend == .ollama && models.isEmpty {
                 VStack(spacing: 8) {
                     ProgressView()
-                    Text(tr("正在扫描本机 Ollama (\(s.settings.ollama))…", en: "Scanning local Ollama (\(s.settings.ollama))...", fr: "Scan d'Ollama…", es: "Escaneando Ollama…", in: l))
+                    Text(tr("正在扫描本机 Ollama (\(s.settings.ollama))…", en: "Scanning local Ollama (\(s.settings.ollama))...", fr: "Scan d'Ollama…", es: "Escaneando Ollama…", pt: "Verificando o Ollama local (\(s.settings.ollama))…", in: l))
                         .font(.caption).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if filtered.isEmpty {
                 VStack(spacing: 6) {
-                    Text(tr("未检测到可用 Ollama 模型。请先启动 Ollama 并拉取向量模型（如 `ollama pull qwen3-embedding:0.6b` 或 `ollama pull bge-m3`）。", en: "No Ollama models found. Start Ollama and pull an embedding model (e.g. `ollama pull qwen3-embedding:0.6b`).", fr: "Aucun modèle Ollama détecté.", es: "No se encontraron modelos de Ollama.", in: l))
+                    Text(tr("未检测到可用 Ollama 模型。请先启动 Ollama 并拉取向量模型（如 `ollama pull qwen3-embedding:0.6b` 或 `ollama pull bge-m3`）。", en: "No Ollama models found. Start Ollama and pull an embedding model (e.g. `ollama pull qwen3-embedding:0.6b`).", fr: "Aucun modèle Ollama détecté.", es: "No se encontraron modelos de Ollama.", pt: "Nenhum modelo do Ollama encontrado. Inicie o Ollama e baixe um modelo de embeddings, por exemplo, com `ollama pull qwen3-embedding:0.6b`.", in: l))
                         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -952,9 +955,9 @@ struct RAGModelConfigSheet: View {
             if configured.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "key.slash").font(.largeTitle).foregroundStyle(.secondary)
-                    Text(tr("暂无已配置的在线服务商", en: "No Configured Online Providers", fr: "Aucun fournisseur configuré", es: "Sin proveedores configurados", in: l))
+                    Text(tr("暂无已配置的在线服务商", en: "No Configured Online Providers", fr: "Aucun fournisseur configuré", es: "Sin proveedores configurados", pt: "Nenhum provedor online configurado", in: l))
                         .font(.headline)
-                    Button(tr("前往「设置」配置密钥", en: "Open Settings", fr: "Ouvrir Réglages", es: "Abrir Ajustes", in: l)) {
+                    Button(tr("前往「设置」配置密钥", en: "Open Settings", fr: "Ouvrir Réglages", es: "Abrir Ajustes", pt: "Abrir Ajustes", in: l)) {
                         onClose()
                         s.page = .settings
                     }.buttonStyle(.borderedProminent).tint(.jade)
@@ -962,7 +965,7 @@ struct RAGModelConfigSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 HStack(spacing: 8) {
-                    Picker(tr("已配置服务商", en: "Configured Provider", fr: "Fournisseur", es: "Proveedor", in: l), selection: $selectedOnlineBackend) {
+                    Picker(tr("已配置服务商", en: "Configured Provider", fr: "Fournisseur", es: "Proveedor", pt: "Provedor configurado", in: l), selection: $selectedOnlineBackend) {
                         ForEach(configured) { b in
                             Text(b.displayName).tag(b)
                         }
@@ -973,7 +976,7 @@ struct RAGModelConfigSheet: View {
                         probeBanner = ""
                         Task { await coordinator.scanModels(for: newBackend, settings: s.settings) }
                     }
-                    Button(tr("扫描可用模型", en: "Scan Models", fr: "Scanner", es: "Escanear", in: l)) {
+                    Button(tr("扫描可用模型", en: "Scan Models", fr: "Scanner", es: "Escanear", pt: "Buscar modelos", in: l)) {
                         Task { await coordinator.scanModels(for: selectedOnlineBackend, settings: s.settings) }
                     }.disabled(coordinator.discoveringBackend == selectedOnlineBackend)
                     Spacer()
@@ -981,11 +984,11 @@ struct RAGModelConfigSheet: View {
 
                 let ep = coordinator.defaultBaseURL(for: selectedOnlineBackend, settings: s.settings)
                 if !ep.isEmpty {
-                    Text(tr("接口地址：", en: "Endpoint: ", fr: "Endpoint : ", es: "Endpoint: ", in: l) + ep)
+                    Text(tr("接口地址：", en: "Endpoint: ", fr: "Endpoint : ", es: "Endpoint: ", pt: "Endpoint: ", in: l) + ep)
                         .font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
 
-                TextField(tr("筛选扫描出的 Embedding 模型…", en: "Filter discovered embedding models...", fr: "Filtrer les modèles…", es: "Filtrar modelos…", in: l), text: $filterText)
+                TextField(tr("筛选扫描出的 Embedding 模型…", en: "Filter discovered embedding models...", fr: "Filtrer les modèles…", es: "Filtrar modelos…", pt: "Filtrar modelos de embeddings encontrados…", in: l), text: $filterText)
                     .textFieldStyle(.roundedBorder)
 
                 if !coordinator.discoveryError.isEmpty {
@@ -998,15 +1001,15 @@ struct RAGModelConfigSheet: View {
                 if coordinator.discoveringBackend == selectedOnlineBackend && models.isEmpty {
                     VStack(spacing: 8) {
                         ProgressView()
-                        Text(tr("正在扫描 \(selectedOnlineBackend.displayName) 可用向量模型…", en: "Scanning available embedding models from \(selectedOnlineBackend.displayName)...", fr: "Scan des modèles disponibles…", es: "Escaneando modelos disponibles…", in: l))
+                        Text(tr("正在扫描 \(selectedOnlineBackend.displayName) 可用向量模型…", en: "Scanning available embedding models from \(selectedOnlineBackend.displayName)...", fr: "Scan des modèles disponibles…", es: "Escaneando modelos disponibles…", pt: "Buscando modelos de embeddings disponíveis em \(selectedOnlineBackend.displayName)…", in: l))
                             .font(.caption).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if filtered.isEmpty {
                     VStack(spacing: 6) {
                         Text(
                             models.isEmpty
-                                ? tr("未扫描到可用向量模型，请点击「扫描可用模型」或检查密钥/网络权限。", en: "No embedding models returned. Click Scan Models or check your key/network.", fr: "Aucun modèle trouvé.", es: "No se encontraron modelos.", in: l)
-                                : tr("没有匹配的模型", en: "No matching models", fr: "Aucun résultat", es: "Sin coincidencias", in: l)
+                                ? tr("未扫描到可用向量模型，请点击「扫描可用模型」或检查密钥/网络权限。", en: "No embedding models returned. Click Scan Models or check your key/network.", fr: "Aucun modèle trouvé.", es: "No se encontraron modelos.", pt: "Nenhum modelo de embeddings retornado. Clique em Buscar modelos ou verifique a chave e a rede.", in: l)
+                                : tr("没有匹配的模型", en: "No matching models", fr: "Aucun résultat", es: "Sin coincidencias", pt: "Nenhum modelo corresponde ao filtro", in: l)
                         ).font(.callout).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -1076,17 +1079,17 @@ struct RAGModelConfigSheet: View {
 
     private func rerankBody(in l: AppLanguage) -> some View {
         Form {
-            Section(tr("精排方式", en: "Rerank Mode", fr: "Mode Rerank", es: "Modo Rerank", in: l)) {
-                Picker(tr("当前方式", en: "Active Mode", fr: "Mode", es: "Modo", in: l), selection: $s.settings.ragRerank.mode) {
-                    Text(tr("L0 内置 RRF", en: "L0 Built-in RRF", fr: "L0 RRF intégré", es: "L0 RRF integrado", in: l)).tag(RerankMode.builtIn)
-                    Text(tr("L1 在线 Rerank", en: "L1 Online Rerank", fr: "L1 Rerank en ligne", es: "L1 Rerank en línea", in: l)).tag(RerankMode.online)
-                    Text(tr("L2 本地 GGUF", en: "L2 Local GGUF", fr: "L2 GGUF local", es: "L2 GGUF local", in: l)).tag(RerankMode.localGGUF)
+            Section(tr("精排方式", en: "Rerank Mode", fr: "Mode Rerank", es: "Modo Rerank", pt: "Modo de reclassificação", in: l)) {
+                Picker(tr("当前方式", en: "Active Mode", fr: "Mode", es: "Modo", pt: "Modo ativo", in: l), selection: $s.settings.ragRerank.mode) {
+                    Text(tr("L0 内置 RRF", en: "L0 Built-in RRF", fr: "L0 RRF intégré", es: "L0 RRF integrado", pt: "L0 RRF integrado", in: l)).tag(RerankMode.builtIn)
+                    Text(tr("L1 在线 Rerank", en: "L1 Online Rerank", fr: "L1 Rerank en ligne", es: "L1 Rerank en línea", pt: "L1 Reclassificação online", in: l)).tag(RerankMode.online)
+                    Text(tr("L2 本地 GGUF", en: "L2 Local GGUF", fr: "L2 GGUF local", es: "L2 GGUF local", pt: "L2 GGUF local", in: l)).tag(RerankMode.localGGUF)
                 }.pickerStyle(.radioGroup)
             }
 
             if s.settings.ragRerank.mode == .online {
-                Section(tr("在线 Rerank 服务配置", en: "Online Rerank Provider", fr: "Fournisseur Rerank en ligne", es: "Proveedor Rerank en línea", in: l)) {
-                    Picker(tr("服务商", en: "Provider", fr: "Fournisseur", es: "Proveedor", in: l), selection: $s.settings.ragRerank.onlineProvider) {
+                Section(tr("在线 Rerank 服务配置", en: "Online Rerank Provider", fr: "Fournisseur Rerank en ligne", es: "Proveedor Rerank en línea", pt: "Provedor de reclassificação online", in: l)) {
+                    Picker(tr("服务商", en: "Provider", fr: "Fournisseur", es: "Proveedor", pt: "Provedor", in: l), selection: $s.settings.ragRerank.onlineProvider) {
                         ForEach(OnlineRerankProvider.allCases) { p in
                             Text(p.displayName).tag(p)
                         }
@@ -1097,27 +1100,27 @@ struct RAGModelConfigSheet: View {
                         rerankKeyInput = ""
                         rerankKeySaved = !Vault.read(RAGCoordinator.rerankVaultKey(for: newP)).isEmpty
                     }
-                    TextField(tr("精排模型 ID", en: "Rerank Model ID", fr: "ID du modèle", es: "ID del modelo", in: l), text: $s.settings.ragRerank.onlineModel)
-                    TextField(tr("自定义接口地址（留空使用官方默认）", en: "Endpoint URL (blank = default)", fr: "URL (vide = défaut)", es: "URL (vacío = defecto)", in: l), text: $s.settings.ragRerank.onlineEndpoint)
+                    TextField(tr("精排模型 ID", en: "Rerank Model ID", fr: "ID du modèle", es: "ID del modelo", pt: "ID do modelo de reclassificação", in: l), text: $s.settings.ragRerank.onlineModel)
+                    TextField(tr("自定义接口地址（留空使用官方默认）", en: "Endpoint URL (blank = default)", fr: "URL (vide = défaut)", es: "URL (vacío = defecto)", pt: "URL do endpoint (em branco para usar o padrão)", in: l), text: $s.settings.ragRerank.onlineEndpoint)
 
                     let shared = s.settings.ragRerank.onlineProvider == .openrouter || s.settings.ragRerank.onlineProvider == .nvidia
                     if shared {
                         let hasMain = !Vault.read(RAGCoordinator.rerankVaultKey(for: s.settings.ragRerank.onlineProvider)).isEmpty
                         Label(
                             hasMain
-                                ? tr("已自动复用「设置 → 密钥」中保存的 \(s.settings.ragRerank.onlineProvider.displayName) 密钥。", en: "Reusing saved \(s.settings.ragRerank.onlineProvider.displayName) key from Settings → Keys.", fr: "Réutilise la clé enregistrée.", es: "Reutiliza la clave guardada.", in: l)
-                                : tr("请先在「设置 → 密钥」中添加 \(s.settings.ragRerank.onlineProvider.displayName) 密钥。", en: "Add \(s.settings.ragRerank.onlineProvider.displayName) key in Settings → Keys first.", fr: "Ajoute la clé dans Réglages → Clés.", es: "Añade la clave en Ajustes → Claves.", in: l),
+                                ? tr("已自动复用「设置 → 密钥」中保存的 \(s.settings.ragRerank.onlineProvider.displayName) 密钥。", en: "Reusing saved \(s.settings.ragRerank.onlineProvider.displayName) key from Settings → Keys.", fr: "Réutilise la clé enregistrée.", es: "Reutiliza la clave guardada.", pt: "Usando a chave de \(s.settings.ragRerank.onlineProvider.displayName) salva em Ajustes → Chaves.", in: l)
+                                : tr("请先在「设置 → 密钥」中添加 \(s.settings.ragRerank.onlineProvider.displayName) 密钥。", en: "Add \(s.settings.ragRerank.onlineProvider.displayName) key in Settings → Keys first.", fr: "Ajoute la clé dans Réglages → Clés.", es: "Añade la clave en Ajustes → Claves.", pt: "Primeiro, adicione a chave de \(s.settings.ragRerank.onlineProvider.displayName) em Ajustes → Chaves.", in: l),
                             systemImage: hasMain ? "checkmark.circle" : "exclamationmark.triangle"
                         ).font(.caption).foregroundStyle(hasMain ? Color.jade : .orange)
                     } else {
                         HStack {
                             SecureField(
                                 rerankKeySaved
-                                    ? tr("已保存密钥（留空保持不变）", en: "Key saved (leave blank to keep)", fr: "Clé enregistrée", es: "Clave guardada", in: l)
-                                    : tr("输入 \(s.settings.ragRerank.onlineProvider.displayName) API Key", en: "Enter \(s.settings.ragRerank.onlineProvider.displayName) API Key", fr: "Clé API", es: "Clave API", in: l),
+                                    ? tr("已保存密钥（留空保持不变）", en: "Key saved (leave blank to keep)", fr: "Clé enregistrée", es: "Clave guardada", pt: "Chave salva (deixe em branco para mantê-la)", in: l)
+                                    : tr("输入 \(s.settings.ragRerank.onlineProvider.displayName) API Key", en: "Enter \(s.settings.ragRerank.onlineProvider.displayName) API Key", fr: "Clé API", es: "Clave API", pt: "Digite a chave de API de \(s.settings.ragRerank.onlineProvider.displayName)", in: l),
                                 text: $rerankKeyInput
                             )
-                            Button(tr("保存密钥", en: "Save Key", fr: "Enregistrer", es: "Guardar", in: l)) {
+                            Button(tr("保存密钥", en: "Save Key", fr: "Enregistrer", es: "Guardar", pt: "Salvar chave", in: l)) {
                                 let keyName = RAGCoordinator.rerankVaultKey(for: s.settings.ragRerank.onlineProvider)
                                 try? Vault.put(keyName, rerankKeyInput)
                                 rerankKeySaved = !Vault.read(keyName).isEmpty
@@ -1127,7 +1130,7 @@ struct RAGModelConfigSheet: View {
                     }
                 }
             } else if s.settings.ragRerank.mode == .localGGUF {
-                Section(tr("本地 GGUF 精排模型", en: "Local GGUF Rerank Model", fr: "Modèle Rerank GGUF local", es: "Modelo Rerank GGUF local", in: l)) {
+                Section(tr("本地 GGUF 精排模型", en: "Local GGUF Rerank Model", fr: "Modèle Rerank GGUF local", es: "Modelo Rerank GGUF local", pt: "Modelo local de reclassificação GGUF", in: l)) {
                     ForEach(RAGCatalog.localRerankerModels) { rr in
                         let installed = coordinator.runtimeInstalled && coordinator.installedLocalRerankers.contains(rr.id)
                         let isDownloadingThis = coordinator.downloadingModelID == rr.id
@@ -1155,16 +1158,16 @@ struct RAGModelConfigSheet: View {
                             }.buttonStyle(.plain).disabled(coordinator.isBusy && !isDownloadingThis)
 
                             if isDownloadingThis {
-                                Text(tr("下载中…", en: "Downloading...", fr: "Téléchargement…", es: "Descargando…", in: l))
+                                Text(tr("下载中…", en: "Downloading...", fr: "Téléchargement…", es: "Descargando…", pt: "Baixando…", in: l))
                                     .font(.caption).foregroundStyle(Color.jade)
                             } else if installed {
-                                Text(tr("已下载", en: "Installed", fr: "Installé", es: "Instalado", in: l))
+                                Text(tr("已下载", en: "Installed", fr: "Installé", es: "Instalado", pt: "Instalado", in: l))
                                     .font(.caption.weight(.semibold)).foregroundStyle(Color.jade)
-                                Button(tr("删除", en: "Remove", fr: "Supprimer", es: "Eliminar", in: l)) {
+                                Button(tr("删除", en: "Remove", fr: "Supprimer", es: "Eliminar", pt: "Remover", in: l)) {
                                     coordinator.removeLocalReranker(rr, settings: s.settings)
                                 }.controlSize(.small).disabled(coordinator.isBusy)
                             } else {
-                                Button(tr("下载", en: "Download", fr: "Télécharger", es: "Descargar", in: l)) {
+                                Button(tr("下载", en: "Download", fr: "Télécharger", es: "Descargar", pt: "Baixar", in: l)) {
                                     coordinator.downloadLocalReranker(rr, settings: s.settings)
                                 }.buttonStyle(.borderedProminent).tint(.jade).controlSize(.small).disabled(coordinator.isBusy)
                             }
@@ -1174,9 +1177,9 @@ struct RAGModelConfigSheet: View {
             }
 
             if s.settings.ragRerank.mode != .builtIn {
-                Section(tr("实时性保护", en: "Latency Guard", fr: "Protection latence", es: "Protección de latencia", in: l)) {
+                Section(tr("实时性保护", en: "Latency Guard", fr: "Protection latence", es: "Protección de latencia", pt: "Limite de latência", in: l)) {
                     HStack {
-                        Text(tr("超时自动回退 L0：\(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds)) 秒", en: "Fallback to L0 after: \(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds))s", fr: "Repli L0 après : \(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds)) s", es: "Respaldo L0 tras: \(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds)) s", in: l))
+                        Text(tr("超时自动回退 L0：\(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds)) 秒", en: "Fallback to L0 after: \(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds))s", fr: "Repli L0 après : \(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds)) s", es: "Respaldo L0 tras: \(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds)) s", pt: "Usar L0 após \(String(format: "%.1f", s.settings.ragRerank.timeoutSeconds)) s", in: l))
                             .font(.callout)
                         Slider(value: $s.settings.ragRerank.timeoutSeconds, in: 0.5...3.0, step: 0.1)
                     }
@@ -1187,7 +1190,7 @@ struct RAGModelConfigSheet: View {
 
     private func probeAndSelect(spec: EmbeddingModelSpec) {
         probingModelID = spec.modelId
-        probeBanner = tr("正在探测 \(spec.modelId) 的真实输出维度与连通性…", en: "Probing \(spec.modelId) dimensions and connectivity...", fr: "Vérification de \(spec.modelId)…", es: "Probando \(spec.modelId)…", in: s.lang)
+        probeBanner = tr("正在探测 \(spec.modelId) 的真实输出维度与连通性…", en: "Probing \(spec.modelId) dimensions and connectivity...", fr: "Vérification de \(spec.modelId)…", es: "Probando \(spec.modelId)…", pt: "Verificando dimensões e conexão de \(spec.modelId)…", in: s.lang)
         Task {
             defer { probingModelID = nil }
             do {
@@ -1196,9 +1199,9 @@ struct RAGModelConfigSheet: View {
                 verified.dimensions = dims
                 if verified.backend != .localGGUF { s.settings.ragCustomLocalEmbeddingPath = "" }
                 s.settings.ragEmbeddingModel = verified
-                probeBanner = tr("已选定 \(verified.modelId)（实测 \(dims) 维）", en: "Selected \(verified.modelId) (verified \(dims)d)", fr: "Sélectionné : \(verified.modelId) (\(dims)d)", es: "Seleccionado: \(verified.modelId) (\(dims)d)", in: s.lang)
+                probeBanner = tr("已选定 \(verified.modelId)（实测 \(dims) 维）", en: "Selected \(verified.modelId) (verified \(dims)d)", fr: "Sélectionné : \(verified.modelId) (\(dims)d)", es: "Seleccionado: \(verified.modelId) (\(dims)d)", pt: "Modelo selecionado · \(verified.modelId) (\(dims) dimensões verificadas)", in: s.lang)
             } catch {
-                probeBanner = tr("探测失败：", en: "Probe failed: ", fr: "Échec du test : ", es: "Error de prueba: ", in: s.lang) + error.localizedDescription
+                probeBanner = tr("探测失败：", en: "Probe failed: ", fr: "Échec du test : ", es: "Error de prueba: ", pt: "Falha na verificação: ", in: s.lang) + error.localizedDescription
             }
         }
     }
@@ -1234,20 +1237,20 @@ struct MeetingRAGSetupBar: View {
         let l = s.lang
         HStack(spacing: 12) {
             Image(systemName: "books.vertical").foregroundStyle(Color.jade)
-            Toggle(tr("开会默认启用 RAG", en: "Enable RAG by Default", fr: "Activer RAG par défaut", es: "Activar RAG por defecto", in: l), isOn: $s.settings.ragDefaultOnInMeeting)
+            Toggle(tr("开会默认启用 RAG", en: "Enable RAG by Default", fr: "Activer RAG par défaut", es: "Activar RAG por defecto", pt: "Ativar RAG por padrão", in: l), isOn: $s.settings.ragDefaultOnInMeeting)
                 .toggleStyle(.switch)
-            Picker(tr("项目", en: "Project", fr: "Projet", es: "Proyecto", in: l), selection: $s.settings.ragSelectedProjectID) {
-                Text(tr("不选项目", en: "No Project", fr: "Aucun projet", es: "Sin proyecto", in: l)).tag(UUID?.none)
+            Picker(tr("项目", en: "Project", fr: "Projet", es: "Proyecto", pt: "Projeto", in: l), selection: $s.settings.ragSelectedProjectID) {
+                Text(tr("不选项目", en: "No Project", fr: "Aucun projet", es: "Sin proyecto", pt: "Nenhum projeto", in: l)).tag(UUID?.none)
                 ForEach(coordinator.projects) { p in
                     let st = coordinator.statuses[p.id]
-                    let suffix = (st?.chunkCount ?? 0) > 0 ? " (\(st?.chunkCount ?? 0))" : " · " + tr("未建库", en: "unindexed", fr: "non indexé", es: "sin índice", in: l)
+                    let suffix = (st?.chunkCount ?? 0) > 0 ? " (\(st?.chunkCount ?? 0))" : " · " + tr("未建库", en: "unindexed", fr: "non indexé", es: "sin índice", pt: "sem índice", in: l)
                     Text(p.name + suffix).tag(UUID?.some(p.id))
                 }
             }
             .frame(maxWidth: 230)
-            Toggle(tr("历史会议", en: "Past Meetings", fr: "Réunions passées", es: "Reuniones pasadas", in: l), isOn: $s.settings.ragIncludePastMeetings)
+            Toggle(tr("历史会议", en: "Past Meetings", fr: "Réunions passées", es: "Reuniones pasadas", pt: "Reuniões anteriores", in: l), isOn: $s.settings.ragIncludePastMeetings)
             Spacer()
-            Button(tr("管理文档", en: "Manage", fr: "Gérer", es: "Gestionar", in: l)) { s.page = .documents }
+            Button(tr("管理文档", en: "Manage", fr: "Gérer", es: "Gestionar", pt: "Gerenciar", in: l)) { s.page = .documents }
                 .buttonStyle(.link).font(.caption)
         }
         .font(.callout)
@@ -1272,7 +1275,7 @@ struct RAGQuickMenu: View {
         let l = s.lang
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(tr("知识库 RAG 目标", en: "RAG Knowledge Target", fr: "Cible RAG", es: "Objetivo RAG", in: l))
+                Text(tr("知识库 RAG 目标", en: "RAG Knowledge Target", fr: "Cible RAG", es: "Objetivo RAG", pt: "Fonte da busca RAG", in: l))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -1281,18 +1284,18 @@ struct RAGQuickMenu: View {
                 }.buttonStyle(.plain).keyboardShortcut(.escape, modifiers: [])
             }
             Divider()
-            Toggle(tr("同时参考历史会议", en: "Include Past Meetings", fr: "Inclure réunions passées", es: "Incluir reuniones pasadas", in: l), isOn: $s.settings.ragIncludePastMeetings)
+            Toggle(tr("同时参考历史会议", en: "Include Past Meetings", fr: "Inclure réunions passées", es: "Incluir reuniones pasadas", pt: "Incluir reuniões anteriores", in: l), isOn: $s.settings.ragIncludePastMeetings)
                 .font(.caption)
             Divider()
             let listHeight = min(220, CGFloat(max(1, coordinator.projects.count + 1)) * 34)
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
-                    projectRow(title: tr("不使用项目（仅历史会议）", en: "No Project (Meetings only)", fr: "Aucun projet", es: "Sin proyecto", in: l), subtitle: "", id: nil)
+                    projectRow(title: tr("不使用项目（仅历史会议）", en: "No Project (Meetings only)", fr: "Aucun projet", es: "Sin proyecto", pt: "Nenhum projeto (só reuniões)", in: l), subtitle: "", id: nil)
                     ForEach(coordinator.projects) { p in
                         let st = coordinator.statuses[p.id]
                         let sub = (st?.chunkCount ?? 0) > 0
                             ? "\(st?.readyFileCount ?? 0) files · \(st?.chunkCount ?? 0) chunks"
-                            : tr("当前模型未建库", en: "Not indexed for active model", fr: "Non indexé", es: "Sin índice", in: l)
+                            : tr("当前模型未建库", en: "Not indexed for active model", fr: "Non indexé", es: "Sin índice", pt: "Sem índice para o modelo ativo", in: l)
                         projectRow(title: p.name, subtitle: sub, id: p.id)
                     }
                 }
@@ -1345,7 +1348,7 @@ struct RAGCitationsBadge: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "paperclip")
-                    Text(tr("参考了 \(citations.count) 处知识库资料", en: "Cited \(citations.count) knowledge excerpts", fr: "\(citations.count) sources RAG citées", es: "\(citations.count) fuentes RAG citadas", in: lang))
+                    Text(tr("参考了 \(citations.count) 处知识库资料", en: "Cited \(citations.count) knowledge excerpts", fr: "\(citations.count) sources RAG citées", es: "\(citations.count) fuentes RAG citadas", pt: "\(citations.count) trechos da base de conhecimento citados", in: lang))
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
                 }
                 .font(.caption)

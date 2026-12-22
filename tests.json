@@ -1,7 +1,7 @@
 {
   "version": "2.9.0",
   "branch": "feat/screen-research",
-  "baseCommit": "64cf589e06d5fb47e734fdff429dcf4aab8b46c0",
+  "baseCommit": "74c427059679a8b1e9d4a4cce693871bd42c9d3d",
   "gates": [
     {
       "id": "suite-v29",
@@ -119,6 +119,15 @@
       "command": "Fresh-context, cross-model audit of the release diff",
       "evidence": "Audits the exact released tree, so its verdict cannot be written here. It is in the message of tag v2.9.0.",
       "updatedAt": "2026-12-22T12:00:00-03:00"
+    },
+    {
+      "id": "localization-v281",
+      "name": "Portuguese interface and XCTest bundle discovery",
+      "category": "test",
+      "status": "pass",
+      "command": "swift build --build-tests && scripts/test.py --skip-build && scripts/test.py --skip-build --windows",
+      "evidence": "All 1,085 tr calls compile with pt required. On Swift 6.4, 124 passed, 20 skipped, 0 failed. All four isolated window checks passed. A missing test bundle fails before XCTest starts.",
+      "updatedAt": "2026-12-22T17:43:41-03:00"
     },
     {
       "id": "suite-v28",

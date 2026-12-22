@@ -429,7 +429,7 @@ struct TranslationSentenceStitcher {
     }
     private func connect() {
         guard !accounts.isEmpty else {
-            fallback(tr("请导入 Google 服务账号 JSON", en: "Please import a Google service account JSON", fr: "Importe un fichier JSON de compte de service Google", es: "Importa un JSON de cuenta de servicio de Google", in: settings.resolvedLanguage))
+            fallback(tr("请导入 Google 服务账号 JSON", en: "Please import a Google service account JSON", fr: "Importe un fichier JSON de compte de service Google", es: "Importa un JSON de cuenta de servicio de Google", pt: "Importe o JSON de uma conta de serviço do Google", in: settings.resolvedLanguage))
             return
         }
         let slot = accounts.removeFirst(), token = UUID()
@@ -456,7 +456,7 @@ struct TranslationSentenceStitcher {
         guard !offline else { return }
         guard let next = accounts.first else { fallback(reason); return }
         feed?.finish(); socket?.cancel()
-        notice(tr("实时翻译切换到 Google 账号 ", en: "Live translation switched to Google account ", fr: "Traduction en direct basculée vers le compte Google ", es: "Traducción en vivo cambiada a la cuenta de Google ", in: settings.resolvedLanguage) + String(next + 1) + " · " + reason)
+        notice(tr("实时翻译切换到 Google 账号 ", en: "Live translation switched to Google account ", fr: "Traduction en direct basculée vers le compte Google ", es: "Traducción en vivo cambiada a la cuenta de Google ", pt: "Tradução ao vivo mudou para a conta do Google ", in: settings.resolvedLanguage) + String(next + 1) + " · " + reason)
         connect()
     }
     private func liveResult(_ text: String, _ final: Bool) {
@@ -483,8 +483,8 @@ struct TranslationSentenceStitcher {
         if let deadline, Date() >= deadline {
             retry(
                 liveReady
-                    ? tr("Google Live 未返回译文", en: "Google Live returned no translation", fr: "Google Live n'a renvoyé aucune traduction", es: "Google Live no devolvió traducción", in: settings.resolvedLanguage)
-                    : tr("Google Live 连接超时", en: "Google Live connection timed out", fr: "Délai de connexion Google Live dépassé", es: "Tiempo de conexión agotado con Google Live", in: settings.resolvedLanguage))
+                    ? tr("Google Live 未返回译文", en: "Google Live returned no translation", fr: "Google Live n'a renvoyé aucune traduction", es: "Google Live no devolvió traducción", pt: "O Google Live não retornou uma tradução", in: settings.resolvedLanguage)
+                    : tr("Google Live 连接超时", en: "Google Live connection timed out", fr: "Délai de connexion Google Live dépassé", es: "Tiempo de conexión agotado con Google Live", pt: "Tempo esgotado ao conectar ao Google Live", in: settings.resolvedLanguage))
         }
     }
     private func fallback(_ reason: String) {
@@ -493,12 +493,12 @@ struct TranslationSentenceStitcher {
         guard allowOfflineFallback else {
             liveFailed = true
             livePending.removeAll()
-            notice(tr("实时翻译不可用 · ", en: "Live translation unavailable · ", fr: "Traduction en direct indisponible · ", es: "Traducción en vivo no disponible · ", in: settings.resolvedLanguage) + reason)
+            notice(tr("实时翻译不可用 · ", en: "Live translation unavailable · ", fr: "Traduction en direct indisponible · ", es: "Traducción en vivo no disponible · ", pt: "Tradução ao vivo indisponível · ", in: settings.resolvedLanguage) + reason)
             return
         }
         offline = true
         lastPreviewTranslation = nil
-        notice(tr("已切换至 Apple 离线翻译 · ", en: "Switched to Apple offline translation · ", fr: "Basculé vers la traduction hors ligne Apple · ", es: "Cambiado a traducción sin conexión de Apple · ", in: settings.resolvedLanguage) + reason)
+        notice(tr("已切换至 Apple 离线翻译 · ", en: "Switched to Apple offline translation · ", fr: "Basculé vers la traduction hors ligne Apple · ", es: "Cambiado a traducción sin conexión de Apple · ", pt: "Mudou para a tradução offline da Apple · ", in: settings.resolvedLanguage) + reason)
         queue += livePending; livePending.removeAll(); pump()
     }
     private func scheduleStitchFlush() {
@@ -594,7 +594,7 @@ struct TranslationSentenceStitcher {
                         }
                         output(text, item.time, !item.partial)
                     }
-                } catch { if !Task.isCancelled { notice(tr("翻译不可用 · ", en: "Translation unavailable · ", fr: "Traduction indisponible · ", es: "Traducción no disponible · ", in: settings.resolvedLanguage) + error.localizedDescription) } }
+                } catch { if !Task.isCancelled { notice(tr("翻译不可用 · ", en: "Translation unavailable · ", fr: "Traduction indisponible · ", es: "Traducción no disponible · ", pt: "Tradução indisponível · ", in: settings.resolvedLanguage) + error.localizedDescription) } }
             }
         }
     }
@@ -607,7 +607,7 @@ struct TranslationSentenceStitcher {
             pump()
         }
         await socket?.value
-        if !livePending.isEmpty && allowOfflineFallback { fallback(tr("补译剩余转录", en: "Finishing remaining translations", fr: "Finalisation des traductions restantes", es: "Completando traducciones restantes", in: settings.resolvedLanguage)) }
+        if !livePending.isEmpty && allowOfflineFallback { fallback(tr("补译剩余转录", en: "Finishing remaining translations", fr: "Finalisation des traductions restantes", es: "Completando traducciones restantes", pt: "Finalizando as traduções restantes", in: settings.resolvedLanguage)) }
         await worker?.value
     }
     func cancel() {

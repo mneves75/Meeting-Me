@@ -3,12 +3,12 @@ import Security
 
 typealias JSON = [String: Any]
 func object(_ data: Data) throws -> JSON {
-    guard let json = try JSONSerialization.jsonObject(with: data) as? JSON else { throw Failure(tr("服务返回了无法识别的数据", en: "Service returned unrecognized data", fr: "Le service a renvoyé des données non reconnues", es: "El servicio devolvió datos no reconocidos")) }
+    guard let json = try JSONSerialization.jsonObject(with: data) as? JSON else { throw Failure(tr("服务返回了无法识别的数据", en: "Service returned unrecognized data", fr: "Le service a renvoyé des données non reconnues", es: "El servicio devolvió datos no reconocidos", pt: "O serviço retornou dados desconhecidos")) }
     return json
 }
 func encoded(_ value: Any) throws -> Data { try JSONSerialization.data(withJSONObject: value) }
 func nonempty(_ text: String?) throws -> String {
-    guard let text, !text.clean.isEmpty else { throw Failure(tr("服务未返回有效内容", en: "Service returned empty content", fr: "Le service a renvoyé une réponse vide", es: "El servicio no devolvió contenido válido")) }
+    guard let text, !text.clean.isEmpty else { throw Failure(tr("服务未返回有效内容", en: "Service returned empty content", fr: "Le service a renvoyé une réponse vide", es: "El servicio no devolvió contenido válido", pt: "O serviço retornou conteúdo vazio")) }
     return text.clean
 }
 extension Data {
@@ -30,7 +30,7 @@ enum HTTP {
         timeout: Double = 8
     ) throws -> URLRequest {
         guard let url = URL(string: path), ["http", "https", "wss"].contains(url.scheme ?? ""), url.host != nil
-        else { throw Failure(tr("服务地址无效", en: "Invalid service URL", fr: "URL de service invalide", es: "URL de servicio no válida")) }
+        else { throw Failure(tr("服务地址无效", en: "Invalid service URL", fr: "URL de service invalide", es: "URL de servicio no válida", pt: "URL de serviço inválida")) }
         var r = URLRequest(url: url, timeoutInterval: timeout)
         r.httpMethod = body == nil ? "GET" : "POST"
         r.httpBody = body
@@ -81,14 +81,14 @@ actor GoogleAuth {
             try Task.checkCancellation()
             if index > 0 {
                 await reportSwitch(
-                    service + tr("切换到 Google 账号 ", en: " switched to Google account ", fr: " basculé sur le compte Google ", es: " cambiado a la cuenta de Google ", in: L10n.current) + String(id + 1))
+                    service + tr("切换到 Google 账号 ", en: " switched to Google account ", fr: " basculé sur le compte Google ", es: " cambiado a la cuenta de Google ", pt: " mudou para a conta do Google ", in: L10n.current) + String(id + 1))
             }
             do {
                 let result = try await HTTP.json(url, body, headers: headers(id), timeout: timeout)
                 preferred[service] = id
                 return result
             } catch {
-                reasons.append(tr("账号 ", en: "Account ", fr: "Compte ", es: "Cuenta ") + String(id + 1) + " · " + error.localizedDescription)
+                reasons.append(tr("账号 ", en: "Account ", fr: "Compte ", es: "Cuenta ", pt: "Conta ") + String(id + 1) + " · " + error.localizedDescription)
             }
         }
         throw Failure(reasons.joined(separator: " / "))
@@ -101,7 +101,7 @@ actor GoogleAuth {
         let account = try object(Data(raw.utf8))
         guard let email = account["client_email"] as? String, let pem = account["private_key"] as? String,
             let der = Data(base64Encoded: pem.split(separator: "\n").filter { !$0.hasPrefix("-") }.joined())
-        else { throw Failure(tr("Google 服务账号格式错误", en: "Invalid Google service account format", fr: "Format de compte de service Google invalide", es: "Formato de cuenta de servicio de Google no válido")) }
+        else { throw Failure(tr("Google 服务账号格式错误", en: "Invalid Google service account format", fr: "Format de compte de service Google invalide", es: "Formato de cuenta de servicio de Google no válido", pt: "Formato inválido da conta de serviço do Google")) }
         // Service accounts use PKCS#8. Security accepts the inner RSA PKCS#1 key.
         var reader = DER(data: der)
         var sequence = DER(data: try reader.read(0x30))
@@ -111,7 +111,7 @@ actor GoogleAuth {
         let attrs =
             [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPrivate] as CFDictionary
         guard let key = SecKeyCreateWithData(keyBytes as CFData, attrs, nil) else {
-            throw Failure(tr("Google 服务账号私钥无效", en: "Invalid Google service account private key", fr: "Clé privée du compte de service Google invalide", es: "Clave privada de la cuenta de servicio de Google no válida"))
+            throw Failure(tr("Google 服务账号私钥无效", en: "Invalid Google service account private key", fr: "Clé privée du compte de service Google invalide", es: "Clave privada de la cuenta de servicio de Google no válida", pt: "Chave privada inválida da conta de serviço do Google"))
         }
         let now = Int(Date().timeIntervalSince1970)
         let url = "https://oauth2.googleapis.com/token"
@@ -123,7 +123,7 @@ actor GoogleAuth {
         guard
             let sig = SecKeyCreateSignature(
                 key, .rsaSignatureMessagePKCS1v15SHA256, Data(input.utf8) as CFData, nil) as Data?
-        else { throw Failure(tr("服务账号签名失败", en: "Failed to sign service account token", fr: "Échec de signature du compte de service", es: "Error al firmar la cuenta de servicio")) }
+        else { throw Failure(tr("服务账号签名失败", en: "Failed to sign service account token", fr: "Échec de signature du compte de service", es: "Error al firmar la cuenta de servicio", pt: "Falha ao assinar o token da conta de serviço")) }
         let body =
             "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" + input + "." + sig.url64
         let result = try await HTTP.send(
@@ -137,20 +137,20 @@ private struct DER {
     let data: Data
     var cursor = 0
     mutating func byte() throws -> Int {
-        guard cursor < data.count else { throw Failure(tr("私钥不完整", en: "Incomplete private key", fr: "Clé privée incomplète", es: "Clave privada incompleta")) }
+        guard cursor < data.count else { throw Failure(tr("私钥不完整", en: "Incomplete private key", fr: "Clé privée incomplète", es: "Clave privada incompleta", pt: "Chave privada incompleta")) }
         defer { cursor += 1 }
         return Int(data[cursor])
     }
     mutating func read(_ tag: Int) throws -> Data {
-        guard try byte() == tag else { throw Failure(tr("需要 PKCS#8 私钥", en: "PKCS#8 private key required", fr: "Clé privée PKCS#8 requise", es: "Se requiere una clave privada PKCS#8")) }
+        guard try byte() == tag else { throw Failure(tr("需要 PKCS#8 私钥", en: "PKCS#8 private key required", fr: "Clé privée PKCS#8 requise", es: "Se requiere una clave privada PKCS#8", pt: "É necessária uma chave privada PKCS#8")) }
         var n = try byte()
         if n >= 128 {
             let count = n - 128
-            guard (1...4).contains(count) else { throw Failure(tr("私钥长度无效", en: "Invalid private key length", fr: "Longueur de clé privée invalide", es: "Longitud de clave privada no válida")) }
+            guard (1...4).contains(count) else { throw Failure(tr("私钥长度无效", en: "Invalid private key length", fr: "Longueur de clé privée invalide", es: "Longitud de clave privada no válida", pt: "Tamanho inválido da chave privada")) }
             n = 0
             for _ in 0..<count { n = try n * 256 + byte() }
         }
-        guard n <= data.count - cursor else { throw Failure(tr("私钥不完整", en: "Incomplete private key", fr: "Clé privée incomplète", es: "Clave privada incompleta")) }
+        guard n <= data.count - cursor else { throw Failure(tr("私钥不完整", en: "Incomplete private key", fr: "Clé privée incomplète", es: "Clave privada incompleta", pt: "Chave privada incompleta")) }
         defer { cursor += n }
         return data.subdata(in: cursor..<(cursor + n))
     }

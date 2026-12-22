@@ -39,11 +39,13 @@ def declared():
 
 
 def run(target, products=ROOT / ".build/debug", **environment):
-    # Swift Build emits one bundle per module. Native SwiftPM combines the same classes in one package bundle.
-    names = (f"{target.split('.')[0]}.xctest", "MeetingMePackageTests.xctest")
-    bundle = next((products / name for name in names if (products / name).is_dir()), None)
-    if bundle is None:
-        return target, 1, f"Missing test bundle in {products}: expected {' or '.join(names)}", 0.0
+    bundle = products / f"{target.split('.')[0]}.xctest"
+    # SwiftPM 6.3 links a package-wide bundle. SwiftPM 6.4 builds one per test target.
+    if not bundle.is_dir():
+        combined = products / "MeetingMePackageTests.xctest"
+        if not combined.is_dir():
+            return target, 1, f"Missing {bundle.name} or {combined.name} in {products}. Run swift build --build-tests.", 0.0
+        bundle = combined
     started = time.monotonic()
     try:
         done = subprocess.run(

@@ -8,6 +8,10 @@
 
 **v2.9.0 · EN.** Web research from the screen, with sources. Manual research shows the query and destination before sending. Research sends the query, language and fixed instructions. The separate slide analysis can send an image and meeting excerpts. The automatic mode is off by default and can only suggest, look in local documents, or search with one chosen provider. An analysis of an earlier slide now says so. Details in [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
 
+**v2.8.1 · Português (Brasil).** Em **Ajustes → Geral**, escolha **Português (Brasil)**. A atualização traduz mais 756 textos, incluindo avisos sobre gravação, envio de áudio e exclusão de arquivos. O idioma das respostas da IA continua configurável separadamente.
+
+**v2.8.1 · English.** Choose **Português (Brasil)** in **Settings → General** for Brazilian Portuguese labels and notices throughout the native app. The AI reply language is a separate setting.
+
 **v2.8.0 · PT-BR.** O Companion no celular recebe só o que mudou, em fluxo comprimido, e a página não se move quando chega texto novo. Legendas longas e controles respondem mais rápido. O app continua oculto quando uma reunião termina de iniciar, e a observação de tela volta ao reabrir a janela principal. Medições em [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
 
 **v2.8.0 · EN.** The phone Companion receives only what changed, over a compressed stream, and the page does not move when new text arrives. Long captions and controls respond faster. The app stays hidden when a meeting finishes starting, and Screen Watch resumes when the main window reopens. Measurements in [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).

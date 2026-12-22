@@ -112,13 +112,13 @@ enum L10n {
 }
 
 @inline(__always)
-func tr(_ zh: String, en: String, fr: String, es: String, pt: String? = nil, in lang: AppLanguage = L10n.current) -> String {
+func tr(_ zh: String, en: String, fr: String, es: String, pt: String, in lang: AppLanguage = L10n.current) -> String {
     switch lang.resolved {
     case .zh: return zh
     case .en: return en
     case .fr: return fr
     case .es: return es
-    case .ptBR: return pt ?? en
+    case .ptBR: return pt
     case .system: return en
     }
 }

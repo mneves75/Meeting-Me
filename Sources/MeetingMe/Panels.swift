@@ -140,7 +140,7 @@ struct CaptionAreas: View {
             if sourceLines > 0 {
                 let text = s.sourceText
                 CaptionHistory(
-                    content: text.isEmpty ? tr("正在听…", en: "Listening...", fr: "Écoute…", es: "Escuchando…", in: l) : text,
+                    content: text.isEmpty ? tr("正在听…", en: "Listening...", fr: "Écoute…", es: "Escuchando…", pt: "Ouvindo…", in: l) : text,
                     size: fontSize, light: s.settings.light
                 )
                 .frame(height: CaptionMetrics.row(fontSize) * CGFloat(sourceLines))
@@ -148,7 +148,7 @@ struct CaptionAreas: View {
             if showTarget {
                 let text = s.targetText
                 CaptionHistory(
-                    content: text.isEmpty ? tr("等待译文…", en: "Waiting for translation...", fr: "En attente de traduction…", es: "Esperando traducción…", in: l) : text,
+                    content: text.isEmpty ? tr("等待译文…", en: "Waiting for translation...", fr: "En attente de traduction…", es: "Esperando traducción…", pt: "Aguardando tradução…", in: l) : text,
                     size: fontSize, light: s.settings.light
                 )
                 .frame(height: CaptionMetrics.row(fontSize) * CGFloat(targetLines))
@@ -207,9 +207,9 @@ struct MicChoice: View {
         let l = s.lang
         if s.offerMicSwitch {
             HStack {
-                Text(tr("麦克风无声，切换采集？", en: "No mic audio. Switch capture?", fr: "Micro muet. Changer de capture ?", es: "Micrófono sin audio. ¿Cambiar captura?", in: l)).lineLimit(1)
-                Button(tr("切换", en: "Switch", fr: "Changer", es: "Cambiar", in: l)) { s.switchMicrophone() }
-                Button(tr("保持", en: "Keep", fr: "Garder", es: "Mantener", in: l)) { s.keepMicrophone() }
+                Text(tr("麦克风无声，切换采集？", en: "No mic audio. Switch capture?", fr: "Micro muet. Changer de capture ?", es: "Micrófono sin audio. ¿Cambiar captura?", pt: "Sem áudio do microfone. Trocar a captura?", in: l)).lineLimit(1)
+                Button(tr("切换", en: "Switch", fr: "Changer", es: "Cambiar", pt: "Trocar", in: l)) { s.switchMicrophone() }
+                Button(tr("保持", en: "Keep", fr: "Garder", es: "Mantener", pt: "Manter", in: l)) { s.keepMicrophone() }
             }.font(.caption).buttonStyle(HoverButton())
         }
     }
@@ -227,9 +227,10 @@ struct AutoStopBanner: View {
                         en: "Inactive — ending in \(seconds)s",
                         fr: "Inactif — fin dans \(seconds) s",
                         es: "Inactivo — cierra en \(seconds) s",
+                        pt: "Sem atividade · Encerrando em \(seconds) s",
                         in: l)
                 ).lineLimit(1).monospacedDigit()
-                Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", in: l)) { s.cancelAutoStop() }
+                Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l)) { s.cancelAutoStop() }
             }.font(.caption).buttonStyle(HoverButton())
         }
     }
@@ -252,11 +253,11 @@ struct PanelHeader: View {
                 if !s.silent.isEmpty {
                     Text(
                         s.silent.count > 1
-                            ? tr("两路无声", en: "Both silent", fr: "Deux pistes muettes", es: "Ambas mudas", in: l)
-                            : (s.silent.first?.label(in: l) ?? "") + tr("无声", en: " silent", fr: " muet", es: " sin audio", in: l)
+                            ? tr("两路无声", en: "Both silent", fr: "Deux pistes muettes", es: "Ambas mudas", pt: "Ambos em silêncio", in: l)
+                            : (s.silent.first?.label(in: l) ?? "") + tr("无声", en: " silent", fr: " muet", es: " sin audio", pt: " em silêncio", in: l)
                     ).font(.caption).lineLimit(1).fixedSize()
                 } else if s.passThrough {
-                    Text(tr("直通", en: "Pass", fr: "Clic", es: "Paso", in: l)).font(.caption)
+                    Text(tr("直通", en: "Pass", fr: "Clic", es: "Paso", pt: "Repassar", in: l)).font(.caption)
                 } else if compact && !s.banner.isEmpty {
                     Text(s.banner).font(.caption).lineLimit(1)
                 }
@@ -270,8 +271,8 @@ struct PanelHeader: View {
                 } label: {
                     Label(
                         s.settings.stealth
-                            ? tr("隐身模式", en: "Stealth", fr: "Discret", es: "Oculto", in: l)
-                            : tr("正常模式", en: "Normal", fr: "Normal", es: "Normal", in: l),
+                            ? tr("隐身模式", en: "Stealth", fr: "Discret", es: "Oculto", pt: "Discreto", in: l)
+                            : tr("正常模式", en: "Normal", fr: "Normal", es: "Normal", pt: "Normal", in: l),
                         systemImage: s.settings.stealth ? "eye.slash" : "eye")
                 }
                 Button {
@@ -290,30 +291,30 @@ struct PanelHeader: View {
                 s.toggleTranslation()
             } label: {
                 Image(systemName: s.settings.translationVisible ? "captions.bubble.fill" : "captions.bubble")
-            }.accessibilityLabel(tr("切换翻译", en: "Toggle Translation", fr: "Basculer la traduction", es: "Alternar traducción", in: l))
+            }.accessibilityLabel(tr("切换翻译", en: "Toggle Translation", fr: "Basculer la traduction", es: "Alternar traducción", pt: "Alternar tradução", in: l))
             Button {
                 s.windows?.hideBriefly()
             } label: {
                 Image(systemName: "timer")
-            }.accessibilityLabel(tr("限时隐藏", en: "Hide Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", in: l))
+            }.accessibilityLabel(tr("限时隐藏", en: "Hide Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", pt: "Ocultar por instantes", in: l))
             Button {
                 s.windows?.togglePanelMenu()
             } label: {
                 Image(systemName: "slider.horizontal.3")
-            }.accessibilityLabel(tr("小窗设置", en: "Panel Settings", fr: "Réglages de la fenêtre", es: "Ajustes del panel", in: l))
+            }.accessibilityLabel(tr("小窗设置", en: "Panel Settings", fr: "Réglages de la fenêtre", es: "Ajustes del panel", pt: "Ajustes do painel", in: l))
             if !compact {
                 Button {
                     s.windows?.toggleHidden()
                 } label: {
                     Image(systemName: "minus")
-                }.accessibilityLabel(tr("隐藏", en: "Hide", fr: "Masquer", es: "Ocultar", in: l))
+                }.accessibilityLabel(tr("隐藏", en: "Hide", fr: "Masquer", es: "Ocultar", pt: "Ocultar", in: l))
             }
             Button(
                 s.changing
                     ? (s.savingCurrentMeeting
-                        ? tr("保存中", en: "Saving", fr: "Enreg.", es: "Guard.", in: l)
-                        : tr("停止中", en: "Stopping", fr: "Arrêt", es: "Parando", in: l))
-                    : tr("结束", en: "End", fr: "Fin", es: "Fin", in: l)
+                        ? tr("保存中", en: "Saving", fr: "Enreg.", es: "Guard.", pt: "Salvando", in: l)
+                        : tr("停止中", en: "Stopping", fr: "Arrêt", es: "Parando", pt: "Parando", in: l))
+                    : tr("结束", en: "End", fr: "Fin", es: "Fin", pt: "Encerrar", in: l)
             ) { Task { await s.stop() } }.disabled(s.changing)
         }.buttonStyle(HoverButton()).font(.callout)
     }
@@ -327,17 +328,17 @@ struct PanelMenu: View {
             HStack {
                 Text(
                     isSubtitles
-                        ? tr("字幕设置", en: "Captions Settings", fr: "Réglages sous-titres", es: "Ajustes de subtítulos", in: l)
-                        : tr("会议小窗设置", en: "Meeting Panel Settings", fr: "Réglages réunion", es: "Ajustes de reunión", in: l)
+                        ? tr("字幕设置", en: "Captions Settings", fr: "Réglages sous-titres", es: "Ajustes de subtítulos", pt: "Ajustes de legendas", in: l)
+                        : tr("会议小窗设置", en: "Meeting Panel Settings", fr: "Réglages réunion", es: "Ajustes de reunión", pt: "Ajustes do painel da reunião", in: l)
                 ).font(.headline)
                 Spacer()
-                Button(tr("主窗口", en: "Main Window", fr: "Fenêtre principale", es: "Ventana principal", in: l)) { s.windows?.showMain() }
+                Button(tr("主窗口", en: "Main Window", fr: "Fenêtre principale", es: "Ventana principal", pt: "Janela principal", in: l)) { s.windows?.showMain() }
                 Button {
                     s.windows?.closePanelMenu()
                 } label: {
                     Image(systemName: "xmark")
                 }
-                .accessibilityLabel(tr("关闭设置", en: "Close Settings", fr: "Fermer les réglages", es: "Cerrar ajustes", in: l)).keyboardShortcut(.escape, modifiers: [])
+                .accessibilityLabel(tr("关闭设置", en: "Close Settings", fr: "Fermer les réglages", es: "Cerrar ajustes", pt: "Fechar ajustes", in: l)).keyboardShortcut(.escape, modifiers: [])
             }
             Divider()
             PanelControls(s: s, scope: isSubtitles ? .subtitles : .meeting)
@@ -387,7 +388,7 @@ struct Overlay: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "globe")
-                        Text(tr("联网", en: "Web", fr: "Web", es: "Web", in: l)).lineLimit(1)
+                        Text(tr("联网", en: "Web", fr: "Web", es: "Web", pt: "Web", in: l)).lineLimit(1)
                     }
                     .foregroundStyle(s.webSearch ? (s.settings.light ? Color.jade : Color.mintInk) : .primary)
                     .padding(.horizontal, 5).frame(minHeight: 25)
@@ -402,11 +403,11 @@ struct Overlay: View {
                     )
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(s.busy || s.changing)
-                    .accessibilityLabel(tr("联网搜索", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", in: l))
+                    .accessibilityLabel(tr("联网搜索", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", pt: "Busca na web", in: l))
                     .onHover {
                         hint = $0
                             ? (s.webSearch
-                                ? tr("联网搜索 · 已开启（点击关闭）", en: "Web Search · On (click to turn off)", fr: "Recherche web · Activée (cliquer pour couper)", es: "Búsqueda web · Activa (clic para desactivar)", in: l)
+                                ? tr("联网搜索 · 已开启（点击关闭）", en: "Web Search · On (click to turn off)", fr: "Recherche web · Activée (cliquer pour couper)", es: "Búsqueda web · Activa (clic para desactivar)", pt: "Busca na web · Ativada (clique para desativar)", in: l)
                                 : Self.webResearchNote(in: l))
                             : ""
                     }
@@ -488,13 +489,13 @@ struct Overlay: View {
                             .padding(.leading, 5).padding(.trailing, 3).frame(minHeight: 25)
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain).disabled(s.busy || s.changing)
-                            .accessibilityLabel(tr("知识库 RAG 检索", en: "RAG Knowledge Search", fr: "Recherche RAG", es: "Búsqueda RAG", in: l))
+                            .accessibilityLabel(tr("知识库 RAG 检索", en: "RAG Knowledge Search", fr: "Recherche RAG", es: "Búsqueda RAG", pt: "Busca na base de conhecimento (RAG)", in: l))
                             .onHover {
                                 let target = s.rag.activeTargetSummary(settings: s.settings, in: l)
                                 hint = $0
                                     ? (s.ragSearch
-                                        ? tr("知识库 RAG · 已开启（\(target.isEmpty ? "未选项目" : target)，点击关闭）", en: "RAG · On (\(target.isEmpty ? "No project" : target), click to turn off)", fr: "RAG · Activé (\(target.isEmpty ? "Aucun projet" : target))", es: "RAG · Activo (\(target.isEmpty ? "Sin proyecto" : target))", in: l)
-                                        : tr("知识库 RAG（点击开启后提问才会查询本地文档）", en: "RAG Search (only queries local docs when enabled)", fr: "Recherche RAG (interroge les documents uniquement si activé)", es: "Búsqueda RAG (solo consulta documentos cuando está activo)", in: l))
+                                        ? tr("知识库 RAG · 已开启（\(target.isEmpty ? "未选项目" : target)，点击关闭）", en: "RAG · On (\(target.isEmpty ? "No project" : target), click to turn off)", fr: "RAG · Activé (\(target.isEmpty ? "Aucun projet" : target))", es: "RAG · Activo (\(target.isEmpty ? "Sin proyecto" : target))", pt: "RAG · Ativada (\(target.isEmpty ? "Nenhum projeto" : target), clique para desativar)", in: l)
+                                        : tr("知识库 RAG（点击开启后提问才会查询本地文档）", en: "RAG Search (only queries local docs when enabled)", fr: "Recherche RAG (interroge les documents uniquement si activé)", es: "Búsqueda RAG (solo consulta documentos cuando está activo)", pt: "Busca RAG (só consulta documentos locais quando ativada)", in: l))
                                     : ""
                             }
                         Button {
@@ -505,7 +506,7 @@ struct Overlay: View {
                                 .padding(.horizontal, 4).frame(minHeight: 25)
                                 .contentShape(Rectangle())
                         }.buttonStyle(.plain).disabled(s.busy || s.changing)
-                            .accessibilityLabel(tr("切换 RAG 项目", en: "Switch RAG Project", fr: "Changer de projet RAG", es: "Cambiar proyecto RAG", in: l))
+                            .accessibilityLabel(tr("切换 RAG 项目", en: "Switch RAG Project", fr: "Changer de projet RAG", es: "Cambiar proyecto RAG", pt: "Trocar projeto RAG", in: l))
                     }
                     .background(
                         s.ragSearch ? Color.jade.opacity(s.settings.light ? 0.16 : 0.28) : Color.primary.opacity(0.055),

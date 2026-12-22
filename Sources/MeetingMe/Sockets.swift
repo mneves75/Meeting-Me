@@ -9,13 +9,13 @@ extension URLSessionWebSocketTask {
         switch try await receive() {
         case .data(let d): data = d
         case .string(let s): data = Data(s.utf8)
-        @unknown default: throw Failure(tr("未知的实时消息类型", en: "Unknown realtime message type", fr: "Type de message temps réel inconnu", es: "Tipo de mensaje en tiempo real desconocido"))
+        @unknown default: throw Failure(tr("未知的实时消息类型", en: "Unknown realtime message type", fr: "Type de message temps réel inconnu", es: "Tipo de mensaje en tiempo real desconocido", pt: "Tipo desconhecido de mensagem em tempo real"))
         }
         let json = try object(data)
         if json["error"] != nil || json["error_code"] != nil {
             throw Failure(
                 json["error_message"] as? String ?? (json["error"] as? JSON)?["message"] as? String
-                    ?? tr("实时服务返回错误", en: "Realtime service returned an error", fr: "Le service temps réel a renvoyé une erreur", es: "El servicio en tiempo real devolvió un error"))
+                    ?? tr("实时服务返回错误", en: "Realtime service returned an error", fr: "Le service temps réel a renvoyé une erreur", es: "El servicio en tiempo real devolvió un error", pt: "O serviço em tempo real retornou um erro"))
         }
         return json
     }
@@ -236,7 +236,7 @@ enum Sockets {
         try await withTaskCancellationHandler {
             try Task.checkCancellation()
             try await socket.post(["setup": setup])
-            guard try await socket.nextJSON()["setupComplete"] != nil else { throw Failure(tr("Google Live 初始化失败", en: "Google Live setup failed", fr: "Échec de l'initialisation Google Live", es: "Error al iniciar Google Live", in: s.resolvedLanguage)) }
+            guard try await socket.nextJSON()["setupComplete"] != nil else { throw Failure(tr("Google Live 初始化失败", en: "Google Live setup failed", fr: "Échec de l'initialisation Google Live", es: "Error al iniciar Google Live", pt: "Falha ao configurar o Google Live", in: s.resolvedLanguage)) }
         } onCancel: {
             socket.cancel()
         }
@@ -262,7 +262,7 @@ enum Sockets {
         try await withTaskCancellationHandler {
             while !Task.isCancelled {
                 let message = try await socket.nextJSON()
-                if message["goAway"] != nil { throw Failure(tr("Google Live 会话到期", en: "Google Live session expired", fr: "Session Google Live expirée", es: "Sesión de Google Live expirada", in: s.resolvedLanguage)) }
+                if message["goAway"] != nil { throw Failure(tr("Google Live 会话到期", en: "Google Live session expired", fr: "Session Google Live expirée", es: "Sesión de Google Live expirada", pt: "A sessão do Google Live expirou", in: s.resolvedLanguage)) }
                 guard let content = message["serverContent"] as? JSON else { continue }
                 let output = content["outputTranscription"] as? JSON
                 let delta = output?["text"] as? String ?? ""

@@ -37,7 +37,7 @@ struct ReplyLanguagePicker: View {
         let resolvedDefault = l.nativeName
         VStack(alignment: .leading, spacing: 8) {
             Picker(
-                tr("默认回答语言", en: "Default Reply Language", fr: "Langue de réponse par défaut", es: "Idioma de respuesta predeterminado", in: l),
+                tr("默认回答语言", en: "Default Reply Language", fr: "Langue de réponse par défaut", es: "Idioma de respuesta predeterminado", pt: "Idioma padrão da resposta", in: l),
                 selection: Binding(
                     get: { isCustom ? "__custom__" : replyLanguage.clean },
                     set: { value in
@@ -50,7 +50,7 @@ struct ReplyLanguagePicker: View {
                     })
             ) {
                 Text(
-                    tr("跟随界面语言", en: "Follow Interface Language", fr: "Suivre la langue de l'interface", es: "Seguir el idioma de la interfaz", in: l)
+                    tr("跟随界面语言", en: "Follow Interface Language", fr: "Suivre la langue de l'interface", es: "Seguir el idioma de la interfaz", pt: "Seguir o idioma da interface", in: l)
                         + " (\(resolvedDefault))"
                 ).tag("")
                 Divider()
@@ -58,7 +58,7 @@ struct ReplyLanguagePicker: View {
                     Text(preset).tag(preset)
                 }
                 Divider()
-                Text(tr("自定义…", en: "Custom...", fr: "Personnalisé…", es: "Personalizado…", in: l)).tag("__custom__")
+                Text(tr("自定义…", en: "Custom...", fr: "Personnalisé…", es: "Personalizado…", pt: "Personalizar…", in: l)).tag("__custom__")
             }
             if isCustom {
                 TextField(
@@ -67,6 +67,7 @@ struct ReplyLanguagePicker: View {
                         en: "Enter any language or style, e.g. Bilingual Chinese/English, Japanese, Follow meeting language",
                         fr: "Saisis une langue ou un style, ex. Bilingue FR/EN, Japonais, Langue de la réunion",
                         es: "Escribe cualquier idioma o estilo, p. ej. Bilingüe ES/EN, Japonés, Idioma de la reunión",
+                        pt: "Digite um idioma ou estilo, como “chinês e inglês”, “japonês” ou “seguir o idioma da reunião”",
                         in: l),
                     text: $replyLanguage
                 )
@@ -159,7 +160,7 @@ struct ModelSettings: View {
                     }
                 }
             }
-            Section(tr("路由网关与 OpenAI 第三方", en: "Routers & 3rd-Party OpenAI", fr: "Routeurs et tiers OpenAI", es: "Routers y terceros OpenAI", in: l)) {
+            Section(tr("路由网关与 OpenAI 第三方", en: "Routers & 3rd-Party OpenAI", fr: "Routeurs et tiers OpenAI", es: "Routers y terceros OpenAI", pt: "Roteadores e serviços de terceiros compatíveis com a OpenAI", in: l)) {
                 ForEach(ProviderGroups.routers, id: \.self) { p in
                     Button {
                         pickingProvider = p
@@ -169,7 +170,7 @@ struct ModelSettings: View {
                 }
             }
         } label: {
-            Label(tr("添加模型", en: "Add Model", fr: "Ajouter un modèle", es: "Añadir modelo", in: l), systemImage: "plus")
+            Label(tr("添加模型", en: "Add Model", fr: "Ajouter un modèle", es: "Añadir modelo", pt: "Adicionar modelo", in: l), systemImage: "plus")
         }
         .menuStyle(.borderedButton)
         .tint(Color.jade)
@@ -196,13 +197,14 @@ struct ModelSettings: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center, spacing: 8) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(tr("回答模型", en: "AI Answer Models", fr: "Modèles de réponse IA", es: "Modelos de respuesta IA", in: l))
+                            Text(tr("回答模型", en: "AI Answer Models", fr: "Modèles de réponse IA", es: "Modelos de respuesta IA", pt: "Modelos de resposta da IA", in: l))
                                 .font(.title3.weight(.semibold))
                             Text(tr(
                                 "已启用模型按从上到下顺序调用，失败自动切换下一个。点击「添加模型」选择供应商并勾选模型。",
                                 en: "Enabled models are tried from top to bottom with automatic failover. Click Add Model to choose a provider.",
                                 fr: "Les modèles activés sont essayés dans l'ordre avec bascule automatique. Clique sur Ajouter un modèle.",
                                 es: "Los modelos activados se prueban en orden con respaldo automático. Pulsa Añadir modelo.",
+                                pt: "O app tenta os modelos ativos de cima para baixo. Se um falhar, passa ao próximo. Clique em Adicionar modelo para escolher um provedor.",
                                 in: l))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -212,12 +214,12 @@ struct ModelSettings: View {
                     Divider()
                     HStack(spacing: 10) {
                         BadgePill(
-                            text: tr("已启用 \(enabledOrder.count)", en: "\(enabledOrder.count) Active", fr: "\(enabledOrder.count) actif(s)", es: "\(enabledOrder.count) activos", in: l),
+                            text: tr("已启用 \(enabledOrder.count)", en: "\(enabledOrder.count) Active", fr: "\(enabledOrder.count) actif(s)", es: "\(enabledOrder.count) activos", pt: "\(enabledOrder.count) ativos", in: l),
                             icon: "checkmark.circle.fill",
                             tint: enabledOrder.isEmpty ? .secondary : Color.jade,
                             filled: true)
                         BadgePill(
-                            text: tr("支持联网 \(webCount)", en: "\(webCount) Web-Ready", fr: "\(webCount) Web", es: "\(webCount) Web", in: l),
+                            text: tr("支持联网 \(webCount)", en: "\(webCount) Web-Ready", fr: "\(webCount) Web", es: "\(webCount) Web", pt: "\(webCount) com busca na web", in: l),
                             icon: "globe",
                             tint: webCount == 0 ? .secondary : .blue,
                             filled: true)
@@ -225,7 +227,7 @@ struct ModelSettings: View {
                         Button {
                             onOpenSecrets()
                         } label: {
-                            Label(tr("管理密钥", en: "Manage Keys", fr: "Clés API", es: "Claves API", in: l), systemImage: "key")
+                            Label(tr("管理密钥", en: "Manage Keys", fr: "Clés API", es: "Claves API", pt: "Gerenciar chaves", in: l), systemImage: "key")
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -241,13 +243,14 @@ struct ModelSettings: View {
                         Image(systemName: "cpu")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary.opacity(0.6))
-                        Text(tr("尚未添加回答模型", en: "No AI models added yet", fr: "Aucun modèle IA ajouté", es: "Aún no hay modelos IA añadidos", in: l))
+                        Text(tr("尚未添加回答模型", en: "No AI models added yet", fr: "Aucun modèle IA ajouté", es: "Aún no hay modelos IA añadidos", pt: "Nenhum modelo de IA adicionado", in: l))
                             .font(.headline)
                         Text(tr(
                             "支持 OpenAI、Anthropic、Gemini、DeepSeek、OpenRouter、NVIDIA、LiteLLM、Sidrune、9Router、AgentRouter 等 12 家供应商，并支持每个供应商多选模型。",
                             en: "Supports 12 providers including OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, NVIDIA, LiteLLM, Sidrune, 9Router, AgentRouter, and custom OpenAI relays.",
                             fr: "Prend en charge 12 fournisseurs : OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, NVIDIA, LiteLLM, Sidrune, 9Router, AgentRouter et relais OpenAI.",
                             es: "Admite 12 proveedores: OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, NVIDIA, LiteLLM, Sidrune, 9Router, AgentRouter y relays OpenAI.",
+                            pt: "Compatível com 12 provedores, entre eles OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, NVIDIA, LiteLLM, Sidrune, 9Router, AgentRouter e intermediários personalizados para OpenAI.",
                             in: l))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -263,11 +266,11 @@ struct ModelSettings: View {
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text(tr("已添加的模型（按优先级排序）", en: "Added Models (Priority Order)", fr: "Modèles ajoutés (ordre de priorité)", es: "Modelos añadidos (en orden de prioridad)", in: l))
+                            Text(tr("已添加的模型（按优先级排序）", en: "Added Models (Priority Order)", fr: "Modèles ajoutés (ordre de priorité)", es: "Modelos añadidos (en orden de prioridad)", pt: "Modelos adicionados por ordem de prioridade", in: l))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text(tr("可拖拽调整顺序", en: "Drag to reorder", fr: "Glisser pour réordonner", es: "Arrastra para reordenar", in: l))
+                            Text(tr("可拖拽调整顺序", en: "Drag to reorder", fr: "Glisser pour réordonner", es: "Arrastra para reordenar", pt: "Arraste para reordenar", in: l))
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                         }
@@ -357,9 +360,9 @@ struct ModelSettings: View {
                 // Auto-summary preference card
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(tr("会议结束后自动生成会议总结", en: "Auto-summarize when a meeting ends", fr: "Générer un compte rendu en fin de réunion", es: "Resumir automáticamente al terminar la reunión", in: l))
+                        Text(tr("会议结束后自动生成会议总结", en: "Auto-summarize when a meeting ends", fr: "Générer un compte rendu en fin de réunion", es: "Resumir automáticamente al terminar la reunión", pt: "Resumir automaticamente ao encerrar a reunião", in: l))
                             .font(.subheadline.weight(.medium))
-                        Text(tr("仅根据原始会议转录生成，不包含你的私密提问与背景资料。", en: "Generated strictly from the raw transcript without private Q&A or notes.", fr: "Généré uniquement à partir de la transcription brute.", es: "Generado únicamente a partir de la transcripción original.", in: l))
+                        Text(tr("仅根据原始会议转录生成，不包含你的私密提问与背景资料。", en: "Generated strictly from the raw transcript without private Q&A or notes.", fr: "Généré uniquement à partir de la transcription brute.", es: "Generado únicamente a partir de la transcripción original.", pt: "O resumo usa apenas a transcrição original e exclui perguntas e respostas privadas e notas.", in: l))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -405,7 +408,7 @@ private struct RouteRowCard: View {
             Image(systemName: "line.3.horizontal")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
-                .help(tr("拖拽调整顺序", en: "Drag to reorder", fr: "Glisser pour réordonner", es: "Arrastra para reordenar", in: lang))
+                .help(tr("拖拽调整顺序", en: "Drag to reorder", fr: "Glisser pour réordonner", es: "Arrastra para reordenar", pt: "Arraste para reordenar", in: lang))
 
             if let rank {
                 Text("#\(rank)")
@@ -446,7 +449,7 @@ private struct RouteRowCard: View {
                     if needsKey {
                         Button(action: onOpenSecrets) {
                             BadgePill(
-                                text: tr("缺少密钥", en: "Key Needed", fr: "Clé requise", es: "Falta clave", in: lang),
+                                text: tr("缺少密钥", en: "Key Needed", fr: "Clé requise", es: "Falta clave", pt: "Requer chave", in: lang),
                                 icon: "key.fill", tint: .orange, filled: true)
                         }.buttonStyle(.plain)
                     }
@@ -460,7 +463,7 @@ private struct RouteRowCard: View {
 
             Spacer()
 
-            Button(tr("换模型", en: "Models", fr: "Modèles", es: "Modelos", in: lang), action: onPick)
+            Button(tr("换模型", en: "Models", fr: "Modèles", es: "Modelos", pt: "Modelos", in: lang), action: onPick)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
 
@@ -628,7 +631,7 @@ private struct ModelPickerSheet: View {
                         Text(provider.title(in: l))
                             .font(.headline)
                         if provider.supportsWebSearch {
-                            BadgePill(text: tr("支持联网", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", in: l), icon: "globe", tint: .blue, filled: true)
+                            BadgePill(text: tr("支持联网", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", pt: "Busca na web", in: l), icon: "globe", tint: .blue, filled: true)
                         }
                     }
                     Text(
@@ -637,11 +640,12 @@ private struct ModelPickerSheet: View {
                             en: "Check one or more models to add them (\(selected.count) selected), or enter a custom model ID.",
                             fr: "Coche un ou plusieurs modèles (\(selected.count) sélectionné(s)) ou saisis un ID.",
                             es: "Marca uno o varios modelos (\(selected.count) seleccionados) o escribe un ID.",
+                            pt: "Marque os modelos que deseja adicionar (\(selected.count) selecionados) ou digite um ID de modelo personalizado.",
                             in: l)
                     ).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(tr("刷新列表", en: "Refresh", fr: "Actualiser", es: "Actualizar", in: l)) {
+                Button(tr("刷新列表", en: "Refresh", fr: "Actualiser", es: "Actualizar", pt: "Atualizar", in: l)) {
                     Task { await load() }
                 }.disabled(loading)
             }
@@ -713,7 +717,7 @@ private struct ModelPickerSheet: View {
 
             if provider.hasCustomBaseURL {
                 HStack(spacing: 6) {
-                    Text(tr("接口地址", en: "Base URL", fr: "URL", es: "URL", in: l))
+                    Text(tr("接口地址", en: "Base URL", fr: "URL", es: "URL", pt: "URL base", in: l))
                         .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     TextField(
                         provider.defaultBaseURL,
@@ -730,7 +734,7 @@ private struct ModelPickerSheet: View {
                         Button("CN") { s.settings.setBaseURL("https://cn.sidrune.ai/v1", for: .sidrune) }
                             .controlSize(.mini)
                     } else {
-                        Button(tr("默认", en: "Reset", fr: "Défaut", es: "Defecto", in: l)) {
+                        Button(tr("默认", en: "Reset", fr: "Défaut", es: "Defecto", pt: "Redefinir", in: l)) {
                             s.settings.setBaseURL(provider.defaultBaseURL, for: provider)
                         }
                         .controlSize(.mini)
@@ -740,17 +744,17 @@ private struct ModelPickerSheet: View {
 
             HStack(spacing: 8) {
                 TextField(
-                    tr("手动输入模型 ID（如 gpt-5 / claude-sonnet-4-6 / auto）", en: "Enter model ID manually (e.g. gpt-5, claude-sonnet-4-6)", fr: "Saisir un ID de modèle…", es: "Escribir ID de modelo…", in: l),
+                    tr("手动输入模型 ID（如 gpt-5 / claude-sonnet-4-6 / auto）", en: "Enter model ID manually (e.g. gpt-5, claude-sonnet-4-6)", fr: "Saisir un ID de modèle…", es: "Escribir ID de modelo…", pt: "Digite o ID do modelo (por exemplo, gpt-5 ou claude-sonnet-4-6)", in: l),
                     text: $manualModel
                 )
                 .font(.system(.callout, design: .monospaced))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { addManual() }
-                Button(tr("添加", en: "Add", fr: "Ajouter", es: "Añadir", in: l)) { addManual() }
+                Button(tr("添加", en: "Add", fr: "Ajouter", es: "Añadir", pt: "Adicionar", in: l)) { addManual() }
                     .disabled(manualModel.clean.isEmpty)
             }
 
-            TextField(tr("搜索模型 ID…", en: "Filter model IDs...", fr: "Filtrer les modèles…", es: "Filtrar modelos…", in: l), text: $query)
+            TextField(tr("搜索模型 ID…", en: "Filter model IDs...", fr: "Filtrer les modèles…", es: "Filtrar modelos…", pt: "Filtrar IDs de modelos…", in: l), text: $query)
                 .textFieldStyle(.roundedBorder)
 
             if !error.isEmpty {
@@ -759,14 +763,14 @@ private struct ModelPickerSheet: View {
             if loading && models.isEmpty {
                 VStack(spacing: 8) {
                     ProgressView()
-                    Text(tr("正在获取可用模型…", en: "Fetching available models...", fr: "Récupération des modèles…", es: "Obteniendo modelos…", in: l))
+                    Text(tr("正在获取可用模型…", en: "Fetching available models...", fr: "Récupération des modèles…", es: "Obteniendo modelos…", pt: "Buscando modelos disponíveis…", in: l))
                         .font(.callout).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if filtered.isEmpty {
                 Text(
                     models.isEmpty
-                        ? tr("未拉取到模型列表，请先在「密钥」页配置密钥，或直接在上方手动输入模型 ID。", en: "No models loaded. Configure your API key in Keys first, or enter a model ID manually above.", fr: "Aucun modèle chargé. Configure la clé dans Clés ou ajoute un ID ci-dessus.", es: "No hay modelos cargados. Configura la clave en Claves o añade un ID arriba.", in: l)
-                        : tr("没有匹配的模型", en: "No matching models", fr: "Aucun modèle correspondant", es: "Sin modelos coincidentes", in: l)
+                        ? tr("未拉取到模型列表，请先在「密钥」页配置密钥，或直接在上方手动输入模型 ID。", en: "No models loaded. Configure your API key in Keys first, or enter a model ID manually above.", fr: "Aucun modèle chargé. Configure la clé dans Clés ou ajoute un ID ci-dessus.", es: "No hay modelos cargados. Configura la clave en Claves o añade un ID arriba.", pt: "Nenhum modelo carregado. Configure a chave de API em Chaves ou digite um ID de modelo acima.", in: l)
+                        : tr("没有匹配的模型", en: "No matching models", fr: "Aucun modèle correspondant", es: "Sin modelos coincidentes", pt: "Nenhum modelo corresponde ao filtro", in: l)
                 ).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -812,7 +816,7 @@ private struct ModelPickerSheet: View {
                         .truncationMode(.tail)
                 }
                 Spacer()
-                Button(tr("完成", en: "Done", fr: "Terminer", es: "Listo", in: l)) {
+                Button(tr("完成", en: "Done", fr: "Terminer", es: "Listo", pt: "Concluído", in: l)) {
                     dismiss()
                 }.buttonStyle(.borderedProminent).tint(Color.jade).keyboardShortcut(.defaultAction)
             }
@@ -904,19 +908,19 @@ enum SecretTarget: Identifiable, Hashable {
         case .provider(let p):
             return p.subtitle(in: lang)
         case .service("Deepgram"):
-            return tr("Nova-3 实时流式 WebSocket 语音转录（支持自动多语种）", en: "Nova-3 real-time streaming WebSocket STT", fr: "STT temps réel Nova-3 WebSocket", es: "STT en tiempo real Nova-3 WebSocket", in: lang)
+            return tr("Nova-3 实时流式 WebSocket 语音转录（支持自动多语种）", en: "Nova-3 real-time streaming WebSocket STT", fr: "STT temps réel Nova-3 WebSocket", es: "STT en tiempo real Nova-3 WebSocket", pt: "Transcrição Nova-3 em tempo real via WebSocket", in: lang)
         case .service("Soniox"):
-            return tr("超低延迟实时流式 WebSocket 语音转录", en: "Low-latency real-time streaming WebSocket STT", fr: "STT WebSocket temps réel basse latence", es: "STT WebSocket en tiempo real de baja latencia", in: lang)
+            return tr("超低延迟实时流式 WebSocket 语音转录", en: "Low-latency real-time streaming WebSocket STT", fr: "STT WebSocket temps réel basse latence", es: "STT WebSocket en tiempo real de baja latencia", pt: "Transcrição em tempo real de baixa latência via WebSocket", in: lang)
         case .service("ElevenLabs"):
-            return tr("Scribe v2 高精度多语言语音转录（xi-api-key）", en: "Scribe v2 multilingual speech-to-text (xi-api-key)", fr: "Scribe v2 transcription multilingue (xi-api-key)", es: "Scribe v2 transcripción multilingüe (xi-api-key)", in: lang)
+            return tr("Scribe v2 高精度多语言语音转录（xi-api-key）", en: "Scribe v2 multilingual speech-to-text (xi-api-key)", fr: "Scribe v2 transcription multilingue (xi-api-key)", es: "Scribe v2 transcripción multilingüe (xi-api-key)", pt: "Transcrição multilíngue Scribe v2 (xi-api-key)", in: lang)
         case .service("Azure Speech"):
-            return tr("Azure AI Speech Fast Transcription（同时配置区域）", en: "Azure AI Speech Fast Transcription (with region)", fr: "Azure AI Speech Fast Transcription (avec région)", es: "Azure AI Speech Fast Transcription (con región)", in: lang)
+            return tr("Azure AI Speech Fast Transcription（同时配置区域）", en: "Azure AI Speech Fast Transcription (with region)", fr: "Azure AI Speech Fast Transcription (avec région)", es: "Azure AI Speech Fast Transcription (con región)", pt: "Transcrição rápida do Azure AI Speech (com região)", in: lang)
         case .service("IBM Watson"):
-            return tr("IBM Cloud IAM API Key（同时填写服务实例地址）", en: "IBM Cloud IAM API Key (with instance URL)", fr: "Clé API IAM IBM Cloud (avec URL d'instance)", es: "Clave API IAM IBM Cloud (con URL de instancia)", in: lang)
+            return tr("IBM Cloud IAM API Key（同时填写服务实例地址）", en: "IBM Cloud IAM API Key (with instance URL)", fr: "Clé API IAM IBM Cloud (avec URL d'instance)", es: "Clave API IAM IBM Cloud (con URL de instancia)", pt: "Chave de API do IBM Cloud IAM (com URL da instância)", in: lang)
         case .service("Google Cloud"):
-            return tr("用于 Google Cloud 语音转录与 Google 文本翻译", en: "Used for Google Cloud STT & Google Translate", fr: "Pour Google Cloud STT et Google Traduction", es: "Para Google Cloud STT y Google Traductor", in: lang)
+            return tr("用于 Google Cloud 语音转录与 Google 文本翻译", en: "Used for Google Cloud STT & Google Translate", fr: "Pour Google Cloud STT et Google Traduction", es: "Para Google Cloud STT y Google Traductor", pt: "Usada pelo Google Cloud STT e pelo Google Tradutor", in: lang)
         case .service("DeepL"):
-            return tr("DeepL API Key（自动区分 Free :fx 与 Pro 端点）", en: "DeepL API Key (auto-detects Free :fx and Pro)", fr: "Clé API DeepL (détecte Free :fx et Pro)", es: "Clave API de DeepL (detecta Free :fx y Pro)", in: lang)
+            return tr("DeepL API Key（自动区分 Free :fx 与 Pro 端点）", en: "DeepL API Key (auto-detects Free :fx and Pro)", fr: "Clé API DeepL (détecte Free :fx et Pro)", es: "Clave API de DeepL (detecta Free :fx y Pro)", pt: "Chave de API do DeepL (detecta automaticamente Free :fx e Pro)", in: lang)
         default:
             return ""
         }
@@ -972,7 +976,7 @@ struct Secrets: View {
     @ViewBuilder
     private func addSecretMenu(lang l: AppLanguage) -> some View {
         Menu {
-            Section(tr("官方 AI 模型", en: "Official AI Models", fr: "Modèles IA natifs", es: "Modelos IA nativos", in: l)) {
+            Section(tr("官方 AI 模型", en: "Official AI Models", fr: "Modèles IA natifs", es: "Modelos IA nativos", pt: "Modelos oficiais de IA", in: l)) {
                 ForEach(ProviderGroups.native, id: \.self) { p in
                     Button {
                         editing = .provider(p)
@@ -981,7 +985,7 @@ struct Secrets: View {
                     }
                 }
             }
-            Section(tr("路由网关与 OpenAI 第三方", en: "Routers & 3rd-Party OpenAI", fr: "Routeurs & OpenAI tiers", es: "Routers y OpenAI terceros", in: l)) {
+            Section(tr("路由网关与 OpenAI 第三方", en: "Routers & 3rd-Party OpenAI", fr: "Routeurs & OpenAI tiers", es: "Routers y OpenAI terceros", pt: "Roteadores e serviços de terceiros compatíveis com a OpenAI", in: l)) {
                 ForEach(ProviderGroups.routers, id: \.self) { p in
                     Button {
                         editing = .provider(p)
@@ -990,7 +994,7 @@ struct Secrets: View {
                     }
                 }
             }
-            Section(tr("语音转录 (STT)", en: "Speech-to-Text (STT)", fr: "Dictée (STT)", es: "Voz a texto (STT)", in: l)) {
+            Section(tr("语音转录 (STT)", en: "Speech-to-Text (STT)", fr: "Dictée (STT)", es: "Voz a texto (STT)", pt: "Transcrição de fala (STT)", in: l)) {
                 ForEach(Self.sttKeys, id: \.self) { key in
                     Button {
                         editing = .service(key)
@@ -999,7 +1003,7 @@ struct Secrets: View {
                     }
                 }
             }
-            Section(tr("文本翻译", en: "Translation", fr: "Traduction", es: "Traducción", in: l)) {
+            Section(tr("文本翻译", en: "Translation", fr: "Traduction", es: "Traducción", pt: "Tradução", in: l)) {
                 Button {
                     editing = .service("DeepL")
                 } label: {
@@ -1007,7 +1011,7 @@ struct Secrets: View {
                 }
             }
         } label: {
-            Label(tr("添加密钥", en: "Add Key", fr: "Ajouter une clé", es: "Añadir clave", in: l), systemImage: "plus")
+            Label(tr("添加密钥", en: "Add Key", fr: "Ajouter une clé", es: "Añadir clave", pt: "Adicionar chave", in: l), systemImage: "plus")
         }
         .menuStyle(.borderedButton)
         .tint(Color.jade)
@@ -1042,13 +1046,14 @@ struct Secrets: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center, spacing: 8) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(tr("API 密钥与服务", en: "API Keys & Services", fr: "Clés API et services", es: "Claves API y servicios", in: l))
+                            Text(tr("API 密钥与服务", en: "API Keys & Services", fr: "Clés API et services", es: "Claves API y servicios", pt: "Chaves de API e serviços", in: l))
                                 .font(.title3.weight(.semibold))
                             Text(tr(
                                 "所有密钥统一加密保存在 macOS 钥匙串单条目保险库中；点击「添加密钥」按需选择并配置。",
                                 en: "All secrets are stored encrypted in a single macOS Keychain vault. Click Add Key to configure only the services you use.",
                                 fr: "Toutes les clés sont chiffrées dans une entrée unique du Trousseau macOS. Clique sur Ajouter une clé.",
                                 es: "Todas las claves se guardan cifradas en una sola entrada del Llavero. Pulsa Añadir clave para añadir solo lo que uses.",
+                                pt: "Todas as credenciais são criptografadas e ficam em um único cofre das Chaves do macOS. Clique em Adicionar chave para configurar apenas os serviços que usa.",
                                 in: l))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -1058,18 +1063,18 @@ struct Secrets: View {
                     Divider()
                     HStack(spacing: 10) {
                         BadgePill(
-                            text: tr("已配置 \(totalConfigured) 项", en: "\(totalConfigured) Configured", fr: "\(totalConfigured) configurée(s)", es: "\(totalConfigured) configuradas", in: l),
+                            text: tr("已配置 \(totalConfigured) 项", en: "\(totalConfigured) Configured", fr: "\(totalConfigured) configurée(s)", es: "\(totalConfigured) configuradas", pt: "\(totalConfigured) configuradas", in: l),
                             icon: "lock.shield.fill",
                             tint: totalConfigured > 0 ? Color.jade : .secondary,
                             filled: true)
-                        Text(tr("OpenAI / Groq / NVIDIA 自动与对应语音转录共用密钥", en: "OpenAI, Groq, and NVIDIA share keys with their STT engines", fr: "OpenAI, Groq et NVIDIA partagent leurs clés avec le STT", es: "OpenAI, Groq y NVIDIA comparten clave con su STT", in: l))
+                        Text(tr("OpenAI / Groq / NVIDIA 自动与对应语音转录共用密钥", en: "OpenAI, Groq, and NVIDIA share keys with their STT engines", fr: "OpenAI, Groq et NVIDIA partagent leurs clés avec le STT", es: "OpenAI, Groq y NVIDIA comparten clave con su STT", pt: "OpenAI, Groq e NVIDIA usam as mesmas chaves para os respectivos serviços de transcrição", in: l))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         Spacer()
                         Button {
                             showGoogleAccounts.toggle()
                         } label: {
                             Label(
-                                tr("Google 服务账号", en: "Google Service Accounts", fr: "Comptes Google", es: "Cuentas Google", in: l),
+                                tr("Google 服务账号", en: "Google Service Accounts", fr: "Comptes Google", es: "Cuentas Google", pt: "Contas de serviço do Google", in: l),
                                 systemImage: "person.badge.key")
                         }
                         .buttonStyle(.bordered)
@@ -1085,13 +1090,14 @@ struct Secrets: View {
                         Image(systemName: "key.horizontal")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary.opacity(0.6))
-                        Text(tr("暂未配置任何 API 密钥", en: "No API keys configured yet", fr: "Aucune clé API configurée", es: "Aún no hay claves API configuradas", in: l))
+                        Text(tr("暂未配置任何 API 密钥", en: "No API keys configured yet", fr: "Aucune clé API configurée", es: "Aún no hay claves API configuradas", pt: "Nenhuma chave de API configurada", in: l))
                             .font(.headline)
                         Text(tr(
                             "点击「添加密钥」从菜单选择所需的 AI 模型、语音转录或翻译服务。仅使用本机模型时可不配置密钥。",
                             en: "Click Add Key to pick an AI model, STT, or translation service from the menu. Leave blank if using local models only.",
                             fr: "Clique sur Ajouter une clé pour choisir un service IA, STT ou traduction. Facultatif pour les modèles locaux.",
                             es: "Pulsa Añadir clave para elegir un servicio IA, STT o traducción. Opcional si solo usas modelos locales.",
+                            pt: "Clique em Adicionar chave e escolha um modelo de IA ou um serviço de transcrição ou tradução. Deixe em branco se usar apenas modelos locais.",
                             in: l))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -1108,7 +1114,7 @@ struct Secrets: View {
 
                 if !savedProviders.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(tr("AI 回答模型", en: "AI Models", fr: "Modèles IA", es: "Modelos IA", in: l))
+                        Text(tr("AI 回答模型", en: "AI Models", fr: "Modèles IA", es: "Modelos IA", pt: "Modelos de IA", in: l))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                         ForEach(savedProviders, id: \.self) { p in
@@ -1132,7 +1138,7 @@ struct Secrets: View {
 
                 if !savedSTT.isEmpty || savedDeepL {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(tr("语音转录与翻译服务", en: "Speech & Translation Services", fr: "Services vocaux et traduction", es: "Servicios de voz y traducción", in: l))
+                        Text(tr("语音转录与翻译服务", en: "Speech & Translation Services", fr: "Services vocaux et traduction", es: "Servicios de voz y traducción", pt: "Serviços de fala e tradução", in: l))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                         ForEach(savedSTT, id: \.self) { key in
@@ -1166,12 +1172,12 @@ struct Secrets: View {
                 if showGoogleAccounts || googleAccountCount > 0 {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text(tr("Google Cloud 服务账号（优先于 Cloud API Key）", en: "Google Cloud Service Accounts (Preferred over API Key)", fr: "Comptes de service Google Cloud", es: "Cuentas de servicio de Google Cloud", in: l))
+                            Text(tr("Google Cloud 服务账号（优先于 Cloud API Key）", en: "Google Cloud Service Accounts (Preferred over API Key)", fr: "Comptes de service Google Cloud", es: "Cuentas de servicio de Google Cloud", pt: "Contas de serviço do Google Cloud (têm prioridade sobre a chave de API)", in: l))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             if showGoogleAccounts && googleAccountCount == 0 {
-                                Button(tr("收起", en: "Hide", fr: "Masquer", es: "Ocultar", in: l)) {
+                                Button(tr("收起", en: "Hide", fr: "Masquer", es: "Ocultar", pt: "Ocultar", in: l)) {
                                     showGoogleAccounts = false
                                 }.buttonStyle(.link).font(.caption)
                             }
@@ -1196,16 +1202,16 @@ struct Secrets: View {
 
     private func sharedKeyBadge(for p: Provider, lang l: AppLanguage) -> String? {
         switch p {
-        case .openai: return tr("共用 Whisper", en: "Shares Whisper", fr: "Partagé STT", es: "Comparte STT", in: l)
-        case .groq: return tr("共用 Groq STT", en: "Shares Groq STT", fr: "Partagé STT", es: "Comparte STT", in: l)
-        case .nvidia: return tr("共用 Riva", en: "Shares Riva", fr: "Partagé STT", es: "Comparte STT", in: l)
+        case .openai: return tr("共用 Whisper", en: "Shares Whisper", fr: "Partagé STT", es: "Comparte STT", pt: "Mesma chave do Whisper", in: l)
+        case .groq: return tr("共用 Groq STT", en: "Shares Groq STT", fr: "Partagé STT", es: "Comparte STT", pt: "Mesma chave do Groq STT", in: l)
+        case .nvidia: return tr("共用 Riva", en: "Shares Riva", fr: "Partagé STT", es: "Comparte STT", pt: "Mesma chave do Riva", in: l)
         default: return nil
         }
     }
 
     private func serviceDetail(_ key: String, lang l: AppLanguage) -> String {
         if key == "Azure Speech" && !s.settings.azureSpeechRegion.clean.isEmpty {
-            return tr("区域：", en: "Region: ", fr: "Région : ", es: "Región: ", in: l) + s.settings.azureSpeechRegion.clean
+            return tr("区域：", en: "Region: ", fr: "Région : ", es: "Región: ", pt: "Região: ", in: l) + s.settings.azureSpeechRegion.clean
         }
         if key == "IBM Watson" && !s.settings.ibmWatsonURL.clean.isEmpty {
             return s.settings.ibmWatsonURL.clean
@@ -1233,13 +1239,13 @@ private struct ConfiguredSecretRow: View {
                 HStack(spacing: 6) {
                     Text(title).font(.subheadline.weight(.semibold))
                     if webSearch {
-                        BadgePill(text: tr("联网", en: "Web", fr: "Web", es: "Web", in: lang), icon: "globe", tint: .blue, filled: true)
+                        BadgePill(text: tr("联网", en: "Web", fr: "Web", es: "Web", pt: "Web", in: lang), icon: "globe", tint: .blue, filled: true)
                     }
                     if let sharedBadge {
                         BadgePill(text: sharedBadge, icon: "waveform", tint: .purple)
                     }
                     if !keySaved {
-                        BadgePill(text: tr("自定义地址", en: "Custom URL", fr: "URL perso", es: "URL propia", in: lang), tint: .secondary)
+                        BadgePill(text: tr("自定义地址", en: "Custom URL", fr: "URL perso", es: "URL propia", pt: "URL personalizada", in: lang), tint: .secondary)
                     }
                 }
                 Text(detail)
@@ -1249,14 +1255,14 @@ private struct ConfiguredSecretRow: View {
                     .truncationMode(.middle)
             }
             Spacer()
-            Button(tr("编辑", en: "Edit", fr: "Modifier", es: "Editar", in: lang), action: onEdit)
+            Button(tr("编辑", en: "Edit", fr: "Modifier", es: "Editar", pt: "Editar", in: lang), action: onEdit)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             Button(action: onClear) {
                 Image(systemName: "trash").foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
-            .help(tr("清除", en: "Clear", fr: "Effacer", es: "Borrar", in: lang))
+            .help(tr("清除", en: "Clear", fr: "Effacer", es: "Borrar", pt: "Limpar", in: lang))
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 10)
@@ -1288,10 +1294,10 @@ struct SecretEditorSheet: View {
     var body: some View {
         let l = lang
         let placeholder = saved
-            ? tr("已保存在钥匙串（输入新密钥可替换）", en: "Saved in Keychain (type new key to replace)", fr: "Dans le Trousseau (saisir pour remplacer)", es: "Guardada en Llavero (escribe para cambiar)", in: l)
+            ? tr("已保存在钥匙串（输入新密钥可替换）", en: "Saved in Keychain (type new key to replace)", fr: "Dans le Trousseau (saisir pour remplacer)", es: "Guardada en Llavero (escribe para cambiar)", pt: "Salva nas Chaves do macOS (digite outra para substituir)", in: l)
             : (provider?.allowsOptionalKey == true
-                ? tr("可选（本地服务可留空）", en: "Optional (leave blank for local proxy)", fr: "Optionnel (local sans clé)", es: "Opcional (proxy local sin clave)", in: l)
-                : tr("粘贴 API Key…", en: "Paste API key...", fr: "Coller la clé API…", es: "Pegar clave API…", in: l))
+                ? tr("可选（本地服务可留空）", en: "Optional (leave blank for local proxy)", fr: "Optionnel (local sans clé)", es: "Opcional (proxy local sin clave)", pt: "Opcional (deixe em branco para usar um proxy local)", in: l)
+                : tr("粘贴 API Key…", en: "Paste API key...", fr: "Coller la clé API…", es: "Pegar clave API…", pt: "Cole a chave de API…", in: l))
 
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
@@ -1299,10 +1305,10 @@ struct SecretEditorSheet: View {
                     HStack(spacing: 6) {
                         Text(target.title(in: l)).font(.headline)
                         if provider?.supportsWebSearch == true {
-                            BadgePill(text: tr("支持联网", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", in: l), icon: "globe", tint: .blue, filled: true)
+                            BadgePill(text: tr("支持联网", en: "Web Search", fr: "Recherche web", es: "Búsqueda web", pt: "Busca na web", in: l), icon: "globe", tint: .blue, filled: true)
                         }
                         if saved {
-                            BadgePill(text: tr("已配置", en: "Saved", fr: "Enregistrée", es: "Guardada", in: l), tint: Color.jade, filled: true)
+                            BadgePill(text: tr("已配置", en: "Saved", fr: "Enregistrée", es: "Guardada", pt: "Salva", in: l), tint: Color.jade, filled: true)
                         }
                     }
                     Text(target.subtitle(in: l))
@@ -1315,7 +1321,7 @@ struct SecretEditorSheet: View {
             if let p = provider, p.hasCustomBaseURL {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(tr("接口地址（含 /v1）", en: "Base URL (including /v1)", fr: "URL de base (avec /v1)", es: "URL base (con /v1)", in: l))
+                        Text(tr("接口地址（含 /v1）", en: "Base URL (including /v1)", fr: "URL de base (avec /v1)", es: "URL base (con /v1)", pt: "URL base (incluindo /v1)", in: l))
                             .font(.caption.weight(.medium))
                         Spacer()
                         if p == .sidrune {
@@ -1324,7 +1330,7 @@ struct SecretEditorSheet: View {
                             Button("CN") { s.settings.setBaseURL("https://cn.sidrune.ai/v1", for: .sidrune) }
                                 .controlSize(.mini)
                         } else {
-                            Button(tr("恢复默认", en: "Reset Default", fr: "Par défaut", es: "Restablecer", in: l)) {
+                            Button(tr("恢复默认", en: "Reset Default", fr: "Par défaut", es: "Restablecer", pt: "Restaurar padrão", in: l)) {
                                 s.settings.setBaseURL(p.defaultBaseURL, for: p)
                             }
                             .controlSize(.mini)
@@ -1345,7 +1351,7 @@ struct SecretEditorSheet: View {
             if target == .service("Azure Speech") {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(tr("Azure 服务区域", en: "Azure Speech Region", fr: "Région Azure Speech", es: "Región Azure Speech", in: l))
+                        Text(tr("Azure 服务区域", en: "Azure Speech Region", fr: "Région Azure Speech", es: "Región Azure Speech", pt: "Região do Azure Speech", in: l))
                             .font(.caption.weight(.medium))
                         Spacer()
                         ForEach(["eastus", "westeurope", "eastasia", "japaneast"], id: \.self) { region in
@@ -1358,7 +1364,7 @@ struct SecretEditorSheet: View {
                 }
             } else if target == .service("IBM Watson") {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(tr("IBM Watson 服务实例地址", en: "IBM Watson Instance URL", fr: "URL d'instance IBM Watson", es: "URL de instancia IBM Watson", in: l))
+                    Text(tr("IBM Watson 服务实例地址", en: "IBM Watson Instance URL", fr: "URL d'instance IBM Watson", es: "URL de instancia IBM Watson", pt: "URL da instância do IBM Watson", in: l))
                         .font(.caption.weight(.medium))
                     TextField("https://api.us-south.speech-to-text.watson.cloud.ibm.com/instances/...", text: $s.settings.ibmWatsonURL)
                         .font(.system(.callout, design: .monospaced))
@@ -1393,22 +1399,22 @@ struct SecretEditorSheet: View {
 
             HStack {
                 if saved {
-                    Button(tr("清除密钥", en: "Clear Key", fr: "Effacer", es: "Borrar clave", in: l), role: .destructive) {
+                    Button(tr("清除密钥", en: "Clear Key", fr: "Effacer", es: "Borrar clave", pt: "Apagar chave", in: l), role: .destructive) {
                         clear()
                     }
                     .disabled(checking)
                 }
                 Spacer()
-                Button(tr("关闭", en: "Close", fr: "Fermer", es: "Cerrar", in: l)) {
+                Button(tr("关闭", en: "Close", fr: "Fermer", es: "Cerrar", pt: "Fechar", in: l)) {
                     onSaved()
                     dismiss()
                 }
                 Button(
                     checking
-                        ? tr("验证中…", en: "Checking...", fr: "Vérification…", es: "Verificando…", in: l)
+                        ? tr("验证中…", en: "Checking...", fr: "Vérification…", es: "Verificando…", pt: "Verificando…", in: l)
                         : (provider != nil
-                            ? tr("验证并保存", en: "Verify & Save", fr: "Vérifier et enregistrer", es: "Verificar y guardar", in: l)
-                            : tr("保存", en: "Save", fr: "Enregistrer", es: "Guardar", in: l))
+                            ? tr("验证并保存", en: "Verify & Save", fr: "Vérifier et enregistrer", es: "Verificar y guardar", pt: "Verificar e salvar", in: l)
+                            : tr("保存", en: "Save", fr: "Enregistrer", es: "Guardar", pt: "Salvar", in: l))
                 ) {
                     save(value)
                 }
@@ -1431,7 +1437,7 @@ struct SecretEditorSheet: View {
                 s.settings.setOnlineASR(asr, enabled: false)
             }
             value = ""; saved = false; onSaved()
-            feedback = tr("已清除密钥", en: "Key cleared", fr: "Clé effacée", es: "Clave borrada", in: lang)
+            feedback = tr("已清除密钥", en: "Key cleared", fr: "Clé effacée", es: "Clave borrada", pt: "Chave apagada", in: lang)
         } catch {
             isError = true; feedback = error.localizedDescription
         }
@@ -1448,14 +1454,14 @@ struct SecretEditorSheet: View {
                 if let p = provider {
                     let models = try await Models.list(p, s.settings, candidate: trimmed)
                     guard !models.isEmpty else {
-                        throw Failure(tr("没有可访问的模型，请确认地址和权限。", en: "No accessible models found. Check the URL and permissions.", fr: "Aucun modèle accessible. Vérifie l'URL et les droits.", es: "No hay modelos accesibles. Revisa la URL y los permisos.", in: l))
+                        throw Failure(tr("没有可访问的模型，请确认地址和权限。", en: "No accessible models found. Check the URL and permissions.", fr: "Aucun modèle accessible. Vérifie l'URL et les droits.", es: "No hay modelos accesibles. Revisa la URL y los permisos.", pt: "Nenhum modelo acessível. Verifique a URL e as permissões.", in: l))
                     }
                     try Vault.put(target.key, trimmed)
                     if enableSTTOnSave, let asr = target.associatedOnlineASR {
                         s.settings.setOnlineASR(asr, enabled: true)
                     }
                     value = ""; reveal = false; saved = true; onSaved()
-                    feedback = tr("验证通过并已保存（可用 \(models.count) 个模型）", en: "Verified & saved (\(models.count) models available)", fr: "Vérifiée et enregistrée (\(models.count) modèles)", es: "Verificada y guardada (\(models.count) modelos)", in: l)
+                    feedback = tr("验证通过并已保存（可用 \(models.count) 个模型）", en: "Verified & saved (\(models.count) models available)", fr: "Vérifiée et enregistrée (\(models.count) modèles)", es: "Verificada y guardada (\(models.count) modelos)", pt: "Chave verificada e salva (\(models.count) modelos disponíveis)", in: l)
                 } else {
                     try Vault.put(target.key, trimmed)
                     if let asr = target.associatedDedicatedASR, s.settings.isOnlineASRConfigured(asr) {
@@ -1466,7 +1472,7 @@ struct SecretEditorSheet: View {
                 }
             } catch {
                 isError = true
-                feedback = tr("未更改原密钥 · ", en: "Key unchanged · ", fr: "Clé inchangée · ", es: "Clave sin cambios · ", in: l)
+                feedback = tr("未更改原密钥 · ", en: "Key unchanged · ", fr: "Clé inchangée · ", es: "Clave sin cambios · ", pt: "Chave mantida · ", in: l)
                     + error.localizedDescription.replacingOccurrences(of: trimmed, with: "***")
             }
         }

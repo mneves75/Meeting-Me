@@ -13,7 +13,15 @@ Goal: help with what is on the screen without sending the meeting to a search pr
 - [x] Bind online indexing consent to the model and endpoint, including remote Ollama
 - [x] Authenticate local inference workers and pin new runtime and model downloads
 
-## Previous: v2.8.0 · build 22
+## Previous release v2.8.1 · build 22.1
+
+A SwiftSyntax inventory of v2.8.0 found 756 calls to `tr` without `pt:` across 28 files (669 distinct English strings).
+All 1,085 calls now supply Portuguese. Comparing parsed arguments before and after the change confirmed that existing
+translations and language selections stayed intact. The compiler rejects new calls that omit Portuguese.
+
+The [later run on main](https://github.com/mneves75/Meeting-Me/actions/runs/51105196581/attempts/3) reached the tests on Swift 6.3.3. The build linked one package bundle and the runner expected separate targets, so zero tests ran. The v2.8.1 runner accepts both layouts and still checks the number of results per class.
+
+## Previous release v2.8.0 · build 22
 
 Goal: less lag, fewer bytes on the wire, less code, faster checks, without losing a feature. Every claim is measured
 with `scripts/test.py --bench` (two-hour synthetic meeting, optimized build) before and after. Raw numbers live in

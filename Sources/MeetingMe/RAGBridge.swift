@@ -148,7 +148,7 @@ import MeetingMeRAG
             parts.append(proj.name)
         }
         if settings.ragIncludePastMeetings {
-            parts.append(tr("历史会议", en: "Past Meetings", fr: "Réunions passées", es: "Reuniones pasadas", in: lang))
+            parts.append(tr("历史会议", en: "Past Meetings", fr: "Réunions passées", es: "Reuniones pasadas", pt: "Reuniões anteriores", in: lang))
         }
         return parts.joined(separator: " + ")
     }
@@ -364,7 +364,7 @@ import MeetingMeRAG
 
         let creds = credentials(for: settings)
         let lang = settings.resolvedLanguage
-        busyLabel = tr("正在扫描文件变动 · ", en: "Scanning file changes · ", fr: "Analyse des modifications · ", es: "Escaneando cambios · ", in: lang) + project.name
+        busyLabel = tr("正在扫描文件变动 · ", en: "Scanning file changes · ", fr: "Analyse des modifications · ", es: "Escaneando cambios · ", pt: "Verificando alterações nos arquivos · ", in: lang) + project.name
         progressFraction = 0
         activeTask = Task { [weak self] in
             guard let self else { return }
@@ -389,6 +389,7 @@ import MeetingMeRAG
                         en: "\(project.name): No file changes (\(report.status.readyFileCount) files, \(report.status.chunkCount) chunks).",
                         fr: "\(project.name) : aucune modification (\(report.status.readyFileCount) fichiers).",
                         es: "\(project.name): sin cambios (\(report.status.readyFileCount) archivos).",
+                        pt: "\(project.name) · Nenhum arquivo alterado (\(report.status.readyFileCount) arquivos, \(report.status.chunkCount) trechos).",
                         in: lang
                     )
                 } else {
@@ -397,11 +398,12 @@ import MeetingMeRAG
                         en: "\(project.name) updated: +\(report.addedCount) added, \(report.modifiedCount) modified, \(report.deletedCount) removed (\(report.status.chunkCount) chunks).",
                         fr: "\(project.name) mis à jour : +\(report.addedCount), \(report.modifiedCount) modifiés, \(report.deletedCount) supprimés.",
                         es: "\(project.name) actualizado: +\(report.addedCount), \(report.modifiedCount) modificados, \(report.deletedCount) eliminados.",
+                        pt: "\(project.name) atualizado · +\(report.addedCount) adicionados, \(report.modifiedCount) alterados, \(report.deletedCount) removidos (\(report.status.chunkCount) trechos).",
                         in: lang
                     )
                 }
             } catch is CancellationError {
-                self.notice = tr("已取消扫描", en: "Scan cancelled", fr: "Analyse annulée", es: "Escaneo cancelado", in: lang)
+                self.notice = tr("已取消扫描", en: "Scan cancelled", fr: "Analyse annulée", es: "Escaneo cancelado", pt: "Verificação cancelada", in: lang)
             } catch {
                 self.error = error.localizedDescription
             }
@@ -456,7 +458,7 @@ import MeetingMeRAG
         if !quiet {
             error = ""
             notice = ""
-            busyLabel = tr("正在同步历史会议索引…", en: "Syncing past meetings index...", fr: "Synchronisation des réunions passées…", es: "Sincronizando reuniones pasadas…", in: settings.resolvedLanguage)
+            busyLabel = tr("正在同步历史会议索引…", en: "Syncing past meetings index...", fr: "Synchronisation des réunions passées…", es: "Sincronizando reuniones pasadas…", pt: "Sincronizando índice de reuniões anteriores…", in: settings.resolvedLanguage)
             progressFraction = 0
         }
         let creds = credentials(for: settings)
@@ -467,7 +469,7 @@ import MeetingMeRAG
                 guard !quiet else { return }
                 Task { @MainActor in
                     self?.progressFraction = prog.fraction
-                    self?.busyLabel = tr("历史会议 ", en: "Meetings ", fr: "Réunions ", es: "Reuniones ", in: lang) + "\(prog.completedFiles)/\(prog.totalFiles)"
+                    self?.busyLabel = tr("历史会议 ", en: "Meetings ", fr: "Réunions ", es: "Reuniones ", pt: "Reuniões ", in: lang) + "\(prog.completedFiles)/\(prog.totalFiles)"
                 }
             }
             do {
@@ -484,6 +486,7 @@ import MeetingMeRAG
                             en: "Past meetings synced: \(status.meetingCount) meetings, \(status.chunkCount) chunks.",
                             fr: "Réunions synchronisées : \(status.meetingCount) réunions, \(status.chunkCount) segments.",
                             es: "Reuniones sincronizadas: \(status.meetingCount) reuniones, \(status.chunkCount) fragmentos.",
+                            pt: "Reuniões anteriores sincronizadas · \(status.meetingCount) reuniões, \(status.chunkCount) trechos.",
                             in: lang
                         )
                     }
@@ -667,9 +670,9 @@ import MeetingMeRAG
                 case .online: modeText = "L1 Online Rerank"
                 case .localGGUF: modeText = "L2 Local Rerank"
                 }
-                var notes = ["\(res.snippets.count) " + tr("条命中", en: "hits", fr: "résultats", es: "resultados", in: lang), modeText, "\(res.elapsedMs) ms"]
-                if res.fellBackToLexical { notes.append(tr("词法降级", en: "lexical fallback", fr: "repli lexical", es: "respaldo léxico", in: lang)) }
-                if res.fellBackFromRerank { notes.append(tr("精排超时回退", en: "rerank fallback", fr: "repli rerank", es: "respaldo rerank", in: lang)) }
+                var notes = ["\(res.snippets.count) " + tr("条命中", en: "hits", fr: "résultats", es: "resultados", pt: "resultados", in: lang), modeText, "\(res.elapsedMs) ms"]
+                if res.fellBackToLexical { notes.append(tr("词法降级", en: "lexical fallback", fr: "repli lexical", es: "respaldo léxico", pt: "busca lexical alternativa", in: lang)) }
+                if res.fellBackFromRerank { notes.append(tr("精排超时回退", en: "rerank fallback", fr: "repli rerank", es: "respaldo rerank", pt: "reclassificação alternativa", in: lang)) }
                 testSummary = notes.joined(separator: " · ")
             } catch {
                 testSnippets = []
