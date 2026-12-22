@@ -103,6 +103,8 @@ final class FloatingPanel: NSPanel {
     var sharingLocked: Bool { visibility == .sharingLock }
     var isOverlayHidden: Bool { hidden }
     var isMeetingOverlayHidden: Bool { hidden || chatMode }
+    var isBrieflyHidden: Bool { temporary != nil }
+    var isOverlayOnScreen: Bool { panel.isVisible || subtitles.isVisible }
     private var subtitles: FloatingPanel!
     private var temporary: Task<Void, Never>?
     private var displayEpoch = UUID()
@@ -382,9 +384,8 @@ final class FloatingPanel: NSPanel {
 
     @objc func showMain() {
         guard !sharingLocked else { return }
-        if chatMode && session.recording {
-            session.handleOverlayVisibilityChanged(hidden: false)
-        }
+        // Also ends "hide briefly", whose timer would have resumed Screen Watch.
+        session.handleOverlayVisibilityChanged(hidden: false)
         chatMode = false
         chatPanel?.orderOut(nil)
         closePanelMenu()
@@ -394,6 +395,11 @@ final class FloatingPanel: NSPanel {
         clampWindowOnScreen(main, minWidth: main.minSize.width, preferredScreen: main.screen ?? NSScreen.main)
         protect(); main.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); protect()
         session.publishCompanionState()
+    }
+    /// Opening the devices takes seconds. If the app was hidden or the chat opened meanwhile, it stays that way.
+    func startedMeeting() {
+        guard isMeetingOverlayHidden else { return showOverlay() }
+        session.handleOverlayVisibilityChanged(hidden: true)
     }
     func finishedMeeting(autoStopped: Bool = false) {
         closePanelMenu()

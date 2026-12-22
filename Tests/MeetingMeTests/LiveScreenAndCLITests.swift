@@ -1182,7 +1182,7 @@ final class LiveScreenAndCLITests: XCTestCase {
     @MainActor func testRegressionTurningOffAutoPauseResumesAtOnce() {
         let session = Session()
         session.settings.routes = [ModelRoute(provider: .openai, model: "gpt-4o", enabled: true)]
-        session.recording = true
+        session.simulate(.meeting)
         session.screenWatchActive = true
         session.settings.screenWatch.autoPauseWhenHidden = true
 
@@ -1190,7 +1190,7 @@ final class LiveScreenAndCLITests: XCTestCase {
         XCTAssertEqual(session.screenWatchPhase, .pausedHidden)
 
         // Turning off autoPauseWhenHidden while paused must resume immediately (not stick in .pausedHidden).
-        session.recording = false  // avoid invoking ScreenCaptureKit in headless test
+        session.simulate(nil)  // avoid invoking ScreenCaptureKit in headless test
         session.settings.screenWatch.autoPauseWhenHidden = false
         XCTAssertEqual(session.screenWatchPhase, .watching)
     }

@@ -158,16 +158,16 @@ enum Page: Hashable { case home, documents, settings, history }
     @Published var prefTab = PrefTab.audio
     @Published var archives = [Meeting]()
     @Published var meeting: Meeting?
-    @Published var recording = false {
+    @Published private(set) var phase = MeetingPhase.idle {
         didSet {
-            if recording && !oldValue {
-                _ = screenWatchLifecycle.startRecording()
-            }
+            assert(oldValue.canMove(to: phase), "\(oldValue) cannot become \(phase)")
+            if recording && oldValue.kind == nil { _ = screenWatchLifecycle.startRecording() }
         }
     }
+    var recording: Bool { phase.kind == .meeting }
+    var preview: Bool { phase.kind == .test }
+    var changing: Bool { phase.isChanging }
     @Published private(set) var savingCurrentMeeting = true
-    @Published var preview = false
-    @Published var changing = false
     @Published private(set) var currentASR = [Source: ASR]()
     let meters = Meters()
     private var elapsed = 0.0
@@ -212,7 +212,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private var screenWatchTask: Task<Void, Never>?
     private var screenWatchTaskID: UUID?
     private var lastCapturedFrame: CapturedScreenFrame?
-    private var screenWatchLifecycle = ScreenWatchLifecycleState()
+    private(set) var screenWatchLifecycle = ScreenWatchLifecycleState()
     private var screenWatchPausedForHide: Bool { screenWatchLifecycle.pausedForHide }
     private var conceptGate = ConceptWatchGate()
     private var conceptBufferedText = ""
@@ -967,7 +967,7 @@ enum Page: Hashable { case home, documents, settings, history }
     private var captions = [Source: Captions](), generation = UUID()
     private var questionTask: Task<Void, Never>?, requestID = UUID()
     private var timer: Timer?
-    var active: Bool { recording || preview }
+    var active: Bool { phase.kind != nil }
     var timeline: [Line] { ordered(lines + Array(pending.values)) }
     var busy: Bool { !progress.isEmpty }
     init() {
@@ -1214,7 +1214,9 @@ enum Page: Hashable { case home, documents, settings, history }
             return
         }
         guard !active, !changing, !importing else { return }
-        changing = true; defer { changing = false }
+        phase = .preparing
+        defer { if phase == .preparing { phase = .idle } }
+        let kind = test ? MeetingPhase.Kind.test : .meeting
         let s = settings
         currentASR = [:]
         notices = []; meters.reset(); silent = []; elapsed = 0; heard = [:]; received = [:]
@@ -1247,14 +1249,14 @@ enum Page: Hashable { case home, documents, settings, history }
             }
             cancelQuestion(); meeting = m; lines = []; translations = []; replies = []; pending = [:];
             translating = [:]; question = ""
-            recording = true; windows?.registerShortcuts()
+            phase = .opening(kind); windows?.registerShortcuts()
             if s.asr == .nemo { preparation.prepare() }
             if s.asr.localModel != nil { prepareMLX() }
             if usesHyMTTranslator && HyMTLocal.ready { prepareHyMT() }
             await GoogleAuth.shared.reset()
             configureTranslation(resuming: false)
         } else {
-            preview = true
+            phase = .opening(kind)
         }
         do {
             signatures = [:]; retries = [:]; switching = []; queuedRestarts = []; probing = []; unstable = [:];
@@ -1322,6 +1324,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 Task { @MainActor in self?.tick() }
             }
             if let timer { RunLoop.main.add(timer, forMode: .common) }
+            phase = .running(kind)
             if !test {
                 if savingCurrentMeeting { draft = Meeting() }
                 if settings.ragModuleEnabled {
@@ -1330,7 +1333,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 } else {
                     ragSearch = false
                 }
-                windows?.showOverlay()
+                windows?.startedMeeting()
             }
         } catch {
             warn(error.localizedDescription)
@@ -1579,9 +1582,11 @@ enum Page: Hashable { case home, documents, settings, history }
     }
     func stop(autoStopped: Bool = false) async {
         guard active, !changing else { return }
-        changing = true; await shutdown(autoStopped: autoStopped); changing = false
+        await shutdown(autoStopped: autoStopped)
     }
     private func shutdown(autoStopped: Bool = false) async {
+        guard let kind = phase.kind else { return }
+        phase = .closing(kind)
         let wasRecording = recording, wasSaved = savingCurrentMeeting, end = Date()
         autoStopRemaining = nil; webSearch = false; ragSearch = false
         conceptWatchActive = false; conceptWatchTask?.cancel(); conceptWatchTask = nil; conceptWatchTaskID = nil
@@ -1615,7 +1620,7 @@ enum Page: Hashable { case home, documents, settings, history }
         for (src, line) in pending { transcript(src, line.text, line.time, true) }
         for (src, line) in translating { caption(src, line.text, line.time, true) }
         workers.removeAll(); captions.removeAll(); generation = UUID(); translationEpoch = UUID()
-        preview = false; recording = false; windows?.registerShortcuts(); silent = []; meters.reset()
+        phase = .idle; windows?.registerShortcuts(); silent = []; meters.reset()
         if wasRecording {
             if wasSaved {
                 meeting?.end = end; lines = ordered(lines); translations = ordered(translations)
@@ -1859,3 +1864,20 @@ func connectWithDeadline(seconds: Double = 7, _ work: @escaping () async throws 
     defer { operation.cancel(); timeout.cancel() }
     try await gate.wait()
 }
+
+#if DEBUG
+    extension Session {
+        /// Puts the session in or out of a meeting without opening audio devices, for tests.
+        func simulate(_ kind: MeetingPhase.Kind?) {
+            guard phase.kind != kind else { return }
+            if let old = phase.kind {
+                phase = .closing(old)
+                phase = .idle
+            }
+            guard let kind else { return }
+            phase = .preparing
+            phase = .opening(kind)
+            phase = .running(kind)
+        }
+    }
+#endif

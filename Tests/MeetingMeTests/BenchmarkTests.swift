@@ -36,7 +36,7 @@ import XCTest
 
     func testViewInvalidationsDuringTenSecondsOfAudio() {
         let session = Session()
-        session.preview = true
+        session.simulate(.test)
         var invalidations = 0
         let watch = session.objectWillChange.sink { invalidations += 1 }
         for index in 0..<100 {

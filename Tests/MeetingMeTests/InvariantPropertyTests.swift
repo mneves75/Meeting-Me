@@ -385,7 +385,7 @@ final class InvariantPropertyTests: XCTestCase {
     @MainActor func testRegressionToggleScreenWatchEnableDisableEnable() {
         let s = Session()
         s.settings.routes = [ModelRoute(provider: .openai, model: "gpt-4o", enabled: true)]
-        s.recording = true
+        s.simulate(.meeting)
         s.screenWatchActive = true
         s.toggleScreenWatch()
         XCTAssertFalse(s.screenWatchActive)

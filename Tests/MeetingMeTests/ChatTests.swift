@@ -596,7 +596,7 @@ import XCTest
         chat.draft = ""
         try await Task.sleep(for: .milliseconds(80))
         session.lines = [Line(time: 1, speaker: "Demo", text: "MEETING-ONLY")]
-        session.recording = true
+        session.simulate(.meeting)
         chat.draft = "CHAT-ONLY"
         try await Task.sleep(for: .milliseconds(180))
         XCTAssertFalse(chat.sending)
@@ -631,7 +631,7 @@ import XCTest
         session.meeting = demoMeeting
         session.settings.ragModuleEnabled = true
         session.lines = [Line(time: 2, speaker: "Demo", text: "SECOND-MEETING")]
-        session.recording = true
+        session.simulate(.meeting)
         try await Task.sleep(for: .milliseconds(120))
         chat.selectRAGProject(id: UUID(), name: "Docs")
         chat.setTranscriptContext(true, meetingID: demoMeeting.id)
@@ -651,7 +651,7 @@ import XCTest
         XCTAssertNil(chat.transcriptMeetingID)
         XCTAssertEqual(chat.error, "CAPTURE-ERROR")
         chat.compact = false
-        session.recording = false
+        session.simulate(nil)
     }
 
     func testLocalCompatibleProviderEndToEnd() async throws {

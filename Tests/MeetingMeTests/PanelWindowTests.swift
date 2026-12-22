@@ -47,7 +47,7 @@ final class PanelWindowTests: XCTestCase {
         let session = windows.session
         let original = session.settings
         defer {
-            session.recording = false
+            session.simulate(nil)
             session.settings = original
             app.mainMenu = originalMenu
             app.setActivationPolicy(originalPolicy)
@@ -71,7 +71,7 @@ final class PanelWindowTests: XCTestCase {
         XCTAssertTrue(chat.isVisible)
         windows.closeChat()
         XCTAssertEqual(app.activationPolicy(), .accessory)
-        session.recording = true
+        session.simulate(.meeting)
         windows.showOverlay()
         let meeting = try visiblePanel()
         XCTAssertFalse(meeting.canBecomeKey)
@@ -104,7 +104,7 @@ final class PanelWindowTests: XCTestCase {
         let session = windows.session
         let original = session.settings
         defer {
-            session.recording = false
+            session.simulate(nil)
             session.settings = original
             app.mainMenu = originalMenu
             app.setActivationPolicy(originalPolicy)
@@ -146,7 +146,7 @@ final class PanelWindowTests: XCTestCase {
         XCTAssertEqual(chat.sharingType, .none)
         session.settings.stealth = false
         XCTAssertEqual(chat.sharingType, .readOnly)
-        session.recording = true
+        session.simulate(.meeting)
         windows.closeChat()
         let meeting = try visiblePanel()
         windows.shortcut(1)
@@ -164,7 +164,7 @@ final class PanelWindowTests: XCTestCase {
         windows.shortcut(1, down: false)
         windows.showOverlay()
         XCTAssertFalse(captions.isVisible)
-        session.recording = false
+        session.simulate(nil)
         windows.finishedMeeting()
         XCTAssertTrue(windows.isOverlayHidden)
         XCTAssertFalse(app.windows.contains { $0.isVisible && $0.canBecomeMain })
@@ -173,6 +173,51 @@ final class PanelWindowTests: XCTestCase {
         XCTAssertTrue(app.windows.contains { $0.isVisible && $0.canBecomeMain })
         XCTAssertEqual(app.activationPolicy(), .regular)
         windows.toggleHidden()
+    }
+
+    /// Random user actions on the real windows, checked against `specs/tla/WindowVisibility.tla`.
+    func testAnyOrderOfWindowActionsKeepsTheOverlayAndScreenWatchInAgreement() throws {
+        try requireIsolatedStore()
+        let app = NSApplication.shared
+        let originalPolicy = app.activationPolicy(), originalMenu = app.mainMenu
+        let windows = Windows(), session = windows.session
+        let original = session.settings
+        defer {
+            session.simulate(nil)
+            session.settings = original
+            app.mainMenu = originalMenu
+            app.setActivationPolicy(originalPolicy)
+        }
+        session.settings.subtitles = false
+        session.settings.hideSeconds = 60
+        windows.configureWindows()
+        windows.showMain()
+        let actions: [(String, () -> Void)] = [
+            ("showMain", windows.showMain), ("showChat", windows.showChat), ("showOverlay", windows.showOverlay),
+            ("toggleHidden", windows.toggleHidden), ("hideBriefly", windows.hideBriefly),
+            ("shortcut", { windows.shortcut(1); windows.shortcut(1, down: false) }),
+            ("start", { session.simulate(.meeting); windows.startedMeeting() }),
+            ("stop", {
+                guard session.recording else { return }
+                session.simulate(nil)
+                windows.finishedMeeting()
+            }),
+        ]
+        var rng = SeededRNG(seed: 4_242), path = [String]()
+        for _ in 0..<150 {
+            let wasHidden = windows.isOverlayHidden
+            let (name, run) = actions[rng.int(in: 0..<actions.count)]
+            run()
+            path = path.suffix(5) + [name]
+            if ["start", "stop"].contains(name) && wasHidden {
+                XCTAssertTrue(windows.isOverlayHidden, "Only the user may reveal the app: \(path)")
+            }
+            guard session.recording else { continue }
+            let brief = windows.isBrieflyHidden, hidden = windows.isMeetingOverlayHidden || brief
+            XCTAssertEqual(session.screenWatchLifecycle.overlayHidden, hidden, "\(path)")
+            if hidden { XCTAssertFalse(windows.isOverlayOnScreen, "\(path)") }
+            if session.screenWatchLifecycle.overlayHidden != hidden { break }
+        }
     }
 
     private func requireIsolatedStore() throws {
