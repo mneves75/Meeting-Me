@@ -328,6 +328,24 @@ final class CompanionTests: XCTestCase {
         XCTAssertGreaterThan(cancelled, 0)
     }
 
+    /// `start` retries while its port is taken. Stopping or restarting meanwhile must end that attempt for good.
+    func testStopAndRestartEndAStartThatIsStillRetrying() async throws {
+        for restarts in [false, true] {
+            let holder = RemoteCompanionServer(), server = RemoteCompanionServer()
+            let port = try await started(holder)
+            let retrying = Task { try await server.start(bindLAN: false, port: port) }
+            try await Task.sleep(for: .milliseconds(150))
+            server.stop()
+            let token = restarts ? try await { _ = try await server.start(bindLAN: false, port: 0); return server.authToken }() : ""
+            holder.stop()
+            let late = try? await retrying.value
+            XCTAssertNil(late, "restarts: \(restarts)")
+            XCTAssertEqual(server.isRunning, restarts)
+            XCTAssertEqual(server.authToken, token)
+            server.stop()
+        }
+    }
+
     // MARK: - Headers
 
     func testContentNegotiationHeaders() {

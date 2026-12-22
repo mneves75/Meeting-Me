@@ -22,7 +22,7 @@ Build 22 for macOS 15+ on Apple silicon. Measurements and the full list of layou
 - **Running the tests overwrote the real settings and draft** of whoever ran them, in every version since 2.1. Tests now use a temporary folder, in optimized builds too. The released app never did this.
 - **The app could freeze** when the Companion was turned off, or its settings changed, while it was still starting.
 - Renewing the Companion QR code, or switching local network access, could fail with "Address already in use" while a phone was connected.
-- A meeting removed from history or moved to the Trash no longer appears in meeting search. It stayed there until the next synchronization.
+- A meeting removed from history or moved to the Trash no longer appears in meeting search. It stayed there until the next synchronization, and a synchronization already running could put it back.
 - The app stays hidden when a meeting finishes starting after it was hidden.
 - Screen Watch resumes when the main window reopens. It could stay paused.
 - Document search kept only part of a word when a long paragraph had no punctuation, and ignored the end of very long code lines. Projects already indexed keep the old chunks: choose another chunk size and scan again.

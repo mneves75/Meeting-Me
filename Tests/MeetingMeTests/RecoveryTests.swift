@@ -3,6 +3,15 @@ import XCTest
 @testable import MeetingMe
 
 final class RecoveryTests: XCTestCase {
+    /// A crash right after a paste must not lose it, even when a setting was saved a moment before.
+    @MainActor func testDraftIsOnDiskAtOnceAfterASettingChange() throws {
+        let session = Session()
+        session.settings.opacity = 0.5
+        session.draft.context = "Pasted"
+        XCTAssertEqual(try Store.load(Meeting.self, Store.draft).context, "Pasted")
+        XCTAssertEqual(try Store.settings().opacity, 0.5)
+    }
+
     /// `Session()` persists on every settings change. Before v2.8 that rewrote the developer's real settings.
     func testStorageNeverTouchesTheUsersDocuments() {
         XCTAssertFalse(Store.root.path.hasPrefix(URL.documentsDirectory.path), Store.root.path)

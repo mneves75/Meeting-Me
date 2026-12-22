@@ -38,6 +38,8 @@ final class RemoteCompanionServer: @unchecked Sendable {
     private var currentBindLAN = false
     private var state: CompanionState
     private var handler: Handler
+    /// A `start` that is no longer the latest attempt gives up instead of listening.
+    private var latestAttempt = 0
 
     var isRunning: Bool { queue.sync { listener != nil } }
     var authToken: String { queue.sync { currentToken } }
@@ -79,16 +81,19 @@ final class RemoteCompanionServer: @unchecked Sendable {
 
     /// Replaces any running listener and its token. Returns the bound port.
     func start(bindLAN: Bool, port: UInt16) async throws -> UInt16 {
+        let attempt = queue.sync { latestAttempt += 1; return latestAttempt }
         // The listener being replaced holds the port for a moment after it is cancelled.
         for _ in 0..<20 {
-            do { return try await listen(bindLAN: bindLAN, port: port) } catch NWError.posix(.EADDRINUSE) {
+            do {
+                return try await listen(bindLAN: bindLAN, port: port, attempt: attempt)
+            } catch NWError.posix(.EADDRINUSE) {
                 try await Task.sleep(for: .milliseconds(100))
             }
         }
-        return try await listen(bindLAN: bindLAN, port: port)
+        return try await listen(bindLAN: bindLAN, port: port, attempt: attempt)
     }
 
-    private func listen(bindLAN: Bool, port: UInt16) async throws -> UInt16 {
+    private func listen(bindLAN: Bool, port: UInt16, attempt: Int) async throws -> UInt16 {
         try Task.checkCancellation()
         let token = try Self.generateToken()
         let tcp = NWProtocolTCP.Options()
@@ -126,7 +131,9 @@ final class RemoteCompanionServer: @unchecked Sendable {
                 }
                 new.newConnectionHandler = { [weak self] in self?.accept($0) }
                 queue.async { [self] in
-                    guard !gate.isCancelled else { return gate.finish(.failure(CancellationError())) }
+                    guard !gate.isCancelled, attempt == latestAttempt else {
+                        return gate.finish(.failure(CancellationError()))
+                    }
                     teardown()
                     starting = gate
                     currentToken = token
@@ -141,7 +148,12 @@ final class RemoteCompanionServer: @unchecked Sendable {
         }
     }
 
-    func stop() { queue.sync(execute: teardown) }
+    func stop() {
+        queue.sync {
+            latestAttempt += 1
+            teardown()
+        }
+    }
 
     private func abandon(_ stale: NWListener) {
         if listener === stale { teardown() } else { stale.cancel() }

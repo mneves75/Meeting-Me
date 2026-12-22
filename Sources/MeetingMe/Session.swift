@@ -991,18 +991,19 @@ enum Page: Hashable { case home, documents, settings, history }
     }
     private enum Savable { case settings, draft }
     private var unsaved = Set<Savable>()
-    private var saving: Task<Void, Never>?
+    private var pausing = Set<Savable>()
     /// Writes the first change at once, so a crash cannot lose a paste, and the ones that follow at most four times
     /// a second: a slider or a text field changes far more often, and a draft carries the text of its attachments.
+    /// Each file has its own pause, so a saved setting never delays the draft.
     private func save(_ item: Savable) {
         unsaved.insert(item)
-        guard saving == nil else { return }
+        guard pausing.insert(item).inserted else { return }
         saveNow()
-        saving = Task { [weak self] in
+        Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
             guard let self else { return }
-            saving = nil
-            if let next = unsaved.first { save(next) }
+            pausing.remove(item)
+            if unsaved.contains(item) { save(item) }
         }
     }
     func saveNow() {
