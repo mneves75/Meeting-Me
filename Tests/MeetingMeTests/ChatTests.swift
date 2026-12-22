@@ -681,7 +681,9 @@ import XCTest
                 self.end_headers()
                 self.wfile.write(out)
         server = HTTPServer(('127.0.0.1', 0), Handler)
-        port_file.write_text(str(server.server_port))
+        ready = port_file.with_suffix('.tmp')
+        ready.write_text(str(server.server_port))
+        ready.rename(port_file)
         server.serve_forever()
         """
         try scriptText.write(to: script, atomically: true, encoding: .utf8)
