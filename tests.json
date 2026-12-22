@@ -9,8 +9,8 @@
       "category": "test",
       "status": "pass",
       "command": "./init.sh --test",
-      "evidence": "154 passed, 20 optional skipped, 0 failed in 16.22 s on 0402ad7, which contains all of v2.8.0.",
-      "updatedAt": "2026-12-22T12:30:00-03:00"
+      "evidence": "156 passed, 19 optional skipped, 0 failed in 14.80 s on a98f8ef, with the echo canceller linked.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
     },
     {
       "id": "windows-v29",
@@ -18,8 +18,8 @@
       "category": "test",
       "status": "pass",
       "command": "./init.sh --windows",
-      "evidence": "4 passed on 0402ad7.",
-      "updatedAt": "2026-12-22T12:30:00-03:00"
+      "evidence": "4 passed on a98f8ef.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
     },
     {
       "id": "tla-v29",
@@ -28,7 +28,7 @@
       "status": "pass",
       "command": "./init.sh --tla",
       "evidence": "Every model passes and all 15 mistakes are caught by a property.",
-      "updatedAt": "2026-12-22T12:30:00-03:00"
+      "updatedAt": "2026-12-22T13:52:05-03:00"
     },
     {
       "id": "lint-v29",
@@ -36,8 +36,8 @@
       "category": "lint",
       "status": "pass",
       "command": "./init.sh --lint",
-      "evidence": "No rule violations on 0402ad7.",
-      "updatedAt": "2026-12-22T12:30:00-03:00"
+      "evidence": "No rule violations on a98f8ef.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
     },
     {
       "id": "faults-v29",
@@ -45,8 +45,35 @@
       "category": "test",
       "status": "pass",
       "command": "Edit, run the owning classes, undo",
-      "evidence": "Every planted fault is caught. The first pass caught 7 of 9 and showed two weak tests, which were strengthened. On the companion page, 8 of 8 are caught, each by its own assertion.",
-      "updatedAt": "2026-12-22T12:05:00-03:00"
+      "evidence": "Every planted fault is caught. The first pass caught 7 of 9 and showed two weak tests, which were strengthened. On the companion page, 8 of 8 are caught, each by its own assertion. In the rules for sites and invisible text, 2 of 2. The random run did not reach web mode with a site at first. Now it must, and the model without that rule rejects it.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
+    },
+    {
+      "id": "research-sites-v29",
+      "name": "A model cannot send meeting text to a site by naming it in a query",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/test.py ScreenResearchTests ReliabilityTests InvariantPropertyTests",
+      "evidence": "Failed before the change: links without https:// were accepted, a host name left without review, and DeepSeek got a tool that opens links. Now links are refused, a site name waits for approval, and only visible text is sent. A later check found that emoji and loose accents hid a host name. Those forms are covered too. An address spelled out in words can still pass. Not run against a live provider.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
+    },
+    {
+      "id": "phone-approval-v29",
+      "name": "A tap on the phone sends only text that was on screen",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/test.py CompanionPageTests",
+      "evidence": "With a 160-character query at 390 px, the pane cut the button off between two lines and the first tap sent all of it. Now that tap shows the rest and sends nothing. The test failed before the change and passes at 390x844 and, with a pane shorter than the button, at 568x320.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
+    },
+    {
+      "id": "echo-canceller-v29",
+      "name": "The echo canceller is in the build that is tested",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py ReliabilityTests",
+      "evidence": "Local test builds had left it out, so its test was skipped until 2026-12-22. SwiftPM reused an old manifest and old objects. Both are fixed, and the test passes. The published v2.7.1 and v2.8.0 contain it.",
+      "updatedAt": "2026-12-22T13:52:05-03:00"
     },
     {
       "id": "capture-conflict-v29",
