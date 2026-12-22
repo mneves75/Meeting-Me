@@ -74,8 +74,9 @@ Tests never watch the user's screen either: `ScreenWatcher.start` returns at onc
    - `CodexHomeResolver`: discard `codex-auto` `stderr` to `FileHandle.nullDevice` to avoid pipe deadlocks.
    - `ScreenWatchPrompt`, `Session.askAboutSlide`, and Companion slide chips wrap OCR/slide data as untrusted JSON reference material.
    - Keep `VisualChangeGate` single-cut settle heartbeat (`pendingChange` + `evaluateIdleHeartbeat`), failed-baseline cooldown/budget tracking, and 1-char token retention intact.
-5. **Settings compatibility:** Read saved settings only with `Settings.decode`. It overlays the file on the defaults at any depth, so a new field needs a default value and nothing else. Renaming or removing a stored name loses what the user saved.
-6. **Privacy defaults:** `autoCheckUpdates` defaults to `false`; `piStrictPrivacyBlockNonZDR` defaults to `false` (all models visible with `non-ZDR` badge); no Dock icon spoofing (`Activity Monitor` / `Finder`).
+5. **Settings compatibility:** Read saved settings only with `Settings.decode`. It overlays the file on the defaults at any depth, so a new field needs a default value and nothing else. Renaming or removing a stored name loses what the user saved. A field it cannot read returns to its default alone, and `Session` copies the old file to `settings-unreadable.json` before anything can replace it.
+6. **Online indexing needs consent:** `RAGCoordinator` asks before it first indexes past meetings, or a project with readable files, through an online embedding service. The index file records that consent, so the automatic run after a meeting starts nothing without it. Known gap: a project scanned while it has no readable files gets its index without the question, and files added later are uploaded.
+7. **Privacy defaults:** `autoCheckUpdates` defaults to `false`; `piStrictPrivacyBlockNonZDR` defaults to `false` (all models visible with `non-ZDR` badge); no Dock icon spoofing (`Activity Monitor` / `Finder`).
 
 ## Conventions
 

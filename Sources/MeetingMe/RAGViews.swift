@@ -132,28 +132,40 @@ struct DocumentsView: View {
 
         if let pending = coordinator.pendingOnlineConfirmation {
             VStack(alignment: .leading, spacing: 8) {
-                Label(
-                    tr(
-                        "在线付费模型建库确认：项目「\(pending.project.name)」共发现 \(pending.preview.readableFiles) 个可读文件，预计约 \(pending.preview.estimatedChars) 字（约 \(pending.preview.estimatedTokens) Tokens）。",
-                        en: "Online embedding confirmation: \"\(pending.project.name)\" has \(pending.preview.readableFiles) readable files (~\(pending.preview.estimatedChars) chars / ~\(pending.preview.estimatedTokens) tokens).",
-                        fr: "Confirmation API en ligne : « \(pending.project.name) » contient \(pending.preview.readableFiles) fichiers (~\(pending.preview.estimatedTokens) tokens).",
-                        es: "Confirmación API en línea: «\(pending.project.name)» tiene \(pending.preview.readableFiles) archivos (~\(pending.preview.estimatedTokens) tokens).",
-                        in: l),
-                    systemImage: "exclamationmark.triangle"
-                ).font(.callout)
+                Label(onlineConfirmation(pending, in: l), systemImage: "exclamationmark.triangle").font(.callout)
                 HStack {
-                    Button(tr("确认并开始向量化", en: "Confirm & Index", fr: "Confirmer et indexer", es: "Confirmar e indexar", in: l)) {
-                        let proj = pending.project
-                        coordinator.pendingOnlineConfirmation = nil
-                        coordinator.requestSyncProject(proj, settings: s.settings, skipConfirmation: true)
+                    Button(tr("确认并开始向量化", en: "Confirm & Index", fr: "Confirmer et indexer", es: "Confirmar e indexar", pt: "Confirmar e indexar", in: l)) {
+                        coordinator.confirmOnlineIndex(settings: s.settings, activeMeetingID: s.meeting?.id)
                     }.buttonStyle(.borderedProminent).tint(.jade).controlSize(.small)
-                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", in: l)) {
+                    Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l)) {
                         coordinator.pendingOnlineConfirmation = nil
                     }.controlSize(.small)
                 }
             }
             .padding(12)
             .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func onlineConfirmation(_ request: RAGCoordinator.OnlineIndexRequest, in l: AppLanguage) -> String {
+        switch request {
+        case .project(let project, let preview):
+            return tr(
+                "在线付费模型建库确认：项目「\(project.name)」共发现 \(preview.readableFiles) 个可读文件，预计约 \(preview.estimatedChars) 字（约 \(preview.estimatedTokens) Tokens）。",
+                en: "Online embedding confirmation: \"\(project.name)\" has \(preview.readableFiles) readable files (~\(preview.estimatedChars) chars / ~\(preview.estimatedTokens) tokens).",
+                fr: "Confirmation API en ligne : « \(project.name) » contient \(preview.readableFiles) fichiers (~\(preview.estimatedTokens) tokens).",
+                es: "Confirmación API en línea: «\(project.name)» tiene \(preview.readableFiles) archivos (~\(preview.estimatedTokens) tokens).",
+                pt: "Confirmação de API online: “\(project.name)” tem \(preview.readableFiles) arquivos legíveis (~\(preview.estimatedTokens) tokens).",
+                in: l)
+        case .pastMeetings:
+            let service = s.settings.ragEmbeddingModel.backend.displayName
+            return tr(
+                "在线向量模型确认：所有历史会议的转录和总结将发送到 \(service)。之后每场会议结束时也会自动发送。",
+                en: "Online embedding confirmation: the transcripts and summaries of all past meetings go to \(service). After that, each meeting goes there when it ends.",
+                fr: "Confirmation API en ligne : les transcriptions et résumés de toutes les réunions passées partent vers \(service). Ensuite, chaque réunion y part à la fin.",
+                es: "Confirmación API en línea: las transcripciones y los resúmenes de todas las reuniones pasadas se envían a \(service). Después, cada reunión se envía al terminar.",
+                pt: "Confirmação de API online: as transcrições e os resumos de todas as reuniões passadas vão para \(service). Depois disso, cada reunião vai para lá ao terminar.",
+                in: l)
         }
     }
 

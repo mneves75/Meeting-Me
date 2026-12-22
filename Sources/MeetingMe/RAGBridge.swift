@@ -31,7 +31,8 @@ import MeetingMeRAG
     @Published private(set) var testSummary = ""
     @Published private(set) var testing = false
 
-    @Published var pendingOnlineConfirmation: (project: RAGProject, preview: FolderScanPreview)?
+    enum OnlineIndexRequest { case project(RAGProject, FolderScanPreview), pastMeetings }
+    @Published var pendingOnlineConfirmation: OnlineIndexRequest?
 
     private var activeTask: Task<Void, Never>?
 
@@ -340,7 +341,7 @@ import MeetingMeRAG
                 maxFileSizeMB: project.maxFileSizeMB
             )
             if preview.readableFiles > 0 {
-                pendingOnlineConfirmation = (project, preview)
+                pendingOnlineConfirmation = .project(project, preview)
                 return
             }
         }
@@ -395,15 +396,34 @@ import MeetingMeRAG
         do { try engine.deleteMeetings(Set(ids.map(\.uuidString))) } catch { self.error = error.localizedDescription }
     }
 
-    func syncPastMeetings(settings: Settings, activeMeetingID: UUID? = nil, quiet: Bool = false) {
-        guard !isBusy || quiet else { return }
+    func confirmOnlineIndex(settings: Settings, activeMeetingID: UUID?) {
+        let request = pendingOnlineConfirmation
+        pendingOnlineConfirmation = nil
+        switch request {
+        case .project(let project, _): requestSyncProject(project, settings: settings, skipConfirmation: true)
+        case .pastMeetings:
+            syncPastMeetings(settings: settings, activeMeetingID: activeMeetingID, skipConfirmation: true)
+        case nil: break
+        }
+    }
+
+    /// Returns nil when nothing was started.
+    @discardableResult func syncPastMeetings(
+        settings: Settings, activeMeetingID: UUID? = nil, quiet: Bool = false, skipConfirmation: Bool = false
+    ) -> Task<Void, Never>? {
+        guard !isBusy || quiet else { return nil }
+        let spec = resolvedSpec(for: settings)
+        // Transcripts go to an online service only after the user agreed once. The index is the record of that.
+        if !skipConfirmation && spec.backend.isOnlinePaid && !engine.meetingsStatus(spec: spec).exists {
+            if !quiet { pendingOnlineConfirmation = .pastMeetings }
+            return nil
+        }
         if !quiet {
             error = ""
             notice = ""
             busyLabel = tr("正在同步历史会议索引…", en: "Syncing past meetings index...", fr: "Synchronisation des réunions passées…", es: "Sincronizando reuniones pasadas…", in: settings.resolvedLanguage)
             progressFraction = 0
         }
-        let spec = resolvedSpec(for: settings)
         let creds = credentials(for: settings)
         let lang = settings.resolvedLanguage
 
@@ -448,6 +468,7 @@ import MeetingMeRAG
             }
         }
         if !quiet { activeTask = task }
+        return task
     }
 
     func cancelActiveTask() {

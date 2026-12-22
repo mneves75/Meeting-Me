@@ -102,7 +102,7 @@ Cliquez sur une date pour plier/déplier ; la **suppression par lot** permet d�
 - **Module indépendant désactivable** : désactivé par défaut (0 processus, 0 mémoire). Activez-le dans l’onglet **Documents** ; le couper libère immédiatement toute ressource.
 - **Isolation par Projet et par Modèle** : stocké dans `~/Documents/Meeting Me/Embedding/<modèle>/` (SQLite3 FTS5 + Accelerate vDSP, zéro dépendance). Supprimer un projet supprime aussi ses bases vectorielles.
 - **Embeddings & Rerank 3 niveaux** : GGUF local (`llama-server` Metal sans Python/`uv` + `Qwen3-Embedding-0.6B`), Ollama local (`/api/embed`) ou API en ligne ; Rerank **L0 RRF intégré**, **L1 API en ligne** ou **L2 GGUF local** (`bge-reranker-v2-m3`) avec repli automatique à 1,2 s.
-- **Réunions passées & bouton RAG flottant** : le bouton **`📚 RAG`** à côté de `🌐 Web` dans la fenêtre flottante n’interroge vos documents et réunions passées que lorsqu’il est activé.
+- **Réunions passées & bouton RAG flottant** : le bouton **`📚 RAG`** à côté de `🌐 Web` dans la fenêtre flottante n’interroge vos documents et réunions passées que lorsqu’il est activé. Avec un modèle d’embedding en ligne, l’app demande votre accord avant d’envoyer les réunions passées ; les suivantes partent à la fin de chaque réunion.
 
 ## Mises à jour GitHub automatiques (v2.0)
 

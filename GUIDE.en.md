@@ -129,7 +129,7 @@ The Home screen supports importing local audio/video files, normalizing them int
   - **Local Ollama (Route C)**: Discovers local Ollama models and calls `/api/embed` directly.
   - **Online APIs**: Reuses saved keys (OpenAI, Gemini, OpenRouter, NVIDIA NIM, compatible endpoints) with a pre-index file/token preview confirmation.
 - **3-Tier Rerank (1.2s Timeout Fallback)**: **L0 Built-in RRF** (default, <1 ms), **L1 Online Rerank API** (OpenRouter / NVIDIA / Jina / Voyage / Cohere), and **L2 Local GGUF** (`bge-reranker-v2-m3` reusing the same `llama-server`).
-- **Past Meetings & Floating Panel Switch**: Optionally index past meetings (summaries + exchange-chunked transcripts only; never indexes AI replies and excludes the live meeting). In the floating panel, a **`📚 RAG`** toggle sits right next to `🌐 Web`—**RAG only runs when switched ON**; leaving it OFF keeps normal answer latency untouched.
+- **Past Meetings & Floating Panel Switch**: Optionally index past meetings (summaries + exchange-chunked transcripts only; never indexes AI replies and excludes the live meeting). With an online embedding model, the app asks before it sends them, and later meetings follow when they end. In the floating panel, a **`📚 RAG`** toggle sits right next to `🌐 Web`—**RAG only runs when switched ON**; leaving it OFF keeps normal answer latency untouched.
 
 ## Automatic Updates from GitHub (v2.0)
 

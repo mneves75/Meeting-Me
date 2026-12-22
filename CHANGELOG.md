@@ -22,6 +22,7 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 
 ### Fixed
 - Searching the web about a slide or a concept sent the transcript, background, attachments and earlier answers to the search provider, and could repeat that with other enabled providers. It now sends the query alone, to one provider.
+- "Past Meetings Context" with an online embedding model sent the transcripts and summaries of all past meetings to that service without asking, and each new meeting when it ended. The app now asks first, as it already did for project folders. An online index made by an earlier version keeps receiving new meetings: turn off "Past Meetings Context" or delete that index to stop it.
 - Analyze Now could send the previous window, or the whole display, after the target changed or its window closed.
 - An analysis of an earlier slide looked current. It now says "previous slide".
 - Links inside answers open only when they are web pages.
@@ -29,6 +30,12 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 - With "follow the panel", moving the panel to another display kept capturing the old one.
 - The in-app updater accepted an app with any valid signature. It now installs only an app signed by this developer.
 - The installer for local speech models skipped the check of the `uv` download when its checksum was unavailable. It now stops.
+- One setting that could not be read, such as a language or speech engine from another version, reset all settings, and the next change replaced the file. Now only that setting returns to its default. The app names it and keeps the old file as `settings-unreadable.json`.
+- The switch "Block non-ZDR models (confidential mode)" for Pi blocks only DeepSeek and OpenCode Go. Its label now says so.
+- A meeting folder copied from elsewhere could make the app read and write files in another folder.
+- An Azure Speech region with unusual characters could send the audio and the key to another address. It is now refused.
+- A failed check of a new key could show the key if it was pasted with spaces around it.
+- A stalled download of the local speech tools never ended, and the meeting did not start. It now stops after a minute without data and tries up to three more times.
 - The released app contained the path of the folder it was built in. It no longer does, which also makes the download smaller.
 - When macOS never answers a screen capture, the app says so after 10 seconds. The chat could not send again, and Analyze Now stayed busy.
 

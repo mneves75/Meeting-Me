@@ -554,7 +554,7 @@ private struct CLIRuntimeSettingsCard: View {
                     .foregroundStyle(.secondary)
             }
             Toggle(
-                tr("Pi：阻止 non-ZDR 模型（保密模式）", en: "Pi: Block non-ZDR models (confidential mode)", fr: "Pi : Bloquer modèles non-ZDR", es: "Pi: Bloquear modelos non-ZDR", pt: "Pi: Bloquear modelos non-ZDR (modo confidencial)", in: lang),
+                "Pi · " + PiModelPolicy.blockLabel(in: lang),
                 isOn: $s.settings.piStrictPrivacyBlockNonZDR
             )
             .font(.caption)
@@ -684,12 +684,13 @@ private struct ModelPickerSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Toggle(
-                            tr("阻止 non-ZDR 模型（默认全部允许）", en: "Block non-ZDR models (all allowed by default)", fr: "Bloquer non-ZDR", es: "Bloquear non-ZDR", pt: "Bloquear modelos non-ZDR (padrão: todos permitidos)", in: l),
+                            PiModelPolicy.blockLabel(in: l),
                             isOn: $s.settings.piStrictPrivacyBlockNonZDR
                         )
                         .font(.caption)
                         .toggleStyle(.switch)
                         .controlSize(.small)
+                        .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Picker(tr("Thinking", en: "Thinking", fr: "Thinking", es: "Thinking", pt: "Thinking", in: l), selection: $s.settings.piThinkingLevel) {
                             Text("low").tag("low")
@@ -1466,7 +1467,7 @@ struct SecretEditorSheet: View {
             } catch {
                 isError = true
                 feedback = tr("未更改原密钥 · ", en: "Key unchanged · ", fr: "Clé inchangée · ", es: "Clave sin cambios · ", in: l)
-                    + error.localizedDescription.replacingOccurrences(of: text, with: "***")
+                    + error.localizedDescription.replacingOccurrences(of: trimmed, with: "***")
             }
         }
     }

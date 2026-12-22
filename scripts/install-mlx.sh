@@ -19,6 +19,11 @@ emit_stage() {
   printf '[STAGE] %s\n' "$1"
 }
 
+# A stalled download blocks starting a meeting and quitting, so curl gives up after a minute without data.
+fetch() {
+  curl --retry 3 --connect-timeout 20 --speed-limit 100 --speed-time 60 -fsSL "$1" -o "$2"
+}
+
 install_uv_if_missing() {
   if command -v uv >/dev/null 2>&1; then
     return 0
@@ -36,11 +41,11 @@ install_uv_if_missing() {
   TMP_UV_DIR="$(mktemp -d)"
   tmp="$TMP_UV_DIR"
 
-  if ! curl --retry 3 --connect-timeout 20 -fsSL "$archive" -o "$tmp/uv.tar.gz"; then
+  if ! fetch "$archive" "$tmp/uv.tar.gz"; then
     echo "[UV_DOWNLOAD_FAILED] Failed to download uv from GitHub Releases ($archive)." >&2
     exit 2
   fi
-  if ! curl --retry 2 --connect-timeout 15 -fsSL "$sha_url" -o "$tmp/uv.sha256"; then
+  if ! fetch "$sha_url" "$tmp/uv.sha256"; then
     echo "[UV_DOWNLOAD_FAILED] Failed to download the uv checksum from GitHub Releases ($sha_url)." >&2
     exit 2
   fi
@@ -94,7 +99,7 @@ while read -r expected file; do
     continue
   fi
   emit_stage "file:$file"
-  if ! curl --retry 3 --connect-timeout 20 -fsSL "https://huggingface.co/mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit/resolve/$rev/$file" -o "$model/$file.part"; then
+  if ! fetch "https://huggingface.co/mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit/resolve/$rev/$file" "$model/$file.part"; then
     echo "[MODEL_DOWNLOAD_FAILED] Failed to download $file from Hugging Face." >&2
     exit 5
   fi

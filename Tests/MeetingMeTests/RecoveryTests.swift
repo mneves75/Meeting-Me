@@ -1,3 +1,4 @@
+import MeetingMeRAG
 import XCTest
 
 @testable import MeetingMe
@@ -10,6 +11,72 @@ final class RecoveryTests: XCTestCase {
         session.draft.context = "Pasted"
         XCTAssertEqual(try Store.load(Meeting.self, Store.draft).context, "Pasted")
         XCTAssertEqual(try Store.settings().opacity, 0.5)
+    }
+
+    /// One value from another version used to reset every setting.
+    func testUnreadableSettingsCostOnlyThemselves() throws {
+        var settings = Settings()
+        // Saved only when set.
+        settings.preferredRoute = UUID()
+        settings.ragSelectedProjectID = UUID()
+        let saved = try object(JSONEncoder().encode(settings))
+        func check(_ damage: JSON) throws {
+            var unreadable = Set<String>()
+            let file = try encoded(saved.merging(damage) { $1 })
+            let read = try object(JSONEncoder().encode(Settings.decode(file) { unreadable.insert($0) }))
+            XCTAssertEqual(unreadable, Set(damage.keys))
+            for (name, value) in saved where damage[name] == nil {
+                XCTAssertEqual(read[name] as? NSObject, value as? NSObject, name)
+            }
+        }
+        // Every field is damaged once and has to survive once.
+        let names = saved.keys.sorted()
+        for half in 0...1 {
+            let damaged = names.enumerated().filter { $0.offset % 2 == half }.map(\.element)
+            try check(Dictionary(uniqueKeysWithValues: damaged.map { ($0, [[$0]]) }))
+        }
+        // The decoder does not say which field a number was in when it does not fit.
+        try check(["asr": "Cohere Transcribe 2.0", "enabledOnlineASR": ["Groq", "new"], "remoteCompanionPort": 70_000, "lines": 2.5])
+    }
+
+    /// Loading the settings already writes the file again, so the old one has to be copied before that.
+    @MainActor func testUnreadableSettingsFileIsKeptBeforeTheNextChange() throws {
+        defer { try? FileManager.default.removeItem(at: Store.settingsDirectory) }
+        for file in [#"{"asr":"Cohere Transcribe 2.0","project":"kept"}"#, #"{"project":"cut o"#] {
+            try Store.prepare(Store.settingsDirectory)
+            try Data(file.utf8).write(to: Store.preferences)
+            let session = Session()
+            XCTAssertEqual(session.notices.count, 1)
+            session.settings.opacity = 0.7
+            session.saveNow()
+            let copy = Store.settingsDirectory.appendingPathComponent("settings-unreadable.json")
+            XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), file)
+            XCTAssertEqual(try Store.settings().opacity, 0.7)
+        }
+    }
+
+    /// Transcripts go to an online service only after the user agreed, as the files of a project do.
+    @MainActor func testPastMeetingsAskBeforeTheFirstOnlineIndex() {
+        let rag = RAGCoordinator(embeddingRoot: Store.root.appendingPathComponent("consent"))
+        var settings = Settings()
+        settings.ragEmbeddingModel = .init(backend: .openai, modelId: "online", displayName: "Online", dimensions: 16)
+        XCTAssertNil(rag.syncPastMeetings(settings: settings, quiet: true))
+        XCTAssertNil(rag.pendingOnlineConfirmation, "The run after a meeting must not ask")
+        XCTAssertNil(rag.syncPastMeetings(settings: settings))
+        guard case .pastMeetings = rag.pendingOnlineConfirmation else { return XCTFail("The user was not asked") }
+    }
+
+    /// The region is part of the host name, and that host gets the key.
+    func testAzureRegionCannotNameAnotherHost() async {
+        var settings = Settings()
+        settings.asr = .azure
+        for region in ["127.0.0.1:9/", "127.0.0.1:9#", "127.0.0.1:9?", "x@127.0.0.1:9/", "east.us", "éast", ""] {
+            settings.azureSpeechRegion = region
+            do { _ = try await Recognition.batch(Data(), settings, "en"); XCTFail(region) } catch {
+                // The message that asks for a region, not one about the key or the connection.
+                XCTAssertTrue(error.localizedDescription.contains("eastus"), "\(region): \(error.localizedDescription)")
+            }
+        }
     }
 
     /// `Session()` persists on every settings change. Before v2.8 that rewrote the developer's real settings.

@@ -36,13 +36,19 @@ enum Store {
     static var embeddingDirectory: URL { root.appendingPathComponent("Embedding", isDirectory: true) }
     static var preferences: URL { settingsDirectory.appendingPathComponent("settings.json") }
     static var draft: URL { settingsDirectory.appendingPathComponent("draft.json") }
-    static func settings() throws -> Settings {
-        var decoded = try Settings.decode(Data(contentsOf: preferences))
+    static func settings(unreadable: (String) -> Void = { _ in }) throws -> Settings {
+        var decoded = try Settings.decode(Data(contentsOf: preferences), unreadable: unreadable)
         decoded.normalizeForPlatform()
         if decoded.asr.isOnlineService && !decoded.enabledOnlineASR.contains(decoded.asr) {
             decoded.enabledOnlineASR.append(decoded.asr)
         }
         return decoded
+    }
+    /// Loading the settings writes them again, so a file that cannot be read in full is copied first.
+    static func keepUnreadableSettings() throws -> URL {
+        let copy = settingsDirectory.appendingPathComponent("settings-unreadable.json")
+        try Data(contentsOf: preferences).write(to: copy, options: .atomic)
+        return copy
     }
     static func create(_ m: inout Meeting) throws {
         try prepare(meetingsDirectory)
@@ -64,7 +70,12 @@ enum Store {
             .filter {
                 !FileManager.default.fileExists(atPath: $0.appendingPathComponent(".removed-from-history").path)
             }
-            .compactMap { try? load(Meeting.self, $0.appendingPathComponent("meeting.json")) }.sorted {
+            .compactMap { folder in
+                var meeting = try? load(Meeting.self, folder.appendingPathComponent("meeting.json"))
+                // A copied or received file may name another folder.
+                meeting?.directory = folder.lastPathComponent
+                return meeting
+            }.sorted {
                 $0.start > $1.start
             }
     }

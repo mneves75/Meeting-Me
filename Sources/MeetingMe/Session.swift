@@ -1043,9 +1043,13 @@ enum Page: Hashable { case home, documents, settings, history }
     var busy: Bool { !progress.isEmpty }
     init() {
         if FileManager.default.fileExists(atPath: Store.preferences.path) {
-            do { settings = try Store.settings() } catch {
-                warn(tr("无法读取设置 · ", en: "Failed to load settings · ", fr: "Impossible de lire les réglages · ", es: "No se pudieron cargar los ajustes · ") + error.localizedDescription)
+            var unreadable = [String](), saved: Settings?
+            do { saved = try Store.settings { unreadable.append($0) } } catch { unreadable = [error.localizedDescription] }
+            if !unreadable.isEmpty {
+                reportUnreadableSettings(unreadable.sorted().joined(separator: ", "), in: (saved ?? settings).resolvedLanguage)
             }
+            // This writes the file again, so the old one has to be copied by now.
+            if let saved { settings = saved }
         }
         L10n.current = settings.resolvedLanguage
         changeObserver = NotificationCenter.default.addObserver(forName: .routeChanged, object: nil, queue: .main) {
@@ -1191,6 +1195,14 @@ enum Page: Hashable { case home, documents, settings, history }
         unsaved = []
         if items.contains(.settings) { persist { try Store.save(settings, to: Store.preferences) } }
         if items.contains(.draft) { persist { try Store.save(draft, to: Store.draft) } }
+    }
+    private func reportUnreadableSettings(_ names: String, in lang: AppLanguage) {
+        var notice = tr("无法读取的设置已改用默认值", en: "Settings that could not be read use their defaults", fr: "Les réglages illisibles utilisent leurs valeurs par défaut", es: "Los ajustes que no se pudieron leer usan sus valores predeterminados", pt: "As configurações que não puderam ser lidas usam os valores padrão", in: lang)
+        persist {
+            let copy = try Store.keepUnreadableSettings().lastPathComponent
+            notice += tr("。原文件保存为 \(copy)", en: ". The old file is kept as \(copy)", fr: ". L’ancien fichier est conservé sous \(copy)", es: ". El archivo anterior se guarda como \(copy)", pt: ". O arquivo anterior foi guardado como \(copy)", in: lang)
+        }
+        warn(notice + " · " + names)
     }
     func persist(_ work: () throws -> Void) {
         do { try work() } catch {

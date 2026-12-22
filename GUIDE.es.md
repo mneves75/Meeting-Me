@@ -102,7 +102,7 @@ Haz clic en una fecha para plegar o desplegar; usa el **borrado por lotes** para
 - **Módulo independiente desactivable**: apagado por defecto (0 procesos, 0 memoria). Actívalo desde **Documentos** en la barra lateral; al desactivarlo libera todos los recursos al instante.
 - **Aislamiento por Proyecto y Modelo**: guardado en `~/Documents/Meeting Me/Embedding/<modelo>/` (SQLite3 FTS5 + Accelerate vDSP, cero dependencias). Eliminar un proyecto elimina también sus bases vectoriales.
 - **Embeddings y Rerank de 3 niveles**: GGUF local (`llama-server` Metal sin Python/`uv` + `Qwen3-Embedding-0.6B`), Ollama local (`/api/embed`) o API en línea; Rerank **L0 RRF integrado**, **L1 API en línea** o **L2 GGUF local** (`bge-reranker-v2-m3`) con respaldo automático a 1,2 s.
-- **Reuniones pasadas y botón RAG flotante**: el botón **`📚 RAG`** junto a `🌐 Web` en el panel flotante solo consulta tus documentos y reuniones pasadas cuando está activado.
+- **Reuniones pasadas y botón RAG flotante**: el botón **`📚 RAG`** junto a `🌐 Web` en el panel flotante solo consulta tus documentos y reuniones pasadas cuando está activado. Con un modelo de embedding en línea, la app pide confirmación antes de enviar las reuniones pasadas; las siguientes se envían al terminar.
 
 ## Actualizaciones automáticas desde GitHub (v2.0)
 
