@@ -34,10 +34,14 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 
 Build 22 for macOS 15+ on Apple silicon. Measurements and the full list of layout fixes are in [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
 
+### Security
+- **Codex could use its own tools while it answered in Meeting Me.** From v2.4.0 to v2.7.1 each question sent through Codex ran in a normal Codex session. The sandbox blocked changes to files, but the model could read any file you can read and use the servers and apps connected to your Codex, without asking. Text on a shared screen or in a transcript could have tried to trigger that. No such case is known. Codex also ran your hooks, added your personal `AGENTS.md` to the question and passed the question to your `notify` program. Now each question goes to an isolated Codex thread with none of these, and the app sends nothing until Codex confirms the isolation.
+- **Codex in Meeting Me now needs Codex 0.179 or later.** Codex 0.175.0 ignores the request for isolation, so the app refuses to use it and asks you to update. The versions between them were not tested.
+
 ### Changed
 - **Companion:** the phone gets the full state once and then only differences, over one compressed stream. A slow connection skips intermediate states instead of falling behind. An open page from an earlier version must be reloaded.
 - **Companion page:** rebuilt so that nothing moves when text, answers or errors arrive. Answers read in chat order with the live answer last. Send becomes Cancel while an answer streams. Rows keep their place, selection and focus.
-- **Lag:** audio meters no longer redraw every window, live captions edit only the changed end of the text, and settings and draft writes are grouped.
+- **Lag:** audio meters no longer redraw every window, live captions edit only the changed end of the text, and settings and draft writes are grouped. Codex answers start sooner, because Codex no longer starts its servers and hooks before each question.
 - The meeting, window visibility and the companion stream are explicit state machines with TLA+ models. The checker also proves that a deliberate mistake in each of them is caught.
 - Removing one or several meetings uses one code path. Model downloads do too.
 - CI builds once, runs each test class in its own process and fails on lint rule violations. Actions and tools are pinned by hash.

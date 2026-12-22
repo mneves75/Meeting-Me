@@ -15,22 +15,7 @@ struct InferenceRequestOptions: Sendable {
     var reasoningEffort: String? = nil
     var imageDetail: ImageDetail = .auto
     var outputSchemaJSON: String? = nil
-    var ephemeral: Bool = true
     var isProactiveWatch: Bool = false
-
-    init(
-        reasoningEffort: String? = nil,
-        imageDetail: ImageDetail = .auto,
-        outputSchemaJSON: String? = nil,
-        ephemeral: Bool = true,
-        isProactiveWatch: Bool = false
-    ) {
-        self.reasoningEffort = reasoningEffort
-        self.imageDetail = imageDetail
-        self.outputSchemaJSON = outputSchemaJSON
-        self.ephemeral = ephemeral
-        self.isProactiveWatch = isProactiveWatch
-    }
 }
 
 struct CLILaunchSpec: Sendable, Equatable {

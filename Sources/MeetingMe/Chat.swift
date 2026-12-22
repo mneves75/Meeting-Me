@@ -328,7 +328,7 @@ struct ChatImage: Identifiable {
             return try await Models.run(
                 route, settings, prompt, images: images,
                 options: InferenceRequestOptions(
-                    reasoningEffort: effort, imageDetail: .high, ephemeral: true, isProactiveWatch: false),
+                    reasoningEffort: effort, imageDetail: .high, isProactiveWatch: false),
                 onDelta: delta)
         }
     }

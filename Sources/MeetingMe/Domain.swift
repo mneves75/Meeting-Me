@@ -190,9 +190,9 @@ enum Provider: String, CaseIterable, Codable {
             return tr(
                 "本机 codex app-server · 使用 ChatGPT 订阅（支持 codex-auto 轮换），只读沙箱无工具",
                 en: "Local codex app-server · Uses ChatGPT subscription (codex-auto rotation), read-only no-tools",
-                fr: "codex app-server local · Abonnement ChatGPT (rotation codex-auto), lecture seule",
-                es: "codex app-server local · Suscripción ChatGPT (rotación codex-auto), solo lectura",
-                pt: "codex app-server local · Usa assinatura ChatGPT (rotação codex-auto), somente leitura",
+                fr: "codex app-server local · Abonnement ChatGPT (rotation codex-auto), lecture seule et sans outils",
+                es: "codex app-server local · Suscripción ChatGPT (rotación codex-auto), solo lectura y sin herramientas",
+                pt: "codex app-server local · Usa assinatura ChatGPT (rotação codex-auto), somente leitura e sem ferramentas",
                 in: lang)
         case .piCLI:
             return tr(

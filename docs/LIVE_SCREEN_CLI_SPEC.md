@@ -28,11 +28,12 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - Spawn: `<codex> app-server --listen stdio://` with enriched `PATH` (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`) and `CODEX_HOME` resolved from `~/bin/codex-auto home` (when enabled) or custom path.
 - Note: Responses and notifications omit `"jsonrpc"` and interleave async notifications (`remoteControl/status/changed`, `account/updated`, `thread/started`, `item/started`, etc.). Match RPC responses strictly by `id`.
 - Handshake:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.9.0"}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.9.0"},"capabilities":{"experimentalApi":true}}}`
   2. Notification `{"jsonrpc":"2.0","method":"initialized","params":{}}`
 - Discovery: `model/list` returns `result.data` (fallback `result.models`) with `id`, `model`, `displayName`, `inputModalities` (`"image"` -> vision), `hidden`.
 - Turn start:
-  - `thread/start`: `approvalPolicy: "never"`, `baseInstructions`, `cwd` (empty `0700` temp dir), `ephemeral: true`, `model`, `sandbox: "read-only"`.
+  - `thread/start`: `approvalPolicy: "never"`, `baseInstructions`, `cwd` (empty `0700` temp dir), `ephemeral: true`, `model`, `sandbox: "read-only"`, and the isolation fields `isolatedDynamicTools: true`, `environments: []`, `developerInstructions: ""`.
+  - The reply must contain `isolatedDynamicTools: true`. Otherwise the client stops the process and asks for Codex 0.179 or later. Codex 0.175.0 accepts the request, ignores the flag and keeps every tool.
   - `turn/start`: `threadId`, `effort`, `approvalPolicy: "never"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, optional `outputSchema`, `input` array containing `{"type":"text","text":"..."}` and up to 4 `{"type":"localImage","path":"/abs/0600.jpg","detail":"low"|"high"}` items.
 - Streaming: `item/agentMessage/delta` (`params.delta`); completion on `turn/completed` (`params.turn.status`, fallback text from `params.turn.items`).
 - Cancellation uses `turn/interrupt` with `{"threadId":"...","turnId":"..."}` once a turn ID is available. The caller awaits `turn/start` directly. If cancelled while awaiting the ID, it stops the local server before releasing the serial gate. A stream buffers completion if a notification arrives before the caller resumes. This cannot retract content already delivered to the provider.
@@ -50,7 +51,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 
 1. **Visual Prompt Injection Defense**:
    - All OCR text, screenshots, slide timelines, and transcripts are wrapped as untrusted JSON reference data.
-   - `codex app-server`: `ephemeral: true`, `sandbox: "read-only"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, `approvalPolicy: "never"`, empty `0700` temp `cwd`, and immediate unconditional denial of any incoming server approval `ServerRequest` (`item/commandExecution/requestApproval`, `item/fileChange/requestApproval`, `applyPatchApproval`, `execCommandApproval`, `permissions/requestApproval`, etc.).
+   - `codex app-server`: a new isolated thread per question, without tools, MCP servers, hooks, `notify` or the user's `AGENTS.md`, confirmed by Codex before the question is sent. Any item other than `userMessage`, `agentMessage`, `reasoning`, `plan` or `contextCompaction` ends the process and discards the answer. Below that, `ephemeral: true`, `sandbox: "read-only"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, `approvalPolicy: "never"`, empty `0700` temp `cwd`, and immediate unconditional denial of any incoming server approval `ServerRequest` (`item/commandExecution/requestApproval`, `item/fileChange/requestApproval`, `applyPatchApproval`, `execCommandApproval`, `permissions/requestApproval`, etc.).
    - `pi --mode rpc`: `--no-tools --no-extensions --no-mcp --no-skills --no-context-files --no-session`.
 2. **Temp File Hygiene**: Codex `localImage` files are written with mode `0600` inside an isolated `0700` temp dir and deleted immediately in `defer` after each turn.
 3. **Zero Orphan Processes**: Both clients track spawned PIDs, send `SIGTERM` -> wait `400ms` -> `SIGKILL` on stop/error/`applicationShouldTerminate`/`applicationWillTerminate`.

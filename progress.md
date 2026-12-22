@@ -31,6 +31,9 @@ with `scripts/test.py --bench` (two-hour synthetic meeting, optimized build) bef
 | 10 | CI: one build, parallel checks | 2.5 min per push | Measured on GitHub |
 | 11 | Reviews, security gate, release v2.8.0 | Requested | Signed ZIP downloads, verifies and launches |
 
+Row 10 works but has no measurement: GitHub had no free macOS runner on 2026-12-22 and cancelled three runs before any
+check started.
+
 Not applicable: ui-sdk, TLA-ts, Electron and Cloudflare staging (this is a native Swift app with one embedded HTML
 page and no hosted backend).
 

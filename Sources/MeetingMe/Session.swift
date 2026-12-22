@@ -860,7 +860,6 @@ enum Page: Hashable { case home, documents, settings, history }
                     reasoningEffort: nil,
                     imageDetail: lod,
                     outputSchemaJSON: ScreenWatchPrompt.jsonSchema,
-                    ephemeral: true,
                     isProactiveWatch: useLowEffort
                 )
                 try Task.checkCancellation()
@@ -1899,7 +1898,6 @@ enum Page: Hashable { case home, documents, settings, history }
                     s, prompt, jpeg, webSearch: useWebSearch,
                     options: InferenceRequestOptions(
                         imageDetail: Action.pictures.contains(action) || action == .region ? .high : .auto,
-                        ephemeral: true,
                         isProactiveWatch: false
                     ),
                     onSources: { webSources = $0 },

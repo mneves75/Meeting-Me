@@ -504,12 +504,16 @@ public final class ProjectIndexer {
     /// A sync that is already running skips these from here on, so it cannot write them back.
     public func deleteMeetings(_ ids: Set<String>) throws {
         meetingLock.withLock { removedMeetings.formUnion(ids) }
+        // One damaged index must not keep the meeting in the others.
+        var failure: Error?
         for space in listModelSpaces() where space.hasMeetingsIndex {
-            guard let spec = space.spec else { continue }
-            let url = meetingsDatabaseURL(spaceKey: space.spaceKey)
-            let vs = try store(at: url, spaceKey: space.spaceKey, dimensions: spec.dimensions)
-            for id in ids { try vs.deleteFile(relPath: id) }
+            do {
+                let url = meetingsDatabaseURL(spaceKey: space.spaceKey)
+                let vs = try store(at: url, spaceKey: space.spaceKey, dimensions: space.spec?.dimensions ?? 0)
+                for id in ids { try vs.deleteFile(relPath: id) }
+            } catch { failure = error }
         }
+        if let failure { throw failure }
     }
 
     public func syncMeetings(
