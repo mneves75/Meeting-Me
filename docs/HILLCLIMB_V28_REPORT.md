@@ -173,8 +173,8 @@ features.
 | The same 128 tests on the developer's Mac | 8.0 s | 2.7 to 3.2 s |
 | The whole suite of v2.8.0, 125 tests, on the same Mac | not comparable | 9.0 s |
 
-GitHub had no free macOS runner for this branch on 2026-12-22. It cancelled three runs before any check started, so the
-same commands ran only on the developer's Mac.
+GitHub rarely had a free macOS runner for this branch on 2026-12-22. The models and lint passed there once, in 13
+seconds, on commit `acf8b31`. The tests never started there in four runs, so they ran only on the developer's Mac.
 
 Each test class now runs in its own process, all at once. v2.8.0 also has new tests, some of them long random runs, so
 its whole suite is not faster by the same factor. The slowest class sets the total, because it waits for real
