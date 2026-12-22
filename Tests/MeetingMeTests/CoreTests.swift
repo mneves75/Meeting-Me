@@ -1070,6 +1070,31 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertFalse(AppUpdater.isWritableAppBundle(bundleURL: URL(fileURLWithPath: "/tmp/project/.build/debug/MeetingMe")))
         XCTAssertFalse(AppUpdater.isWritableAppBundle(bundleURL: URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/abc/d/Meeting Me.app")))
     }
+    /// A release's ZIP and its checksum come from the same place, so only the signature says who made the app.
+    /// Set MEETING_ME_RELEASE_APP to a signed release to check that the real one is accepted.
+    func testUpdaterRefusesAnAppSignedBySomeoneElse() throws {
+        let app = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).app")
+        defer { try? FileManager.default.removeItem(at: app) }
+        let program = app.appendingPathComponent("Contents/MacOS/MeetingMe")
+        try FileManager.default.createDirectory(
+            at: program.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: program)
+        let info = [
+            "CFBundleIdentifier": AppUpdater.expectedBundleID, "CFBundleExecutable": "MeetingMe",
+            "CFBundleShortVersionString": "9.9",
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: app.appendingPathComponent("Contents/Info.plist"))
+        try AppUpdater.runTool("/usr/bin/codesign", ["--force", "--sign", "-", app.path])
+        try AppUpdater.runTool("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
+
+        XCTAssertThrowsError(try AppUpdater.validateAppBundle(app, expectedMinVersion: "9.9")) {
+            XCTAssertTrue($0.localizedDescription.contains("failed to satisfy"), $0.localizedDescription)
+        }
+        if let release = ProcessInfo.processInfo.environment["MEETING_ME_RELEASE_APP"] {
+            try AppUpdater.validateAppBundle(URL(fileURLWithPath: release), expectedMinVersion: "2.7.1")
+        }
+    }
     func testMLXInstallFailureClassificationNeverMentionsRepoScript() {
         let uvErr = MLXSpeech.classifyInstallFailure(status: 2, stderr: "[UV_DOWNLOAD_FAILED] timeout", in: .zh)
         XCTAssertTrue(uvErr.contains("uv"))
