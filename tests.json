@@ -67,6 +67,15 @@
       "updatedAt": "2026-12-22T11:20:00-03:00"
     },
     {
+      "id": "updater-v29",
+      "name": "The updater installs only apps signed by this developer",
+      "category": "security",
+      "status": "pass",
+      "command": "MEETING_ME_RELEASE_APP=<app> scripts/test.py ReliabilityTests",
+      "evidence": "Failed before the fix. Now the published v2.7.1 app is accepted, and the same app signed again without a certificate is refused. Runs again on the 2.9.0 app before it is published.",
+      "updatedAt": "2026-12-22T12:20:00-03:00"
+    },
+    {
       "id": "security-v29",
       "name": "Pre-release security gate",
       "category": "security",
