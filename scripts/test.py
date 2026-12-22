@@ -40,6 +40,12 @@ def declared():
 
 def run(target, products=ROOT / ".build/debug", **environment):
     bundle = products / f"{target.split('.')[0]}.xctest"
+    # SwiftPM 6.3 links a package-wide bundle. SwiftPM 6.4 builds one per test target.
+    if not bundle.is_dir():
+        combined = products / "MeetingMePackageTests.xctest"
+        if not combined.is_dir():
+            return target, 1, f"Missing {bundle.name} or {combined.name} in {products}. Run swift build --build-tests.", 0.0
+        bundle = combined
     started = time.monotonic()
     try:
         done = subprocess.run(
