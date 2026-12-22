@@ -510,6 +510,7 @@ final class FloatingPanel: NSPanel {
             en: "Window protection reapplied. Please verify from the receiving side.",
             fr: "Protection de fenêtre réappliquée. Vérifie côté destinataire.",
             es: "Protección de ventana reaplicada. Verifica desde el lado receptor.",
+            pt: "Proteção das janelas reaplicada. Confira o que aparece para quem recebe a transmissão.",
             in: session.lang))
     }
     func sizePanels(preferredScreen: NSScreen? = nil) {
@@ -655,10 +656,10 @@ final class FloatingPanel: NSPanel {
         let l = session.lang
         let menu = NSMenu(); menu.autoenablesItems = false
         for (title, action, enabled) in [
-            (tr("打开主窗口", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", in: l), #selector(showMain), true),
-            (tr("打开会议小窗", en: "Open Meeting Panel", fr: "Ouvrir la fenêtre flottante", es: "Abrir panel de reunión", in: l), #selector(showOverlay), session.recording),
+            (tr("打开主窗口", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", pt: "Abrir janela principal", in: l), #selector(showMain), true),
+            (tr("打开会议小窗", en: "Open Meeting Panel", fr: "Ouvrir la fenêtre flottante", es: "Abrir panel de reunión", pt: "Abrir painel da reunião", in: l), #selector(showOverlay), session.recording),
             (
-                tr("退出鼠标直通", en: "Exit Click-Through", fr: "Quitter le clic traversant", es: "Salir de paso de clic", in: l), #selector(exitPassThrough),
+                tr("退出鼠标直通", en: "Exit Click-Through", fr: "Quitter le clic traversant", es: "Salir de paso de clic", pt: "Voltar a receber cliques", in: l), #selector(exitPassThrough),
                 session.recording && (session.passThrough || holdOriginal != nil)
             ),
         ] {
@@ -717,6 +718,7 @@ final class FloatingPanel: NSPanel {
                 en: "Please wait for saving to finish or cancel the import before quitting.",
                 fr: "Attends la fin de l'enregistrement ou annule l'import avant de quitter.",
                 es: "Espera a que termine el guardado o cancela la importación antes de salir.",
+                pt: "Antes de sair, espere o salvamento terminar ou cancele a importação.",
                 in: session.lang))
             return .terminateCancel
         }
@@ -753,52 +755,52 @@ final class FloatingPanel: NSPanel {
         let menu = NSMenu()
         let appMenu = NSMenu()
         let root = menu.addItem(withTitle: "Meeting Me", action: nil, keyEquivalent: ""); root.submenu = appMenu
-        appMenu.addItem(withTitle: tr("关于 Meeting Me", en: "About Meeting Me", fr: "À propos de Meeting Me", es: "Acerca de Meeting Me", in: l), action: #selector(about), keyEquivalent: "").target = self
+        appMenu.addItem(withTitle: tr("关于 Meeting Me", en: "About Meeting Me", fr: "À propos de Meeting Me", es: "Acerca de Meeting Me", pt: "Sobre o Meeting Me", in: l), action: #selector(about), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(
-            withTitle: tr("退出 Meeting Me", en: "Quit Meeting Me", fr: "Quitter Meeting Me", es: "Salir de Meeting Me", in: l), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let editTitle = tr("编辑", en: "Edit", fr: "Édition", es: "Edición", in: l)
+            withTitle: tr("退出 Meeting Me", en: "Quit Meeting Me", fr: "Quitter Meeting Me", es: "Salir de Meeting Me", pt: "Encerrar Meeting Me", in: l), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let editTitle = tr("编辑", en: "Edit", fr: "Édition", es: "Edición", pt: "Editar", in: l)
         let edit = NSMenu(title: editTitle)
         menu.addItem(withTitle: editTitle, action: nil, keyEquivalent: "").submenu = edit
         for (name, selector, key) in [
-            (tr("撤销", en: "Undo", fr: "Annuler", es: "Deshacer", in: l), "undo:", "z"),
-            (tr("重做", en: "Redo", fr: "Rétablir", es: "Rehacer", in: l), "redo:", "Z"),
-            (tr("剪切", en: "Cut", fr: "Couper", es: "Cortar", in: l), "cut:", "x"),
-            (tr("复制", en: "Copy", fr: "Copier", es: "Copiar", in: l), "copy:", "c"),
-            (tr("粘贴", en: "Paste", fr: "Coller", es: "Pegar", in: l), "paste:", "v"),
-            (tr("全选", en: "Select All", fr: "Tout sélectionner", es: "Seleccionar todo", in: l), "selectAll:", "a"),
+            (tr("撤销", en: "Undo", fr: "Annuler", es: "Deshacer", pt: "Desfazer", in: l), "undo:", "z"),
+            (tr("重做", en: "Redo", fr: "Rétablir", es: "Rehacer", pt: "Refazer", in: l), "redo:", "Z"),
+            (tr("剪切", en: "Cut", fr: "Couper", es: "Cortar", pt: "Recortar", in: l), "cut:", "x"),
+            (tr("复制", en: "Copy", fr: "Copier", es: "Copiar", pt: "Copiar", in: l), "copy:", "c"),
+            (tr("粘贴", en: "Paste", fr: "Coller", es: "Pegar", pt: "Colar", in: l), "paste:", "v"),
+            (tr("全选", en: "Select All", fr: "Tout sélectionner", es: "Seleccionar todo", pt: "Selecionar tudo", in: l), "selectAll:", "a"),
         ] {
             edit.addItem(withTitle: name, action: NSSelectorFromString(selector), keyEquivalent: key)
         }
-        let meetingTitle = tr("会议", en: "Meeting", fr: "Réunion", es: "Reunión", in: l)
+        let meetingTitle = tr("会议", en: "Meeting", fr: "Réunion", es: "Reunión", pt: "Reunião", in: l)
         let windowMenu = NSMenu(title: meetingTitle)
         menu.addItem(withTitle: meetingTitle, action: nil, keyEquivalent: "").submenu = windowMenu
         for (title, action) in [
-            (tr("打开主界面", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", in: l), #selector(showMain)),
+            (tr("打开主界面", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", pt: "Abrir janela principal", in: l), #selector(showMain)),
             (Chat.title(l), #selector(showChat)),
-            (tr("回到会议小窗", en: "Return to Meeting Panel", fr: "Revenir à la fenêtre flottante", es: "Volver al panel de reunión", in: l), #selector(showOverlay)),
-            (tr("切换鼠标直通", en: "Toggle Click-Through", fr: "Basculer le clic traversant", es: "Alternar paso de clic", in: l), #selector(togglePass)),
-            (tr("重新应用窗口保护", en: "Reapply Window Protection", fr: "Réappliquer la protection de fenêtre", es: "Reaplicar protección de ventana", in: l), #selector(restorePrivacy)),
+            (tr("回到会议小窗", en: "Return to Meeting Panel", fr: "Revenir à la fenêtre flottante", es: "Volver al panel de reunión", pt: "Voltar ao painel da reunião", in: l), #selector(showOverlay)),
+            (tr("切换鼠标直通", en: "Toggle Click-Through", fr: "Basculer le clic traversant", es: "Alternar paso de clic", pt: "Alternar passagem de cliques", in: l), #selector(togglePass)),
+            (tr("重新应用窗口保护", en: "Reapply Window Protection", fr: "Réappliquer la protection de fenêtre", es: "Reaplicar protección de ventana", pt: "Reaplicar proteção das janelas", in: l), #selector(restorePrivacy)),
         ] {
             windowMenu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
         if !sharingLocked { NSApp.mainMenu = menu }
         let quick = NSMenu()
         for (title, action) in [
-            (tr("打开主界面", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", in: l), #selector(showMain)),
+            (tr("打开主界面", en: "Open Main Window", fr: "Ouvrir la fenêtre principale", es: "Abrir ventana principal", pt: "Abrir janela principal", in: l), #selector(showMain)),
             (Chat.title(l), #selector(showChat)),
-            (tr("回到会议小窗", en: "Return to Meeting Panel", fr: "Revenir à la fenêtre flottante", es: "Volver al panel de reunión", in: l), #selector(showOverlay)),
-            (tr("隐藏或恢复窗口", en: "Hide or Show Window", fr: "Masquer ou afficher la fenêtre", es: "Ocultar o mostrar ventana", in: l), #selector(toggleHidden)),
+            (tr("回到会议小窗", en: "Return to Meeting Panel", fr: "Revenir à la fenêtre flottante", es: "Volver al panel de reunión", pt: "Voltar ao painel da reunião", in: l), #selector(showOverlay)),
+            (tr("隐藏或恢复窗口", en: "Hide or Show Window", fr: "Masquer ou afficher la fenêtre", es: "Ocultar o mostrar ventana", pt: "Ocultar ou mostrar janela", in: l), #selector(toggleHidden)),
         ] {
             quick.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
-        quick.addItem(withTitle: tr("限时隐藏小窗", en: "Hide Panel Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", in: l), action: #selector(hideBriefly), keyEquivalent: "").target = self
-        quick.addItem(withTitle: tr("重新应用窗口保护", en: "Reapply Window Protection", fr: "Réappliquer la protection de fenêtre", es: "Reaplicar protección de ventana", in: l), action: #selector(restorePrivacy), keyEquivalent: "").target = self
-        quick.addItem(withTitle: tr("关于 Meeting Me", en: "About Meeting Me", fr: "À propos de Meeting Me", es: "Acerca de Meeting Me", in: l), action: #selector(about), keyEquivalent: "").target = self
-        passItem = quick.addItem(withTitle: tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", in: l), action: #selector(togglePass), keyEquivalent: "")
+        quick.addItem(withTitle: tr("限时隐藏小窗", en: "Hide Panel Briefly", fr: "Masquer brièvement", es: "Ocultar brevemente", pt: "Ocultar painel por alguns instantes", in: l), action: #selector(hideBriefly), keyEquivalent: "").target = self
+        quick.addItem(withTitle: tr("重新应用窗口保护", en: "Reapply Window Protection", fr: "Réappliquer la protection de fenêtre", es: "Reaplicar protección de ventana", pt: "Reaplicar proteção das janelas", in: l), action: #selector(restorePrivacy), keyEquivalent: "").target = self
+        quick.addItem(withTitle: tr("关于 Meeting Me", en: "About Meeting Me", fr: "À propos de Meeting Me", es: "Acerca de Meeting Me", pt: "Sobre o Meeting Me", in: l), action: #selector(about), keyEquivalent: "").target = self
+        passItem = quick.addItem(withTitle: tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", pt: "Passagem de cliques", in: l), action: #selector(togglePass), keyEquivalent: "")
         passItem?.target = self
         quick.addItem(.separator())
-        quick.addItem(withTitle: tr("退出 Meeting Me", en: "Quit Meeting Me", fr: "Quitter Meeting Me", es: "Salir de Meeting Me", in: l), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        quick.addItem(withTitle: tr("退出 Meeting Me", en: "Quit Meeting Me", fr: "Quitter Meeting Me", es: "Salir de Meeting Me", pt: "Encerrar Meeting Me", in: l), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         status?.menu = quick
         updatePassItem()
     }
@@ -834,7 +836,7 @@ final class FloatingPanel: NSPanel {
         if id == 3 { selectRegion(); return }
         if Shortcut.actions.indices.contains(id - 10), selection.isEmpty {
             if session.busy {
-                session.flash(tr("上一条请求仍在进行", en: "Previous request is still running", fr: "La requête précédente est encore en cours", es: "La solicitud anterior sigue en curso", in: session.lang))
+                session.flash(tr("上一条请求仍在进行", en: "Previous request is still running", fr: "La requête précédente est encore en cours", es: "La solicitud anterior sigue en curso", pt: "A solicitação anterior ainda está em andamento", in: session.lang))
                 return
             }
             session.ask(Shortcut.actions[id - 10])
@@ -884,8 +886,8 @@ final class FloatingPanel: NSPanel {
         passItem?.state = session.passThrough ? .on : .off
         let key = Shortcut.binding(2, session.settings)
         let title = session.passThrough
-            ? tr("关闭鼠标直通", en: "Disable Click-Through", fr: "Désactiver le clic traversant", es: "Desactivar paso de clic", in: l)
-            : tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", in: l)
+            ? tr("关闭鼠标直通", en: "Disable Click-Through", fr: "Désactiver le clic traversant", es: "Desactivar paso de clic", pt: "Desativar passagem de cliques", in: l)
+            : tr("鼠标直通", en: "Click-Through", fr: "Clic traversant", es: "Paso de clic", pt: "Passagem de cliques", in: l)
         passItem?.title = title + (key.enabled ? "    " + key.label(in: l) : "")
     }
     func cancelSelection() {

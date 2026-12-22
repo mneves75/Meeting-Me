@@ -7,7 +7,8 @@ func check(_ status: OSStatus, _ operation: String) throws {
             "\(operation)失败（\(status)），请检查设备和系统隐私权限。",
             en: "\(operation) failed (\(status)). Check your device and macOS privacy permissions.",
             fr: "Échec : \(operation) (\(status)). Vérifie le périphérique et les autorisations macOS.",
-            es: "Error en \(operation) (\(status)). Revisa el dispositivo y los permisos de privacidad de macOS."))
+            es: "Error en \(operation) (\(status)). Revisa el dispositivo y los permisos de privacidad de macOS.",
+            pt: "Falha na operação “\(operation)” (\(status)). Verifique o dispositivo e as permissões de privacidade do macOS."))
     }
 }
 struct Device: Identifiable {
@@ -87,7 +88,7 @@ final class Track {
         if count - checkpoint >= 32000 { try update() }
     }
     private func update() throws {
-        guard count <= Int(UInt32.max) - 36 else { throw Failure(tr("单轨录音超过 WAV 容量上限", en: "Track recording exceeded WAV size limit", fr: "La piste dépasse la limite de taille WAV", es: "La pista superó el límite de tamaño WAV")) }
+        guard count <= Int(UInt32.max) - 36 else { throw Failure(tr("单轨录音超过 WAV 容量上限", en: "Track recording exceeded WAV size limit", fr: "La piste dépasse la limite de taille WAV", es: "La pista superó el límite de tamaño WAV", pt: "A gravação da faixa excedeu o limite de tamanho do WAV")) }
         try file.seek(toOffset: 0); try file.write(contentsOf: Data.wavHeader(count)); try file.seekToEnd()
         checkpoint = count
     }
@@ -101,7 +102,7 @@ extension AVAudioPCMBuffer {
     static func pcm(_ data: Data) throws -> AVAudioPCMBuffer {
         guard data.count > 0, data.count.isMultiple(of: 2), let count = UInt32(exactly: data.count / 2),
             let b = AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: count)
-        else { throw Failure(tr("语音缓冲区长度无效", en: "Invalid audio buffer length", fr: "Taille de tampon audio invalide", es: "Longitud de búfer de audio no válida")) }
+        else { throw Failure(tr("语音缓冲区长度无效", en: "Invalid audio buffer length", fr: "Taille de tampon audio invalide", es: "Longitud de búfer de audio no válida", pt: "Tamanho inválido do buffer de áudio")) }
         b.frameLength = b.frameCapacity
         data.copyBytes(to: UnsafeMutableRawBufferPointer(start: b.int16ChannelData![0], count: data.count))
         return b
@@ -118,7 +119,7 @@ final class Resampler {
         var result = [AVAudioPCMBuffer]()
         while true {
             guard let buffer = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: 4096) else {
-                throw Failure(tr("无法分配音频收尾缓冲区", en: "Could not allocate audio tail buffer", fr: "Impossible d'allouer le tampon de fin audio", es: "No se pudo asignar el búfer final de audio"))
+                throw Failure(tr("无法分配音频收尾缓冲区", en: "Could not allocate audio tail buffer", fr: "Impossible d'allouer le tampon de fin audio", es: "No se pudo asignar el búfer final de audio", pt: "Não foi possível alocar o buffer do trecho final do áudio"))
             }
             var error: NSError?
             let status = converter.convert(to: buffer, error: &error) { _, flag in
@@ -126,7 +127,7 @@ final class Resampler {
                 return nil
             }
             if let error { throw error }
-            if status == .error { throw Failure(tr("音频收尾转换失败", en: "Audio tail conversion failed", fr: "Échec de conversion de fin audio", es: "Error al convertir el cierre de audio")) }
+            if status == .error { throw Failure(tr("音频收尾转换失败", en: "Audio tail conversion failed", fr: "Échec de conversion de fin audio", es: "Error al convertir el cierre de audio", pt: "Falha ao converter o trecho final do áudio")) }
             if buffer.frameLength > 0 { result.append(buffer) }
             if status == .endOfStream || buffer.frameLength == 0 { return result }
         }
@@ -140,14 +141,14 @@ final class Resampler {
         let n = ceil(Double(input.frameLength) * format.sampleRate / input.format.sampleRate) + 256
         guard let count = UInt32(exactly: n), let converter,
             let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count)
-        else { throw Failure(tr("无法转换设备采样率", en: "Could not convert device sample rate", fr: "Impossible de convertir la fréquence d'échantillonnage", es: "No se pudo convertir la frecuencia de muestreo")) }
+        else { throw Failure(tr("无法转换设备采样率", en: "Could not convert device sample rate", fr: "Impossible de convertir la fréquence d'échantillonnage", es: "No se pudo convertir la frecuencia de muestreo", pt: "Não foi possível converter a taxa de amostragem do dispositivo")) }
         var used = false, err: NSError?
         let status = converter.convert(to: out, error: &err) { _, flag in
             if used { flag.pointee = .noDataNow; return nil }
             used = true; flag.pointee = .haveData; return input
         }
         if let err { throw err }
-        if status == .error { throw Failure(tr("音频格式转换失败", en: "Audio format conversion failed", fr: "Échec de conversion du format audio", es: "Error al convertir el formato de audio")) }
+        if status == .error { throw Failure(tr("音频格式转换失败", en: "Audio format conversion failed", fr: "Échec de conversion du format audio", es: "Error al convertir el formato de audio", pt: "Falha ao converter o formato do áudio")) }
         return out
     }
 }
@@ -213,7 +214,7 @@ final class AudioPipe: @unchecked Sendable {
             try sample.withAudioBufferList { buffers, _ in
                 accept(buffers.unsafePointer, pcm, expected: sample.numSamples)
             }
-        } catch { self.error(tr("读取音频失败 · ", en: "Failed to read audio · ", fr: "Erreur de lecture audio · ", es: "Error al leer audio · ") + error.localizedDescription) }
+        } catch { self.error(tr("读取音频失败 · ", en: "Failed to read audio · ", fr: "Erreur de lecture audio · ", es: "Error al leer audio · ", pt: "Falha ao ler o áudio · ") + error.localizedDescription) }
     }
     func accept(_ buffers: UnsafePointer<AudioBufferList>, _ pcm: CapturePCM, expected: Int? = nil) {
         let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: buffers))
@@ -244,7 +245,7 @@ final class AudioPipe: @unchecked Sendable {
                 self.lastTime = time
                 try self.write(self.converter.convert(copy, to: pcmFormat), time)
             } catch {
-                if !self.failed { self.failed = true; self.error(tr("音频处理或保存失败  ", en: "Audio processing or save failed: ", fr: "Échec du traitement ou de l'enregistrement audio : ", es: "Error al procesar o guardar audio: ") + error.localizedDescription) }
+                if !self.failed { self.failed = true; self.error(tr("音频处理或保存失败  ", en: "Audio processing or save failed: ", fr: "Échec du traitement ou de l'enregistrement audio : ", es: "Error al procesar o guardar audio: ", pt: "Falha ao processar ou salvar o áudio: ") + error.localizedDescription) }
             }
         }
     }
@@ -270,7 +271,7 @@ final class AudioPipe: @unchecked Sendable {
         try queue.sync {
             if closed { return }
             closed = true
-            do { try finishFormat() } catch { self.error(tr("音频收尾失败 · ", en: "Audio finalization failed · ", fr: "Échec de finalisation audio · ", es: "Error al finalizar audio · ") + error.localizedDescription) }
+            do { try finishFormat() } catch { self.error(tr("音频收尾失败 · ", en: "Audio finalization failed · ", fr: "Échec de finalisation audio · ", es: "Error al finalizar audio · ", pt: "Falha ao finalizar o áudio · ") + error.localizedDescription) }
             try track?.close(at: time)
         }
     }
@@ -318,12 +319,12 @@ final class Capture: @unchecked Sendable {
             ? CATapDescription(stereoGlobalTapButExcludeProcesses: [])
             : CATapDescription(excludingProcesses: [], deviceUID: uid, stream: 0)
         desc.name = "Meeting Me"; desc.isPrivate = true; desc.muteBehavior = .unmuted
-        try check(AudioHardwareCreateProcessTap(desc, &tap), tr("创建系统声音采集", en: "Create system audio tap", fr: "Création de la capture système", es: "Crear captura de audio del sistema"))
+        try check(AudioHardwareCreateProcessTap(desc, &tap), tr("创建系统声音采集", en: "Create system audio tap", fr: "Création de la capture système", es: "Crear captura de audio del sistema", pt: "Criar captura de áudio do sistema"))
         var a = Device.address(kAudioTapPropertyFormat), asbd = AudioStreamBasicDescription()
         var size = UInt32(MemoryLayout.size(ofValue: asbd))
-        try check(AudioObjectGetPropertyData(tap, &a, 0, nil, &size, &asbd), tr("读取输出格式", en: "Read output format", fr: "Lecture du format de sortie", es: "Leer formato de salida"))
+        try check(AudioObjectGetPropertyData(tap, &a, 0, nil, &size, &asbd), tr("读取输出格式", en: "Read output format", fr: "Lecture du format de sortie", es: "Leer formato de salida", pt: "Ler formato de saída"))
         guard let format = CapturePCM(asbd) else {
-            throw Failure(tr("输出格式不可用", en: "Output audio format unavailable", fr: "Format de sortie audio indisponible", es: "Formato de salida de audio no disponible"))
+            throw Failure(tr("输出格式不可用", en: "Output audio format unavailable", fr: "Format de sortie audio indisponible", es: "Formato de salida de audio no disponible", pt: "Formato de saída de áudio indisponível"))
         }
         let config: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Meeting Me",
@@ -333,12 +334,12 @@ final class Capture: @unchecked Sendable {
                 [kAudioSubTapUIDKey: desc.uuid.uuidString, kAudioSubTapDriftCompensationKey: true] as [String: Any]
             ],
         ]
-        try check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate), tr("连接系统声音", en: "Connect system audio", fr: "Connexion audio système", es: "Conectar audio del sistema"))
+        try check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate), tr("连接系统声音", en: "Connect system audio", fr: "Connexion audio système", es: "Conectar audio del sistema", pt: "Conectar áudio do sistema"))
         try check(
             AudioDeviceCreateIOProcIDWithBlock(&io, aggregate, nil) { _, input, _, _, _ in
                 pipe.accept(input, format)
-            }, tr("注册系统音频回调", en: "Register system audio callback", fr: "Enregistrement du rappel audio système", es: "Registrar callback de audio del sistema"))
-        try check(AudioDeviceStart(aggregate, io), tr("启动系统声音", en: "Start system audio", fr: "Démarrage de l'audio système", es: "Iniciar audio del sistema"))
+            }, tr("注册系统音频回调", en: "Register system audio callback", fr: "Enregistrement du rappel audio système", es: "Registrar callback de audio del sistema", pt: "Registrar função de captura de áudio do sistema"))
+        try check(AudioDeviceStart(aggregate, io), tr("启动系统声音", en: "Start system audio", fr: "Démarrage de l'audio système", es: "Iniciar audio del sistema", pt: "Iniciar áudio do sistema"))
     }
     @MainActor func stop() {
         stateLock.withLock { stopped = true }

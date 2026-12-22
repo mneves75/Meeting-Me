@@ -20,12 +20,13 @@ enum Recognition {
             en: "Apple Speech requires macOS 26 or later. Choose Nemotron, Qwen3-ASR, Local Whisper, or a cloud engine in Settings → Speech.",
             fr: "Apple Speech nécessite macOS 26 ou ultérieur. Choisis Nemotron, Qwen3-ASR, Whisper local ou un moteur cloud dans Réglages → Dictée.",
             es: "Apple Speech requiere macOS 26 o posterior. Elige Nemotron, Qwen3-ASR, Whisper local o un motor en la nube en Ajustes → Voz.",
+            pt: "O reconhecimento de fala da Apple requer o macOS 26 ou posterior. Escolha Nemotron, Qwen3-ASR, Whisper local ou um serviço em nuvem em Ajustes → Fala.",
             in: lang))
     }
     static func install(_ code: String) async throws {
         guard #available(macOS 26.0, *) else { throw appleSpeechUnavailableError() }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: code)) else {
-            throw Failure(tr("Apple Speech 不支持该语言", en: "Apple Speech does not support this language", fr: "Apple Speech ne prend pas en charge cette langue", es: "Apple Speech no admite este idioma"))
+            throw Failure(tr("Apple Speech 不支持该语言", en: "Apple Speech does not support this language", fr: "Apple Speech ne prend pas en charge cette langue", es: "Apple Speech no admite este idioma", pt: "O reconhecimento de fala da Apple não é compatível com este idioma"))
         }
         _ = try await AssetInventory.reserve(locale: locale)
         let t = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
@@ -69,10 +70,10 @@ enum Recognition {
         guard #available(macOS 26.0, *) else { throw appleSpeechUnavailableError() }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: lang)),
             await SpeechTranscriber.installedLocales.contains(locale)
-        else { throw Failure(tr("请在设置中下载 Apple Speech 的 \(lang) 语言包", en: "Download the Apple Speech \(lang) pack in Settings", fr: "Télécharge le pack Apple Speech \(lang) dans les Réglages", es: "Descarga el paquete de Apple Speech \(lang) en Ajustes")) }
+        else { throw Failure(tr("请在设置中下载 Apple Speech 的 \(lang) 语言包", en: "Download the Apple Speech \(lang) pack in Settings", fr: "Télécharge le pack Apple Speech \(lang) dans les Réglages", es: "Descarga el paquete de Apple Speech \(lang) en Ajustes", pt: "Baixe o pacote de fala da Apple para \(lang) nos Ajustes")) }
         let t = SpeechTranscriber(locale: locale, preset: .timeIndexedProgressiveTranscription)
         guard let fmt = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [t]) else {
-            throw Failure(tr("语音模型不可用", en: "Speech model unavailable", fr: "Modèle vocal indisponible", es: "Modelo de voz no disponible"))
+            throw Failure(tr("语音模型不可用", en: "Speech model unavailable", fr: "Modèle vocal indisponible", es: "Modelo de voz no disponible", pt: "Modelo de fala indisponível"))
         }
         let analyzer = SpeechAnalyzer(modules: [t])
         let (inputs, feed) = AsyncStream<AnalyzerInput>.makeStream()
@@ -172,7 +173,7 @@ enum Recognition {
         case .google:
             let config = googleConfig(lang)
             let result = try await GoogleAuth.shared.request(
-                tr("转录", en: "Transcription", fr: "Transcription", es: "Transcripción", in: s.resolvedLanguage), s.primaryAccount,
+                tr("转录", en: "Transcription", fr: "Transcription", es: "Transcripción", pt: "Transcrição", in: s.resolvedLanguage), s.primaryAccount,
                 "https://speech.googleapis.com/" + (lang == "auto" ? "v1p1beta1" : "v1") + "/speech:recognize",
                 ["config": config, "audio": ["content": pcm.base64EncodedString()]], timeout: 10)
             return (result["results"] as? [JSON] ?? []).compactMap {
@@ -189,7 +190,7 @@ enum Recognition {
                     "https://api.openai.com/v1/audio/transcriptions", headers: try Models.headers(.openai),
                     body: body.data, content: body.contentType, timeout: 16))
             guard let text = result["text"] as? String else {
-                throw Failure(tr("OpenAI 转录响应缺少 text", en: "OpenAI transcription response missing text", fr: "Champ text absent de la réponse OpenAI", es: "Falta el campo text en la respuesta de OpenAI", in: s.resolvedLanguage))
+                throw Failure(tr("OpenAI 转录响应缺少 text", en: "OpenAI transcription response missing text", fr: "Champ text absent de la réponse OpenAI", es: "Falta el campo text en la respuesta de OpenAI", pt: "A resposta de transcrição da OpenAI não contém texto", in: s.resolvedLanguage))
             }
             return text
 
@@ -204,7 +205,7 @@ enum Recognition {
                     "https://api.elevenlabs.io/v1/speech-to-text", headers: ["xi-api-key": key],
                     body: body.data, content: body.contentType, timeout: 16))
             guard let text = result["text"] as? String else {
-                throw Failure(tr("ElevenLabs 转录响应缺少 text", en: "ElevenLabs transcription response missing text", fr: "Champ text absent de la réponse ElevenLabs", es: "Falta el campo text en la respuesta de ElevenLabs", in: s.resolvedLanguage))
+                throw Failure(tr("ElevenLabs 转录响应缺少 text", en: "ElevenLabs transcription response missing text", fr: "Champ text absent de la réponse ElevenLabs", es: "Falta el campo text en la respuesta de ElevenLabs", pt: "A resposta de transcrição da ElevenLabs não contém texto", in: s.resolvedLanguage))
             }
             return text
 
@@ -212,7 +213,7 @@ enum Recognition {
             let key = try Vault.require("Azure Speech")
             let region = s.azureSpeechRegion.clean
             guard !region.isEmpty else {
-                throw Failure(tr("请在「设置 → 转录」填写 Azure Speech 区域（如 eastus）", en: "Set the Azure Speech region (e.g. eastus) in Settings → Speech", fr: "Renseigne la région Azure Speech (ex. eastus) dans Réglages → Dictée", es: "Configura la región de Azure Speech (p. ej. eastus) en Ajustes → Voz", in: s.resolvedLanguage))
+                throw Failure(tr("请在「设置 → 转录」填写 Azure Speech 区域（如 eastus）", en: "Set the Azure Speech region (e.g. eastus) in Settings → Speech", fr: "Renseigne la région Azure Speech (ex. eastus) dans Réglages → Dictée", es: "Configura la región de Azure Speech (p. ej. eastus) en Ajustes → Voz", pt: "Defina a região do Azure Speech (por exemplo, eastus) em Ajustes → Fala", in: s.resolvedLanguage))
             }
             let def: JSON = lang == "auto" ? [:] : ["locales": [azureLocale(lang)]]
             let defJSON = String(decoding: try encoded(def), as: UTF8.self)
@@ -229,7 +230,7 @@ enum Recognition {
             let key = try Vault.require("IBM Watson")
             let base = s.ibmWatsonURL.clean.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             guard !base.isEmpty else {
-                throw Failure(tr("请在「设置 → 转录」填写 IBM Watson 服务实例地址", en: "Set the IBM Watson service instance URL in Settings → Speech", fr: "Renseigne l'URL d'instance IBM Watson dans Réglages → Dictée", es: "Configura la URL de instancia de IBM Watson en Ajustes → Voz", in: s.resolvedLanguage))
+                throw Failure(tr("请在「设置 → 转录」填写 IBM Watson 服务实例地址", en: "Set the IBM Watson service instance URL in Settings → Speech", fr: "Renseigne l'URL d'instance IBM Watson dans Réglages → Dictée", es: "Configura la URL de instancia de IBM Watson en Ajustes → Voz", pt: "Defina a URL da instância do serviço IBM Watson em Ajustes → Fala", in: s.resolvedLanguage))
             }
             let model = ibmModel(for: lang, override: s.ibmWatsonModel)
             let query = model.isEmpty ? "" : "?model=" + (model.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? model)
@@ -253,7 +254,7 @@ enum Recognition {
                 HTTP.request(url, headers: headers, body: body.data, content: body.contentType, timeout: 16))
             if let text = result["text"] as? String { return text }
             if let transcript = result["transcript"] as? String { return transcript }
-            throw Failure(tr("NVIDIA Riva 转录响应缺少 text", en: "NVIDIA Riva transcription response missing text", fr: "Champ text absent de la réponse NVIDIA Riva", es: "Falta el campo text en la respuesta de NVIDIA Riva", in: s.resolvedLanguage))
+            throw Failure(tr("NVIDIA Riva 转录响应缺少 text", en: "NVIDIA Riva transcription response missing text", fr: "Champ text absent de la réponse NVIDIA Riva", es: "Falta el campo text en la respuesta de NVIDIA Riva", pt: "A resposta de transcrição do NVIDIA Riva não contém texto", in: s.resolvedLanguage))
 
         default:
             let groq = s.asr == .groq
@@ -265,7 +266,7 @@ enum Recognition {
             let result = try await HTTP.send(
                 HTTP.request(url, headers: headers, body: body.data, content: body.contentType, timeout: 16))
             guard let text = result["text"] as? String else {
-                throw Failure(tr("转录响应缺少 text", en: "Transcription response missing text", fr: "Champ text absent de la réponse", es: "Falta el campo text en la respuesta", in: s.resolvedLanguage))
+                throw Failure(tr("转录响应缺少 text", en: "Transcription response missing text", fr: "Champ text absent de la réponse", es: "Falta el campo text en la respuesta", pt: "A resposta de transcrição não contém texto", in: s.resolvedLanguage))
             }
             return text
         }
@@ -294,7 +295,7 @@ enum Nemo {
         }
     }
     static var missing: Failure {
-        Failure(tr("此构建未包含 FluidAudio，请运行 scripts/enable-nemotron.sh 后重新构建。", en: "This build does not include FluidAudio. Run scripts/enable-nemotron.sh and rebuild.", fr: "Cette version n'inclut pas FluidAudio. Lance scripts/enable-nemotron.sh puis recompile.", es: "Esta compilación no incluye FluidAudio. Ejecuta scripts/enable-nemotron.sh y vuelve a compilar."))
+        Failure(tr("此构建未包含 FluidAudio，请运行 scripts/enable-nemotron.sh 后重新构建。", en: "This build does not include FluidAudio. Run scripts/enable-nemotron.sh and rebuild.", fr: "Cette version n'inclut pas FluidAudio. Lance scripts/enable-nemotron.sh puis recompile.", es: "Esta compilación no incluye FluidAudio. Ejecuta scripts/enable-nemotron.sh y vuelve a compilar.", pt: "Esta versão não inclui o FluidAudio. Execute scripts/enable-nemotron.sh e compile o app novamente."))
     }
     #if canImport(FluidAudio)
         static let available = true

@@ -13,7 +13,7 @@ final class ScreenAudio: NSObject, SCStreamOutput, SCStreamDelegate {
     }
     func start() async throws {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        guard let display = content.displays.first else { throw Failure(tr("没有可用显示器", en: "No display available", fr: "Aucun écran disponible", es: "No hay pantallas disponibles")) }
+        guard let display = content.displays.first else { throw Failure(tr("没有可用显示器", en: "No display available", fr: "Aucun écran disponible", es: "No hay pantallas disponibles", pt: "Nenhuma tela disponível")) }
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let config = SCStreamConfiguration()
         config.width = 2; config.height = 2; config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
@@ -28,7 +28,7 @@ final class ScreenAudio: NSObject, SCStreamOutput, SCStreamDelegate {
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         Task { @MainActor in
             self.onStop(
-                tr("备用系统采集中断，尝试 Core Audio · ", en: "Alternate system capture stopped, trying Core Audio · ", fr: "Capture système alternative interrompue, passage à Core Audio · ", es: "Captura alternativa detenida, probando Core Audio · ") + error.localizedDescription)
+                tr("备用系统采集中断，尝试 Core Audio · ", en: "Alternate system capture stopped, trying Core Audio · ", fr: "Capture système alternative interrompue, passage à Core Audio · ", es: "Captura alternativa detenida, probando Core Audio · ", pt: "A captura alternativa do sistema parou. Tentando usar o Core Audio · ") + error.localizedDescription)
         }
     }
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType)

@@ -41,7 +41,7 @@ enum AudioImport {
         let input = try AVAudioFile(forReading: source)
         guard input.length > 0, input.processingFormat.sampleRate > 0,
             let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: 32768)
-        else { throw Failure(tr("文件没有可解码的音频", en: "File contains no decodable audio", fr: "Le fichier ne contient aucun audio décodable", es: "El archivo no contiene audio decodificable")) }
+        else { throw Failure(tr("文件没有可解码的音频", en: "File contains no decodable audio", fr: "Le fichier ne contient aucun audio décodable", es: "El archivo no contiene audio decodificable", pt: "O arquivo não contém áudio que possa ser decodificado")) }
         let output = try Track(url), converter = Resampler()
         var seconds = 0.0, last = -1
         while input.framePosition < input.length {
@@ -56,12 +56,12 @@ enum AudioImport {
             if percent != last { last = percent; await progress(Double(percent) / 100) }
         }
         for tail in try converter.drain() {
-            guard let samples = tail.int16ChannelData?[0] else { throw Failure(tr("音频收尾格式不可用", en: "Audio tail format unavailable", fr: "Format de fin audio indisponible", es: "Formato de cierre de audio no disponible")) }
+            guard let samples = tail.int16ChannelData?[0] else { throw Failure(tr("音频收尾格式不可用", en: "Audio tail format unavailable", fr: "Format de fin audio indisponible", es: "Formato de cierre de audio no disponible", pt: "Formato do trecho final do áudio indisponível")) }
             seconds += Double(tail.frameLength) / 16000
             try output.write(Data(bytes: samples, count: Int(tail.frameLength) * 2), through: seconds)
         }
         try output.close(at: seconds)
-        guard seconds > 0 else { throw Failure(tr("音频为空", en: "Audio file is empty", fr: "Le fichier audio est vide", es: "El archivo de audio está vacío")) }
+        guard seconds > 0 else { throw Failure(tr("音频为空", en: "Audio file is empty", fr: "Le fichier audio est vide", es: "El archivo de audio está vacío", pt: "O arquivo de áudio está vazio")) }
         return seconds
     }
     static func transcribe(
@@ -99,7 +99,7 @@ enum AudioImport {
     func chooseImport() {
         let l = lang
         guard !managingAnyModel else {
-            warn(tr("请等待模型操作完成", en: "Please wait for the model operation to finish", fr: "Attends la fin de l'opération sur le modèle", es: "Espera a que termine la operación del modelo", in: l))
+            warn(tr("请等待模型操作完成", en: "Please wait for the model operation to finish", fr: "Attends la fin de l'opération sur le modèle", es: "Espera a que termine la operación del modelo", pt: "Aguarde a conclusão da operação do modelo", in: l))
             return
         }
         guard !active, !changing, !importing else { return }
@@ -111,6 +111,7 @@ enum AudioImport {
             en: "Transcribe the file with current settings and save it as a meeting. Cloud engines will receive the audio.",
             fr: "Transcrit le fichier avec les réglages actuels et l'enregistre en réunion. Les services cloud recevront l'audio.",
             es: "Transcribe el archivo con los ajustes actuales y lo guarda como reunión. Los servicios en la nube recibirán el audio.",
+            pt: "Transcreva o arquivo com os ajustes atuais e salve como reunião. Os serviços de transcrição em nuvem receberão o áudio.",
             in: l)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let options = settings
@@ -131,7 +132,7 @@ enum AudioImport {
                         failed = true; self.warn(error.localizedDescription)
                     }
                 }
-                let importedSpeaker = tr("导入音频", en: "Imported Audio", fr: "Audio importé", es: "Audio importado", in: l)
+                let importedSpeaker = tr("导入音频", en: "Imported Audio", fr: "Audio importé", es: "Audio importado", pt: "Áudio importado", in: l)
                 try await AudioImport.transcribe(
                     m.audio(.system), settings: options, progress: { self.importProgress = 0.25 + 0.75 * $0 },
                     emit: { text, time, final in
@@ -144,7 +145,7 @@ enum AudioImport {
                     })
                 if let partial, !partial.text.isEmpty { append(partial) }
                 if saved == 0 {
-                    warn(tr("已保存音频，未识别到文字。请检查转录语言和服务配置。", en: "Audio saved, but no speech was transcribed. Check language and ASR settings.", fr: "Audio enregistré, mais aucun texte reconnu. Vérifie la langue et le moteur.", es: "Audio guardado, pero no se reconoció texto. Revisa el idioma y el motor.", in: l))
+                    warn(tr("已保存音频，未识别到文字。请检查转录语言和服务配置。", en: "Audio saved, but no speech was transcribed. Check language and ASR settings.", fr: "Audio enregistré, mais aucun texte reconnu. Vérifie la langue et le moteur.", es: "Audio guardado, pero no se reconoció texto. Revisa el idioma y el motor.", pt: "O áudio foi salvo, mas nenhuma fala foi transcrita. Verifique o idioma e os ajustes de reconhecimento de fala.", in: l))
                 }
                 let text = TranscriptExport.text(Store.transcript(m))
                 try text.write(
@@ -155,8 +156,8 @@ enum AudioImport {
                 if created && !ready { try? FileManager.default.removeItem(at: m.folder) }
                 warn(
                     (ready
-                        ? tr("已保留音频和收到的转录。", en: "Audio and received transcript were kept. ", fr: "L'audio et la transcription reçue ont été conservés. ", es: "Se conservaron el audio y la transcripción recibida. ", in: l)
-                        : tr("导入未完成。", en: "Import did not finish. ", fr: "Importation incomplète. ", es: "La importación no se completó. ", in: l))
+                        ? tr("已保留音频和收到的转录。", en: "Audio and received transcript were kept. ", fr: "L'audio et la transcription reçue ont été conservés. ", es: "Se conservaron el audio y la transcripción recibida. ", pt: "O áudio e a transcrição recebida foram mantidos. ", in: l)
+                        : tr("导入未完成。", en: "Import did not finish. ", fr: "Importation incomplète. ", es: "La importación no se completó. ", pt: "A importação não foi concluída. ", in: l))
                         + error.localizedDescription)
             }
         }
@@ -166,11 +167,11 @@ enum AudioImport {
         let text = TranscriptExport.text(lines)
         if copy {
             NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
-            flash(tr("已复制带时间和说话人的转录", en: "Copied transcript with timestamps and speakers", fr: "Transcription copiée avec horodatages et locuteurs", es: "Transcripción copiada con marcas de tiempo y hablantes", in: l))
+            flash(tr("已复制带时间和说话人的转录", en: "Copied transcript with timestamps and speakers", fr: "Transcription copiée avec horodatages et locuteurs", es: "Transcripción copiada con marcas de tiempo y hablantes", pt: "Transcrição copiada com horários e identificação de quem falou", in: l))
         } else {
             let panel = NSSavePanel(); panel.allowedContentTypes = [.plainText]
             if settings.stealth { panel.sharingType = .none }
-            panel.nameFieldStringValue = tr("会议转录 ", en: "Transcript ", fr: "Transcription ", es: "Transcripción ", in: l) + Meeting.folderName(meeting?.start ?? Date()) + ".txt"
+            panel.nameFieldStringValue = tr("会议转录 ", en: "Transcript ", fr: "Transcription ", es: "Transcripción ", pt: "Transcrição ", in: l) + Meeting.folderName(meeting?.start ?? Date()) + ".txt"
             if panel.runModal() == .OK, let url = panel.url {
                 persist { try text.write(to: url, atomically: true, encoding: .utf8) }
             }
