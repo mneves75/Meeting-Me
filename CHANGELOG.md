@@ -28,6 +28,7 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 - With "follow the panel", moving the panel to another display kept capturing the old one.
 - The in-app updater accepted an app with any valid signature. It now installs only an app signed by this developer.
 - The installer for local speech models skipped the check of the `uv` download when its checksum was unavailable. It now stops.
+- The released app contained the path of the folder it was built in. It no longer does, which also makes the download smaller.
 - When macOS never answers a screen capture, the app says so after 10 seconds. The chat could not send again, and Analyze Now stayed busy.
 
 ## [2.8.0] - 2026-12-22

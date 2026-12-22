@@ -16,6 +16,10 @@ mkdir -p "$app/Contents/"{MacOS,Resources}
 cp Resources/{mlx_worker.py,download_qwen.py,qwen-models.json,Launch.icns} scripts/install-mlx.sh "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/"
 cp "$bin/MeetingMe" "$app/Contents/MacOS/"
+if [[ "$mode" == release ]]; then
+  # The debug map lists object files by full path, which would publish the name of this folder.
+  strip -S "$app/Contents/MacOS/MeetingMe"
+fi
 swift scripts/icon.swift "$stage/AppIcon.iconset"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 if [[ -d Vendor/FluidAudio ]]; then
