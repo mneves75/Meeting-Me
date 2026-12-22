@@ -393,4 +393,67 @@ final class InvariantPropertyTests: XCTestCase {
         s.screenWatchActive = true
         XCTAssertEqual(s.screenWatchPhase, .watching)
     }
+
+    // MARK: - Live captions
+
+    /// Speech recognition resends a growing sentence many times. Each word must be translated once, in order,
+    /// even when more text changes where the sentences end.
+    func testGrowingSpeechIsTranslatedOnceAndInOrder() {
+        let vocabulary = [
+            "ship", "the", "release", "Dr.", "Smith", "v2.0", "costs", "12,9%", "etc.", "and", "Then", "we", "wait...",
+            "Okay.", "Why?", "stop!", "however,", "first;", "U.S.", "延迟很低。", "好的，", "Voilà", "«", "ça", "»",
+        ]
+        for seed in 1...10 {
+            var rng = SeededRNG(seed: UInt64(seed))
+            var stitcher = TranslationSentenceStitcher(softClauseLimit: rng.bool() ? 60 : 280)
+            var said = "", translated = ""
+            for utterance in 0..<rng.int(in: 1..<4) {
+                let words = (0..<rng.int(in: 1..<60)).map { "\(vocabulary.randomElement(using: &rng)!) \(utterance)x\($0)" }
+                    .joined(separator: " ").split(separator: " ")
+                said += words.joined()
+                var heard = 0
+                while heard < words.count {
+                    heard = min(words.count, heard + rng.int(in: 1..<6))
+                    let line = Line(
+                        time: Double(utterance), speaker: "S", text: words.prefix(heard).joined(separator: " "),
+                        partial: heard < words.count || rng.bool())
+                    translated += stitcher.ingest(line).filter { !$0.partial }.map(\.text).joined()
+                    if !line.partial { break }
+                    if heard == words.count {
+                        var last = line
+                        last.partial = false
+                        translated += stitcher.ingest(last).filter { !$0.partial }.map(\.text).joined()
+                    }
+                }
+            }
+            translated += stitcher.flush()?.text ?? ""
+            XCTAssertEqual(translated.filter { !$0.isWhitespace }, said, "seed \(seed)")
+        }
+    }
+
+    /// Only the end of the caption text is replaced. The view must still show exactly the latest text in one style.
+    @MainActor func testCaptionViewAlwaysShowsTheLatestText() throws {
+        let pieces = ["word ", "e\u{301}", " \u{301}", "👩‍👩‍👧 ", "🇧🇷", "\n", "\r\n", "你好 ", "a", " "]
+        for seed in 1...20 {
+            var rng = SeededRNG(seed: UInt64(seed))
+            let scroll = CaptionHistory(content: "", size: 15, light: false).makeScroll()
+            var text = "", size = 15.0, light = false
+            for _ in 0..<60 {
+                switch rng.int(in: 0..<8) {
+                case 0: text = String(text.dropLast(rng.int(in: 1..<12)))
+                case 1: size = Double(rng.int(in: 12..<20))
+                case 2: light.toggle()
+                case 3: scroll.setFrameSize(NSSize(width: rng.bool() ? 0 : rng.int(in: 80..<400), height: 120))
+                default: text += pieces.randomElement(using: &rng)!
+                }
+                scroll.refresh(text, size, light)
+                guard scroll.contentSize.width > 1 else { continue }
+                let storage = try XCTUnwrap(scroll.text.textStorage)
+                XCTAssertEqual(Array(storage.string.utf16), Array(text.utf16), "seed \(seed)")
+                storage.enumerateAttribute(.foregroundColor, in: NSRange(location: 0, length: storage.length)) { color, _, _ in
+                    XCTAssertEqual(color as? NSColor, light ? .black : .white, "seed \(seed)")
+                }
+            }
+        }
+    }
 }
