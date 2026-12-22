@@ -3,6 +3,11 @@ import XCTest
 @testable import MeetingMe
 
 final class RecoveryTests: XCTestCase {
+    /// `Session()` persists on every settings change. Before v2.8 that rewrote the developer's real settings.
+    func testStorageNeverTouchesTheUsersDocuments() {
+        XCTAssertFalse(Store.root.path.hasPrefix(URL.documentsDirectory.path), Store.root.path)
+    }
+
     func testConfiguredOrderAlwaysEndsAtApple() {
         var s = Settings()
         for provider in [ASR.google, .groq, .whisper, .soniox] {

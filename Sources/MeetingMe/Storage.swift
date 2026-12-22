@@ -11,6 +11,12 @@ enum Store {
             {
                 return URL(fileURLWithPath: dir).appendingPathComponent("sandbox")
             }
+            // Unit tests build live sessions, which persist on every change.
+            if NSClassFromString("XCTestCase") != nil {
+                atexit { try? FileManager.default.removeItem(at: Store.root) }
+                return FileManager.default.temporaryDirectory
+                    .appendingPathComponent("meeting-me-tests-\(getpid())", isDirectory: true)
+            }
         #endif
         return URL.documentsDirectory.appendingPathComponent("Meeting Me", isDirectory: true)
     }()
