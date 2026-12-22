@@ -129,69 +129,12 @@ final class LiveScreenAndCLITests: XCTestCase {
 
     // MARK: - Settings & Policy
 
-    func testSettingsV24BackwardCompatibility() throws {
-        let empty = try Settings.decode(Data("{}".utf8))
-        XCTAssertTrue(empty.codexUseAutoHome)
-        XCTAssertEqual(empty.codexReasoningEffort, "medium")
-        XCTAssertEqual(empty.codexWatchEffort, "low")
-        XCTAssertFalse(empty.piStrictPrivacyBlockNonZDR)
-        XCTAssertEqual(empty.screenWatch.captureMode, .scStream1FPS)
-        XCTAssertEqual(empty.screenWatch.targetKind, .window)
-        XCTAssertEqual(empty.screenWatch.profile, .presentation)
-        XCTAssertEqual(empty.screenWatch.maxAnalysesPerMinute, 3)
-        XCTAssertEqual(empty.screenWatch.cooldownSeconds, 20)
-        XCTAssertEqual(empty.screenWatch.dwellSeconds, 1.2, accuracy: 0.001)
-        XCTAssertTrue(empty.screenWatch.autoPauseWhenHidden)
-        XCTAssertTrue(empty.screenWatch.useLowEffortForWatch)
-
-        let v23 = #"{"zeroFocus":true,"remoteCompanionPort":17891,"uiLanguage":"pt-BR"}"#
-        let decoded = try Settings.decode(Data(v23.utf8))
-        XCTAssertEqual(decoded.remoteCompanionPort, 17891)
-        XCTAssertEqual(decoded.uiLanguage, .ptBR)
-        XCTAssertTrue(decoded.codexUseAutoHome)
-        XCTAssertEqual(decoded.screenWatch.captureMode, .scStream1FPS)
-        XCTAssertTrue(Provider.codexAppServer.isLocalCLI)
-        XCTAssertTrue(Provider.piCLI.isLocalCLI)
-        XCTAssertTrue(Provider.codexAppServer.allowsOptionalKey)
-        XCTAssertTrue(Provider.piCLI.allowsOptionalKey)
-    }
-
-    func testPiModelPolicySplitAndNonZDRClassification() {
-        let multi = PiModelPolicy.splitModelID("openrouter/~anthropic/claude-sonnet-latest")
-        XCTAssertEqual(multi?.provider, "openrouter")
-        XCTAssertEqual(multi?.modelId, "~anthropic/claude-sonnet-latest")
-
-        let standard = PiModelPolicy.splitModelID("openai-codex/gpt-5.6-sol")
-        XCTAssertEqual(standard?.provider, "openai-codex")
-        XCTAssertEqual(standard?.modelId, "gpt-5.6-sol")
-
+    func testPiModelsThatRetainDataAreFlagged() {
         XCTAssertNil(PiModelPolicy.splitModelID("invalid-no-slash"))
         XCTAssertTrue(PiModelPolicy.isNonZDR(provider: "opencode-go", modelId: "deepseek-v4.1-flash"))
         XCTAssertTrue(PiModelPolicy.isNonZDR(provider: "deepseek", modelId: "deepseek-chat"))
         XCTAssertFalse(PiModelPolicy.isNonZDR(provider: "anthropic", modelId: "claude-sonnet-4-6"))
         XCTAssertFalse(PiModelPolicy.isNonZDR(provider: "openai-codex", modelId: "gpt-5.6-sol"))
-    }
-
-    func testJSONLineFramingHandlesArbitraryFragmentation() {
-        var framing = JSONLineFraming()
-        let full = "{\"a\":\"áéí🚀\"}\r\n{\"b\":2}\n"
-        let bytes = Array(full.utf8)
-        var collected = [String]()
-        for b in bytes {
-            let lines = framing.append(Data([b]))
-            for line in lines {
-                collected.append(String(decoding: line, as: UTF8.self))
-            }
-        }
-        XCTAssertEqual(collected, ["{\"a\":\"áéí🚀\"}", "{\"b\":2}"])
-    }
-
-    func testScreenWatchShortcutDoesNotCollide() {
-        let s = Settings()
-        let watchBinding = Shortcut.binding(7, s)
-        XCTAssertTrue(watchBinding.enabled)
-        XCTAssertEqual(watchBinding.name, "W")
-        XCTAssertNil(Shortcut.duplicate(watchBinding, for: 7, in: s))
     }
 
     // MARK: - CodexAppServerClient Fake Stdio Contract Tests

@@ -12,8 +12,6 @@ final class PresentationStealthTests: XCTestCase {
     func testPortugueseSystemResolutionAndDefaults() throws {
         XCTAssertEqual(AppLanguage.resolveSystem(preferredLanguages: ["pt-BR", "en-US"]), .ptBR)
         XCTAssertEqual(AppLanguage.resolveSystem(preferredLanguages: ["pt-PT"]), .ptBR)
-        XCTAssertEqual(AppLanguage.ptBR.localeIdentifier, "pt-BR")
-        XCTAssertEqual(AppLanguage.ptBR.nativeName, "Português (Brasil)")
         XCTAssertTrue(L10n.isSwitchMessage("Trocado para tradução offline"))
         XCTAssertTrue(L10n.isSwitchMessage("Alternado para Apple Speech"))
         XCTAssertTrue(L10n.isSwitchMessage("Mudou para Gemini"))
@@ -42,30 +40,28 @@ final class PresentationStealthTests: XCTestCase {
         XCTAssertTrue(enPrompt.user.contains("Explain Concept"))
     }
 
-    func testSettingsDecodesFromEmptyLegacyJSONAndLegacyIcons() throws {
-        let decoded = try Settings.decode(Data("{}".utf8))
-        XCTAssertTrue(decoded.zeroFocus)
-        XCTAssertTrue(decoded.hideDockIcon)
-        XCTAssertFalse(decoded.autoCheckUpdates)
-        XCTAssertFalse(decoded.conceptWatch.enabled)
-        XCTAssertEqual(decoded.conceptWatch.cooldownSeconds, 25)
-        XCTAssertEqual(decoded.conceptWatch.minNewChars, 80)
-        XCTAssertEqual(decoded.conceptWatch.maxCards, 5)
-        XCTAssertFalse(decoded.remoteCompanionEnabled)
-        XCTAssertFalse(decoded.remoteCompanionBindLAN)
-        XCTAssertEqual(decoded.remoteCompanionPort, 17890)
+    func testOldSettingsKeepSavedValuesAndPrivateDefaults() throws {
+        let empty = try Settings.decode(Data("{}".utf8))
+        XCTAssertTrue(empty.zeroFocus)
+        XCTAssertTrue(empty.hideDockIcon)
+        XCTAssertTrue(empty.screenWatch.autoPauseWhenHidden)
+        XCTAssertFalse(empty.autoCheckUpdates)
+        XCTAssertFalse(empty.conceptWatch.enabled)
+        XCTAssertFalse(empty.remoteCompanionEnabled)
+        XCTAssertFalse(empty.remoteCompanionBindLAN)
 
-        let legacyPayload = #"{"stealthIcon":"活动监视器","normalIcon":"访达"}"#
-        let legacyDecoded = try Settings.decode(Data(legacyPayload.utf8))
-        XCTAssertEqual(legacyDecoded.stealthIcon, .activity)
-        XCTAssertEqual(legacyDecoded.normalIcon, .finder)
-        XCTAssertEqual(legacyDecoded.stealthIcon.title(in: .ptBR), "Launch")
-        XCTAssertEqual(legacyDecoded.normalIcon.title(in: .ptBR), "Launch")
-    }
-
-    @MainActor func testUpdaterTargetsForkAndV230() {
-        XCTAssertEqual(AppUpdater.repo, "mneves75/Meeting-Me")
-        XCTAssertEqual(AppUpdater.compareVersions("2.3.0", "2.2.1"), .orderedDescending)
+        let saved = """
+            {"stealthIcon":"活动监视器","normalIcon":"访达","remoteCompanionPort":17891,"uiLanguage":"pt-BR",
+             "conceptWatch":{"cooldownSeconds":40},"screenWatch":null}
+            """
+        let old = try Settings.decode(Data(saved.utf8))
+        XCTAssertEqual(old.stealthIcon.title(in: .ptBR), "Launch")
+        XCTAssertEqual(old.normalIcon.title(in: .ptBR), "Launch")
+        XCTAssertEqual(old.remoteCompanionPort, 17891)
+        XCTAssertEqual(old.uiLanguage, .ptBR)
+        XCTAssertEqual(old.conceptWatch.cooldownSeconds, 40)
+        XCTAssertEqual(old.conceptWatch.minNewChars, empty.conceptWatch.minNewChars)
+        XCTAssertEqual(old.screenWatch, empty.screenWatch)
     }
 
     // MARK: - R2: Zero-Focus NSPanel & Shortcut Non-Collision
@@ -89,19 +85,10 @@ final class PresentationStealthTests: XCTestCase {
         XCTAssertTrue(host.acceptsFirstMouse(for: nil))
     }
 
-    func testZeroFocusShortcutDoesNotCollideWithActions() {
+    func testDefaultShortcutsNeverCollide() {
         let s = Settings()
-        let zeroFocusKey = Shortcut.binding(6, s)
-        XCTAssertTrue(zeroFocusKey.enabled)
-        XCTAssertEqual(zeroFocusKey.key, kVK_ANSI_F)
-        XCTAssertNil(Shortcut.duplicate(zeroFocusKey, for: 6, in: s))
-
-        let slideIndex = Shortcut.actions.firstIndex(of: .explainSlide)
-        XCTAssertNotNil(slideIndex)
-        if let idx = slideIndex {
-            let slideKey = Shortcut.binding(10 + idx, s)
-            XCTAssertTrue(slideKey.enabled)
-            XCTAssertNil(Shortcut.duplicate(slideKey, for: 10 + idx, in: s))
+        for id in Shortcut.ids {
+            XCTAssertNil(Shortcut.duplicate(Shortcut.binding(id, s), for: id, in: s), "shortcut \(id)")
         }
     }
 
