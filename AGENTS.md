@@ -62,7 +62,7 @@ Tests never touch the user's files: `Store` uses a temporary folder whenever XCT
    - Constant-time compare (`timingSafeEqual`). Accept `Bearer` header or `HttpOnly; SameSite=Strict` cookie only — reject `?token=...` query params.
    - Fragment pairing (`/#token=...`) stripped immediately in client JS (`history.replaceState` + `hashchange`).
    - Reject duplicate framing/auth headers, whitespace before `:`, `Transfer-Encoding`, any `Host` name other than loopback or the served LAN address, non-HTTP/mismatched `Origin`, bodies > 64 KB (`413`), headers > 8 KB (`431`).
-   - Cap `activeConnections` (`64`) and `sseConnections` (`8`), with `10s` pre-SSE deadline and passive EOF watch.
+   - Cap `maxConnections` (`64`) and `maxStreams` (`8`), with `10s` pre-SSE deadline and passive EOF watch.
    - Render all untrusted transcript/LLM output strictly via `createElement`/`createTextNode`/`textContent` (never raw `innerHTML`).
 4. **CLI Runtime & Screen Watch Security Invariants (`v2.4.0`):**
    - `codex app-server`: always run with `ephemeral: true`, isolated `0700` empty temp `cwd`, `sandbox: "read-only"`, `sandboxPolicy: {"type":"readOnly","networkAccess":false}`, `approvalPolicy: "never"`, `0600` temp images written post-`thread/start` and deleted in `defer`, and unconditional denial of incoming approval `ServerRequest`s.

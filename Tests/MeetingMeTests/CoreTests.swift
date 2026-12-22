@@ -1032,7 +1032,7 @@ final class ReliabilityTests: XCTestCase {
             XCTAssertTrue(output.lowercased().contains("project"), backend.rawValue)
         }
     }
-    func testAppUpdaterVersionComparisonReleaseParsingAndBundleGuard() throws {
+    @MainActor func testAppUpdaterVersionComparisonReleaseParsingAndBundleGuard() throws {
         XCTAssertEqual(AppUpdater.compareVersions("2.0", "1.7"), .orderedDescending)
         XCTAssertEqual(AppUpdater.compareVersions("v2.10", "v2.2"), .orderedDescending)
         XCTAssertEqual(AppUpdater.compareVersions("v2.0.0", "2.0"), .orderedSame)

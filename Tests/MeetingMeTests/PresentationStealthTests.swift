@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Foundation
+import MeetingMeRAG
 import SwiftUI
 import XCTest
 
@@ -62,6 +63,12 @@ final class PresentationStealthTests: XCTestCase {
         XCTAssertEqual(old.conceptWatch.cooldownSeconds, 40)
         XCTAssertEqual(old.conceptWatch.minNewChars, empty.conceptWatch.minNewChars)
         XCTAssertEqual(old.screenWatch, empty.screenWatch)
+        XCTAssertEqual(try Settings.decode(Data(#"{"activityIcon":true}"#.utf8)).normalIcon, .launch)
+        for model in RAGCatalog.localEmbeddingModels {
+            var chosen = Settings()
+            chosen.ragEmbeddingModel = model
+            XCTAssertEqual(try Settings.decode(JSONEncoder().encode(chosen)).ragEmbeddingModel, model)
+        }
     }
 
     // MARK: - R2: Zero-Focus NSPanel & Shortcut Non-Collision

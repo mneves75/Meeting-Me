@@ -1,8 +1,71 @@
 {
-  "version": "2.7.1",
+  "version": "2.8.0",
   "branch": "main",
-  "baseCommit": "f401aa09a72d9784b8db16ab92afc72f36da3949",
+  "baseCommit": "000576d1d521bc1dea5f22ff65db7c33a7107ec8",
   "gates": [
+    {
+      "id": "suite-v28",
+      "name": "Full suite, one process per class",
+      "category": "test",
+      "status": "pass",
+      "command": "./init.sh --test",
+      "evidence": "121 passed, 19 optional skipped, 0 failed in 13.25 s.",
+      "updatedAt": "2026-12-22T10:38:00-03:00"
+    },
+    {
+      "id": "windows-v28",
+      "name": "Real windows over an empty store",
+      "category": "test",
+      "status": "pass",
+      "command": "./init.sh --windows",
+      "evidence": "4 passed.",
+      "updatedAt": "2026-12-22T10:38:00-03:00"
+    },
+    {
+      "id": "tla-v28",
+      "name": "7 TLA+ models and 9 deliberate mistakes",
+      "category": "formal",
+      "status": "pass",
+      "command": "./init.sh --tla",
+      "evidence": "Every model passes. Every mistake is caught by a property.",
+      "updatedAt": "2026-12-22T10:38:00-03:00"
+    },
+    {
+      "id": "lint-v28",
+      "name": "Lint rules",
+      "category": "lint",
+      "status": "pass",
+      "command": "./init.sh --lint",
+      "evidence": "No rule violations.",
+      "updatedAt": "2026-12-22T10:38:00-03:00"
+    },
+    {
+      "id": "faults-v28",
+      "name": "Faults planted in the review fixes",
+      "category": "test",
+      "status": "pass",
+      "command": "Edit, run the five classes, undo",
+      "evidence": "5 of 5 caught, each by its own test.",
+      "updatedAt": "2026-12-22T10:38:00-03:00"
+    },
+    {
+      "id": "companion-stress-v28",
+      "name": "Companion start, cancel and restart, repeated",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py CompanionTests CompanionPageTests",
+      "evidence": "Cancelled start: 160 of 160 runs. Page in WebKit: 16 of 16.",
+      "updatedAt": "2026-12-22T10:38:00-03:00"
+    },
+    {
+      "id": "layout-v28",
+      "name": "Companion page layout shifts, slow network, 390 and 1440 px, pt and en",
+      "category": "e2e",
+      "status": "pass",
+      "command": "Playwright over MEETING_ME_COMPANION_SMOKE",
+      "evidence": "0 on load and when answers arrive. Typing four lines 0.003 and 0.012. Load and answers measured again on the final page.",
+      "updatedAt": "2026-12-22T10:38:00-03:00"
+    },
     {
       "id": "panel-windows-v271",
       "name": "AppKit activation, panel shadows, border and content alpha",

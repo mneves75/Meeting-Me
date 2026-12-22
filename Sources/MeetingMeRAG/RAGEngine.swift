@@ -105,6 +105,8 @@ public final class RAGEngine {
         )
     }
 
+    public func deleteMeetings(_ ids: Set<String>) throws { try indexer.deleteMeetings(ids) }
+
     public func syncMeetings(
         _ meetings: [MeetingDocumentInput],
         spec: EmbeddingModelSpec,

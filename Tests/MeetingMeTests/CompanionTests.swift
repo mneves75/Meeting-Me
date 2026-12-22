@@ -64,6 +64,7 @@ final class CompanionTests: XCTestCase {
             (431, "GET /health HTTP/1.1\r\n\(host)X-Big: \(big)\r\n\r\n"),
             (403, "GET /health HTTP/1.1\r\nHost: evil.example:\(port)\r\n\r\n"),
             (403, "GET /health HTTP/1.1\r\nHost: :\(port)\r\n\r\n"),
+            (403, "GET /health HTTP/1.1\r\n\r\n"),
             (403, "POST /api/auth HTTP/1.1\r\n\(host)Origin: https://127.0.0.1:\(port)\r\n\r\n"),
             (403, "POST /api/auth HTTP/1.1\r\n\(host)Origin: http://127.0.0.1:1\r\n\r\n"),
             (403, "POST /api/auth HTTP/1.1\r\n\(host)Origin: null\r\n\r\n"),
@@ -180,7 +181,7 @@ final class CompanionTests: XCTestCase {
 
     private func randomChange(_ state: inout CompanionState, _ step: Int, _ rng: inout SeededRNG) {
         let text = ["é", "e\u{301}", "\u{301}", "👩‍👩‍👧", " a", "\n\n", "\"\\", "\u{2028}"][rng.int(in: 0..<8)]
-        switch rng.int(in: 0..<10) {
+        switch rng.int(in: 0..<13) {
         case 0, 1: state.streamingAnswer += text
         case 2: state.streamingAnswer = ""; state.replies = (state.replies + [.init(question: "q\(step)", answer: text, model: "m")]).suffix(4)
         case 3: state.transcript = (state.transcript + [.init(time: step, speaker: "S", text: text)]).suffix(6)
@@ -190,9 +191,19 @@ final class CompanionTests: XCTestCase {
         case 5: state.screenInsight = rng.bool() ? .init(headline: text, bullets: [text], suggestedQuestion: "", researchQuery: text) : nil
         case 6: state.concepts = rng.bool() ? [] : [.init(id: UUID(), term: text, summary: "", whyItMatters: "", researchQuery: "")] + state.concepts.prefix(3)
         case 7: state.transcript.shuffle(using: &rng)
-        case 8: state.research = rng.bool() ? .init(query: text, status: .searching) : nil
+        case 8: state.slideTimeline = (state.slideTimeline + [.init(time: step, title: text, ocr: text)]).suffix(3)
+        case 9, 10:
+            let texts: [WritableKeyPath<CompanionState, String>] = [
+                \.progress, \.streamingQuestion, \.streamingModel, \.screenWatchPhase, \.screenWatchProfile,
+            ]
+            state[keyPath: texts[rng.int(in: 0..<texts.count)]] = text
+        case 11: state.research = rng.bool() ? .init(query: text, status: .searching) : nil
             state.researchTarget = rng.bool() ? .init(id: UUID(), name: text) : nil
-        default: state.webSearch.toggle(); state.progress = text
+        default:
+            let flags: [WritableKeyPath<CompanionState, Bool>] = [
+                \.recording, \.zeroFocus, \.overlayHidden, \.webSearch, \.ragSearch, \.conceptWatch, \.busy, \.screenWatchActive,
+            ]
+            state[keyPath: flags[rng.int(in: 0..<flags.count)]].toggle()
         }
     }
 
@@ -205,6 +216,8 @@ final class CompanionTests: XCTestCase {
             return try JSONDecoder().decode(CompanionState.self, from: Data(result.utf8))
         }
         XCTAssertEqual(try receive("state", state), state)
+        let first = Mirror(reflecting: state).children.map { "\($0.value)" }
+        var unchanged = Set(first.indices)
         for step in 0..<1_000 {
             let old = state
             for _ in 0...rng.int(in: 0..<3) { randomChange(&state, step, &rng) }
@@ -212,7 +225,10 @@ final class CompanionTests: XCTestCase {
             // Swift strings compare by canonical equivalence, so compare the text a browser would draw byte by byte.
             XCTAssertEqual(Array(shown.streamingAnswer.utf8), Array(state.streamingAnswer.utf8), "step \(step)")
             XCTAssertEqual(shown, state, "step \(step)")
+            for (index, field) in Mirror(reflecting: state).children.enumerated()
+            where unchanged.contains(index) && "\(field.value)" != first[index] { unchanged.remove(index) }
         }
+        XCTAssertEqual(unchanged, [], "A new field needs a case in randomChange")
     }
 
     func testEveryBrowserConvergesOnTheLastStateOverTheCompressedStream() async throws {
@@ -296,11 +312,47 @@ final class CompanionTests: XCTestCase {
         XCTAssertNotEqual(server.authToken, first)
         let answer = try await request(port, "GET", "/api/state", ["Authorization": "Bearer \(first)"])
         XCTAssertTrue(answer.hasPrefix("HTTP/1.1 401 "))
-        let cancelled = Task { try await server.start(bindLAN: false, port: 0) }
-        cancelled.cancel()
-        _ = try? await cancelled.value
-        server.stop()
-        XCTAssertFalse(server.isRunning)
+    }
+
+    func testCancelledStartLeavesNothingListening() async throws {
+        var rng = SeededRNG(seed: 909), cancelled = 0
+        let server = RemoteCompanionServer()
+        let port = try await started(server)
+        let url = URL(string: "http://127.0.0.1:\(port)/health")!
+        for round in 0..<60 {
+            server.stop()
+            let start = Task { try await server.start(bindLAN: false, port: port) }
+            try await Task.sleep(for: .microseconds(rng.int(in: 0..<1_500)))
+            start.cancel()
+            guard (try? await start.value) == nil else { continue }
+            cancelled += 1
+            XCTAssertFalse(server.isRunning, "round \(round)")
+            var answers = true
+            for _ in 0..<100 where answers {
+                answers = (try? await URLSession.shared.data(from: url)) != nil
+                if answers { try await Task.sleep(for: .milliseconds(10)) }
+            }
+            XCTAssertFalse(answers, "round \(round)")
+        }
+        XCTAssertGreaterThan(cancelled, 0)
+    }
+
+    /// `start` retries while its port is taken. Stopping or restarting meanwhile must end that attempt for good.
+    func testStopAndRestartEndAStartThatIsStillRetrying() async throws {
+        for restarts in [false, true] {
+            let holder = RemoteCompanionServer(), server = RemoteCompanionServer()
+            let port = try await started(holder)
+            let retrying = Task { try await server.start(bindLAN: false, port: port) }
+            try await Task.sleep(for: .milliseconds(150))
+            server.stop()
+            let token = restarts ? try await { _ = try await server.start(bindLAN: false, port: 0); return server.authToken }() : ""
+            holder.stop()
+            let late = try? await retrying.value
+            XCTAssertNil(late, "restarts: \(restarts)")
+            XCTAssertEqual(server.isRunning, restarts)
+            XCTAssertEqual(server.authToken, token)
+            server.stop()
+        }
     }
 
     // MARK: - Headers

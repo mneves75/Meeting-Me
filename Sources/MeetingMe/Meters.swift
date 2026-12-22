@@ -5,8 +5,8 @@ import SwiftUI
 @MainActor final class Meters: ObservableObject {
     @Published private(set) var levels = [Source: Double]()
     @Published private(set) var seconds = 0
-    /// Half a point on the panel's 22-point meter. Finer changes are invisible.
-    private static let steps = 44.0
+    /// One percent, the finest change any meter shows.
+    private static let steps = 100.0
 
     func set(_ level: Double, for source: Source) {
         let level = (level * Self.steps).rounded() / Self.steps

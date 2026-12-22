@@ -92,12 +92,7 @@ enum Store {
     }
     static func rows<T: Decodable>(_ type: T.Type, _ name: String, _ m: Meeting) -> [T] {
         guard let data = try? Data(contentsOf: m.folder.appendingPathComponent(name + ".jsonl")) else { return [] }
-        let decoder = JSONDecoder()
-        // One array decodes far faster than thousands of documents. A raw newline never occurs inside JSON text.
-        let array = Data("[".utf8) + data.map { $0 == 10 ? 44 : $0 }.dropLast(data.last == 10 ? 1 : 0) + Data("]".utf8)
-        if let rows = try? decoder.decode([T].self, from: array) { return rows }
-        // A crash can leave a partial row. Keep every complete one.
-        return data.split(separator: 10).compactMap { try? decoder.decode(type, from: $0) }
+        return data.split(separator: 10).compactMap { try? JSONDecoder().decode(type, from: $0) }
     }
     static func transcript(_ m: Meeting) -> [Line] {
         let final = rows(Line.self, "transcript", m)

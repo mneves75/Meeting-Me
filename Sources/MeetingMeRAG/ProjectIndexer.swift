@@ -20,6 +20,8 @@ public final class ProjectIndexer {
     private let fm = FileManager.default
     private let lock = NSLock()
     private var openStores = [String: VectorStore]()
+    private let meetingLock = NSLock()
+    private var removedMeetings = Set<String>()
 
     public init(embeddingRoot: URL) {
         self.embeddingRoot = embeddingRoot
@@ -498,6 +500,18 @@ public final class ProjectIndexer {
         )
     }
 
+    /// Search must not find a meeting the user removed, whichever model indexed it.
+    /// A sync that is already running skips these from here on, so it cannot write them back.
+    public func deleteMeetings(_ ids: Set<String>) throws {
+        meetingLock.withLock { removedMeetings.formUnion(ids) }
+        for space in listModelSpaces() where space.hasMeetingsIndex {
+            guard let spec = space.spec else { continue }
+            let url = meetingsDatabaseURL(spaceKey: space.spaceKey)
+            let vs = try store(at: url, spaceKey: space.spaceKey, dimensions: spec.dimensions)
+            for id in ids { try vs.deleteFile(relPath: id) }
+        }
+    }
+
     public func syncMeetings(
         _ meetings: [MeetingDocumentInput],
         spec: EmbeddingModelSpec,
@@ -526,6 +540,7 @@ public final class ProjectIndexer {
         var completed = 0
         for meeting in meetings {
             try Task.checkCancellation()
+            guard !meetingLock.withLock({ removedMeetings.contains(meeting.id) }) else { continue }
             onProgress?(IndexingProgress(
                 phase: "Indexing meetings",
                 completedFiles: completed,
@@ -557,7 +572,7 @@ public final class ProjectIndexer {
                     status: .skipped,
                     chunkCount: 0
                 )
-                try vs.upsertFile(rec, chunks: [])
+                try writeMeeting(rec, chunks: [], to: vs)
                 completed += 1
                 continue
             }
@@ -578,13 +593,20 @@ public final class ProjectIndexer {
                 status: .ready,
                 chunkCount: pairs.count
             )
-            try vs.upsertFile(rec, chunks: pairs)
+            try writeMeeting(rec, chunks: pairs, to: vs)
             completed += 1
         }
 
         try vs.setMetaValue(String(chunking.clampedTarget), for: "chunk_target_chars")
         onProgress?(IndexingProgress(phase: "Done", completedFiles: total, totalFiles: total))
         return meetingsStatus(spaceKey: spec.spaceKey)
+    }
+
+    private func writeMeeting(_ rec: IndexedFileRecord, chunks: [(ChunkDraft, [Float])], to vs: VectorStore) throws {
+        try meetingLock.withLock {
+            guard !removedMeetings.contains(rec.relativePath) else { return }
+            try vs.upsertFile(rec, chunks: chunks)
+        }
     }
 
     private func removeSQLiteArtifacts(at dbURL: URL) {

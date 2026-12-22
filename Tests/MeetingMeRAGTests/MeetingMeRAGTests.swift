@@ -7,6 +7,7 @@ private final class MockEmbeddingClient: EmbeddingClientProtocol, @unchecked Sen
     private let lock = NSLock()
     var callCount = 0
     var failQueries = false
+    var onEmbed: (([String]) throws -> Void)?
     let dim: Int
 
     init(dim: Int = 16) {
@@ -25,6 +26,7 @@ private final class MockEmbeddingClient: EmbeddingClientProtocol, @unchecked Sen
         if shouldFail {
             throw RAGError.embeddingFailed("Simulated network outage")
         }
+        try onEmbed?(texts)
         return texts.map { Self.deterministicVector(for: $0, dim: dim) }
     }
 
@@ -298,6 +300,35 @@ final class MeetingMeRAGTests: XCTestCase {
         )
         XCTAssertFalse(retrieved.snippets.isEmpty)
         XCTAssertTrue(retrieved.snippets.allSatisfy { $0.sourceName != "Current Standup" })
+
+        // A removed meeting leaves the index of every model, not only the one in use.
+        let other = EmbeddingModelSpec(backend: .localGGUF, modelId: "test-n", displayName: "Other", dimensions: 16)
+        _ = try await engine.syncMeetings([past, active], spec: other, credentials: RAGCredentials())
+        try engine.deleteMeetings(["meeting-past"])
+        for model in [spec, other] {
+            XCTAssertEqual(engine.meetingsStatus(spec: model).meetingCount, 1, model.modelId)
+        }
+    }
+
+    /// The user removes meetings while a sync waits for the embedding service.
+    func testMeetingRemovedDuringSyncStaysOutOfTheIndex() async throws {
+        let embed = MockEmbeddingClient()
+        let engine = RAGEngine(embeddingRoot: tempDir.appendingPathComponent("Embedding"), embeddingClient: embed)
+        let spec = EmbeddingModelSpec(backend: .localGGUF, modelId: "race", displayName: "Race", dimensions: 16)
+        let meetings = ["in-flight", "waiting", "kept"].map {
+            MeetingDocumentInput(
+                id: $0, title: $0, date: Date(), summary: "Notes of \($0)", transcript: [], contentHash: $0
+            )
+        }
+        var sent = [String]()
+        embed.onEmbed = { texts in
+            if sent.isEmpty { try engine.deleteMeetings(["in-flight", "waiting"]) }
+            sent += texts
+        }
+        let status = try await engine.syncMeetings(meetings, spec: spec, credentials: RAGCredentials())
+        XCTAssertEqual(status.meetingCount, 1)
+        XCTAssertFalse(sent.contains { $0.contains("waiting") }, "a removed meeting must not reach the service")
+        XCTAssertTrue(sent.contains { $0.contains("kept") })
     }
 
     func testRerankTimeoutCircuitBreakerAndWireParsers() async throws {
