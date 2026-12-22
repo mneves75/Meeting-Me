@@ -100,6 +100,36 @@ import XCTest
         for _ in 0..<400 where received.count < 2 { try await Task.sleep(for: .milliseconds(25)) }
         XCTAssertEqual(received, [.research("QUIC", old), .research("QUIC", new)])
 
+        // A tap sends all the text on the button. When the pane cuts the button off, the tap only shows the rest. The
+        // second pane is shorter than the button.
+        for (size, fits) in [(NSSize(width: 390, height: 844), true), (NSSize(width: 568, height: 320), false)] {
+            let words = String(repeating: "recovery ", count: fits ? 9 : 8)
+            let long = words + String(repeating: "x", count: 160 - words.count)
+            state.screenInsight = .init(
+                headline: "H", bullets: [String(repeating: "b ", count: 400)], suggestedQuestion: "",
+                researchQuery: long, isCurrent: true)
+            server.broadcast(state)
+            page.setFrameSize(size)
+            try await wait(
+                page,
+                "innerWidth===\(Int(size.width))&&$('#insight [data-look-up]').textContent.endsWith(': \(long)')")
+            _ = try await page.evaluateJavaScript("$('#tab-context').click();$('#insight').scrollTop=0")
+            let shown = """
+                (()=>{const button=$('#insight [data-look-up]'),text=document.createRange();text.selectNodeContents(button);
+                const [t,b,pane]=[text,button,$('#insight')].map((e)=>e.getBoundingClientRect());
+                return t.height>0&&t.left>=b.left&&t.right<=b.right&&t.top>=b.top&&t.bottom<=b.bottom&&b.right<=pane.right
+                &&b.bottom<=pane.bottom+1&&(b.height<=pane.height)===\(fits)&&(!\(fits)||b.top>=pane.top-1);})()
+                """
+            try await wait(page, "!\(shown)")
+            let sent = received.count
+            _ = try await page.evaluateJavaScript("$('#insight [data-look-up]').click()")
+            try await wait(page, shown)
+            XCTAssertEqual(received.count, sent, "Sent text that was not on screen")
+            _ = try await page.evaluateJavaScript("$('#insight [data-look-up]').click()")
+            for _ in 0..<400 where received.count == sent { try await Task.sleep(for: .milliseconds(25)) }
+            XCTAssertEqual(received.last, .research(long, new))
+        }
+
         state.research = .init(query: "QUIC", status: .searching)
         server.broadcast(state)
         try await wait(page, "$('#replies').textContent.includes(t('searching'))")

@@ -235,7 +235,9 @@ enum RemoteCompanionUI {
         const cited=(s)=>make("a",{className:"source",href:s.url,target:"_blank",rel:"noreferrer"},s.title+" · "+new URL(s.url).host);
         const research=(r)=>make("article",{},make("h3",{},r.query),make("p",{className:"soft"},t(r.status)));
         // The button shows the exact text that leaves the Mac, and the line above it says who receives it, so no pane height hides it.
-        const lookUp=(q)=>{const b=button("search",()=>{jump=true;select(tabs[0]);post("/api/research",{query:q,target:b.target});});b.textContent+=": "+q;b.dataset.lookUp="";return b;};
+        // When the pane cuts the button off, a tap only shows the rest of its text. A pane can be shorter than the button.
+        const unseen=(b)=>{const a=b.getBoundingClientRect(),pane=b.closest(".list").getBoundingClientRect();return a.bottom>pane.bottom+1?"end":a.top<pane.top-1&&a.height<=pane.height?"start":"";};
+        const lookUp=(q)=>{const b=button("search",()=>{const block=unseen(b);if(block)return b.scrollIntoView({block});jump=true;select(tabs[0]);post("/api/research",{query:q,target:b.target});});b.textContent+=": "+q;b.dataset.lookUp="";return b;};
         const destination=()=>make("p",{className:"soft to"});
         const answer=(r)=>make("article",{},make("h3",{},r.question),make("p",{className:"soft"},r.model),make("div",{className:"md"},...markdown(r.answer)),...(r.sources||[]).filter((s)=>URL.canParse(s.url)).map(cited));
         // The answer being written is the last row, in the place where it stays once finished. The model is above the text,

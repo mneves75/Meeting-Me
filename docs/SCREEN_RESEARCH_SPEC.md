@@ -21,6 +21,7 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
   The card has room for the longest query. Characters that are not displayed are removed, because a slide can hide text
   in them. What is checked, shown and sent is the same text.
 - **From a paired phone**: the button shows the exact query and the provider that receives it, so the tap is the review.
+  When the pane cuts the button off, a tap shows the rest of its text and sends nothing.
   `POST /api/research` carries that text and the provider shown. If the Mac now uses another provider, it refuses with
   `target_changed` and searches nothing. The phone sees the search running, a failure, or the answer with its cited pages.
   It never replaces text typed on the Mac, and automatic results stay on the Mac.

@@ -393,9 +393,11 @@ enum ResearchQueryPolicy {
         return String(String.UnicodeScalarView(shown)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    /// The query as a program reads an address in it: full-width letters, dots and slashes count as plain ones.
+    /// The query as a program reads an address in it: full-width letters, dots and slashes count as plain ones, and
+    /// accents that belong to no letter are left out.
     private static func plain(_ query: String) -> String {
-        visible(query).precomposedStringWithCompatibilityMapping.replacing("。", with: ".")
+        visible(query).precomposedStringWithCompatibilityMapping
+            .replacing(#/\p{M}/#.matchingSemantics(.unicodeScalar), with: "").replacing("。", with: ".")
     }
 
     /// Longer text is refused, never cut.
@@ -434,13 +436,15 @@ enum ResearchQueryPolicy {
     /// because a wrong guess costs one click.
     static func namesSite(_ query: String) -> Bool {
         plain(query).contains(
-            #/[-\w]\.\p{L}[-\w]|\d\.\d+\.\d+\.\d|\[[\da-fA-F:]*:|\b\d[\da-fA-FxX.]*(?::\d*)?[\/?#]\S/#)
+            #/[^\s.]\.\p{L}[-\w]|\d\.\d+\.\d+\.\d|\[[\da-fA-F:]*:|\b\d[\da-fA-FxX.]*(?::\d*)?[\/?#]\S/#
+                .matchingSemantics(.unicodeScalar))
     }
 
     /// A link needs no `https://`: a site followed by a path or parameters could carry meeting text to that site.
     private static func looksLikeInstructionOrLink(_ query: String) -> Bool {
         query.contains(#/(?i):\/\/|\bwww\.|system prompt/#)
-            || query.contains(#/[-\w]\.(?:\p{L}[-\w]+|\d+\.\d+\.\d+)\.?(?::\d*)?[\/?#]\S/#)
+            || query.contains(
+                #/[^\s.]\.(?:\p{L}[-\w]+|\d+\.\d+\.\d+)\.?(?::\d*)?[\/?#]\S/#.matchingSemantics(.unicodeScalar))
             || query.contains(
                 #/(?i)\b(?:ignore|disregard|forget|ignora|ignorez|desconsidere|esqueça|olvida)\b.{0,40}(?:instru|previous|anterior|précédent|prompt|rules|regras|reglas)/#
             )
