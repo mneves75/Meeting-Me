@@ -96,6 +96,8 @@ import XCTest
         s.settings.remoteCompanionEnabled = true
         defer { s.stopCompanionSync() }
         try await waitUntil { s.companionRunning }
+        // Starting the server publishes too. Once that has settled, only the search can publish.
+        try await Task.sleep(for: .milliseconds(500))
         s.research.propose("QUIC")
         s.research.submit(settings: s.settings)
         var request = URLRequest(url: try XCTUnwrap(URL(string: "http://127.0.0.1:\(s.companionPort ?? 0)/api/state")))
