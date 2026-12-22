@@ -17,12 +17,15 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 
 ### Changed
 - Asking something on the phone opens the Answers tab, where the answer appears.
-- A web answer without citations is labelled as having no sources.
+- A manual web answer without citations is labelled as having no sources. Automatic answers without citations are discarded.
 - Web search with DeepSeek no longer includes its tool that opens links from the question, because a link may come from a hostile slide.
 
 ### Fixed
 - Searching the web about a slide or a concept sent the transcript, background, attachments and earlier answers to the search provider, and could repeat that with other enabled providers. It now sends the query alone, to one provider.
-- "Past Meetings Context" with an online embedding model sent the transcripts and summaries of all past meetings to that service without asking, and each new meeting when it ended. The app now asks first, as it already did for project folders. An online index made by an earlier version keeps receiving new meetings: turn off "Past Meetings Context" or delete that index to stop it.
+- Online indexing now requires approval for each project and for past meetings, including old indexes and remote Ollama servers. A different endpoint requires fresh approval.
+- Removing a folder clears its indexed excerpts across models. An unavailable root folder keeps its entries during a scan. Cancelling a request preserves the previous entry.
+- A static slide arriving during another analysis could be missed. Minimized windows now stay selected. A model can close only the questions it received.
+- Local embedding, reranking and translation workers now require a temporary key. New downloads of llama.cpp, uv and the bundled GGUF models use fixed versions and checksums.
 - Analyze Now could send the previous window, or the whole display, after the target changed or its window closed.
 - An analysis of an earlier slide looked current. It now says "previous slide".
 - Links inside answers open only when they are web pages.
@@ -30,7 +33,7 @@ Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREE
 - With "follow the panel", moving the panel to another display kept capturing the old one.
 - The in-app updater accepted an app with any valid signature. It now installs only an app signed by this developer.
 - The installer for local speech models skipped the check of the `uv` download when its checksum was unavailable. It now stops.
-- One setting that could not be read, such as a language or speech engine from another version, reset all settings, and the next change replaced the file. Now only that setting returns to its default. The app names it and keeps the old file as `settings-unreadable.json`.
+- One setting that could not be read, such as a language or speech engine from another version, reset all settings, and the next change replaced the file. The affected top-level setting returns to its default. This can be a whole list, such as the model routes. The app names it and keeps the old file as `settings-unreadable.json`.
 - The switch "Block non-ZDR models (confidential mode)" for Pi blocks only DeepSeek and OpenCode Go. Its label now says so.
 - A meeting folder copied from elsewhere could make the app read and write files in another folder.
 - An Azure Speech region with unusual characters could send the audio and the key to another address. It is now refused.

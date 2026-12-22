@@ -1,25 +1,25 @@
 {
   "version": "2.9.0",
-  "branch": "main",
-  "baseCommit": "000576d1d521bc1dea5f22ff65db7c33a7107ec8",
+  "branch": "feat/screen-research",
+  "baseCommit": "64cf589e06d5fb47e734fdff429dcf4aab8b46c0",
   "gates": [
     {
       "id": "suite-v29",
       "name": "Full suite, one process per class",
       "category": "test",
       "status": "pass",
-      "command": "./init.sh --test",
-      "evidence": "156 passed, 19 optional skipped, 0 failed in 14.80 s on a98f8ef, with the echo canceller linked.",
-      "updatedAt": "2026-12-22T13:52:05-03:00"
+      "command": "./init.sh --build",
+      "evidence": "159 passed, 19 optional skipped, 0 failed in 5.20 s on f3234b9, with the echo canceller linked.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
     },
     {
       "id": "windows-v29",
       "name": "Real windows over an empty store",
       "category": "test",
       "status": "pass",
-      "command": "./init.sh --windows",
-      "evidence": "4 passed on a98f8ef.",
-      "updatedAt": "2026-12-22T13:52:05-03:00"
+      "command": "scripts/test.py --skip-build --windows",
+      "evidence": "4 passed on f3234b9.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
     },
     {
       "id": "tla-v29",
@@ -28,7 +28,7 @@
       "status": "pass",
       "command": "./init.sh --tla",
       "evidence": "Every model passes and all 15 mistakes are caught by a property.",
-      "updatedAt": "2026-12-22T13:52:05-03:00"
+      "updatedAt": "2026-12-22T17:44:20-03:00"
     },
     {
       "id": "lint-v29",
@@ -36,8 +36,17 @@
       "category": "lint",
       "status": "pass",
       "command": "./init.sh --lint",
-      "evidence": "No rule violations on a98f8ef.",
-      "updatedAt": "2026-12-22T13:52:05-03:00"
+      "evidence": "No rule violations on f3234b9.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
+    },
+    {
+      "id": "review-regressions-v29",
+      "name": "Screen and indexing regressions",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py ScreenResearchTests RecoveryTests MeetingMeRAGTests InvariantPropertyTests LiveScreenAndCLITests",
+      "evidence": "A single cut while busy, minimized selection, stale insight on stop and remote Ollama consent failed before the fixes. All passed afterwards. Offline folder and explicit removal checked across two indexes.",
+      "updatedAt": "2026-12-22T17:44:20-03:00"
     },
     {
       "id": "faults-v29",

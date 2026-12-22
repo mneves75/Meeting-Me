@@ -9,6 +9,10 @@ Goal: help with what is on the screen without sending the meeting to a search pr
 - [x] Open questions
 - [x] The paired phone uses the same path
 
+- [x] Preserve static slide changes during inference and keep minimized targets selected
+- [x] Bind online indexing consent to the model and endpoint, including remote Ollama
+- [x] Authenticate local inference workers and pin new runtime and model downloads
+
 ## Previous: v2.8.0 · build 22
 
 Goal: less lag, fewer bytes on the wire, less code, faster checks, without losing a feature. Every claim is measured

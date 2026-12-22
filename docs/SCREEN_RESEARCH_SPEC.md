@@ -40,7 +40,7 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
 - Text the user typed is replaced only when the user closes the card. A failed search can be edited and sent again.
 - With Zero-Focus on, the query is shown as text, with a button to edit it.
 - An answer counts as sourced only when its text carries at least one valid `http(s)` citation. Search results that the
-  answer does not cite do not count. Otherwise it is labelled as having no sources. Links show their real host, and a link
+  answer does not cite do not count. A manual answer without citations is labelled as having no sources. Automatic answers without citations are discarded. Links show their real host, and a link
   inside an answer opens only if it is a web page.
 - Automatic work is skipped when: the slide is no longer current, the model gave no research reason, the query repeats,
   the query contains personal data, the query or the screen contains a password or key, the query looks like an
@@ -54,7 +54,8 @@ query. Meeting Me already detects slide changes better, so this work adds a safe
 - With "follow the panel", moving the panel to another display changes the target.
 - When the slide changes, an automatic suggestion, search or result stays and is labelled as from the previous slide.
   The phone shows the same label on the insight.
-- The first start watches the front window; opening the menu chooses nothing. When a chosen window closes, watching stops until the user picks another.
+- The watcher keeps the last dirty frame received while busy. The next free heartbeat checks it against the completed baseline and respects the cooldown and rate limit. Pausing or stopping the stream marks the previous insight stale. A one-off analysis describes the moment of capture.
+- A minimized window stays selected. The first start watches the front window; opening the menu chooses nothing. When a chosen window closes, watching stops until the user picks another.
 - Analyze Now captures a new frame unless Screen Watch is streaming the current one.
 - **Open questions**: suggested questions stay until asked, dismissed or answered later in the presentation. The panel
   shows the newest three and can show all; the newest ten are checked against each new slide. The

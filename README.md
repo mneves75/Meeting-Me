@@ -4,9 +4,9 @@
 
 **Screen sharing.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
 
-**v2.9.0 · PT-BR.** Pesquisa na web a partir da tela, com fontes. A pesquisa mostra o texto exato e o destino antes de enviar, e só esse texto sai do Mac: nunca a transcrição, a imagem ou as respostas anteriores. O modo automático vem desligado e pode só sugerir, consultar documentos locais ou pesquisar com um provedor escolhido. A análise de um slide anterior passa a ter esse aviso. Detalhes em [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
+**v2.9.0 · PT-BR.** Pesquisa na web a partir da tela, com fontes. Na pesquisa manual, confira o texto e o destino antes de enviar. A pesquisa envia a consulta, o idioma e instruções fixas. A análise inicial do slide é separada e pode enviar a imagem e trechos da reunião. O modo automático vem desligado e pode só sugerir, consultar documentos locais ou pesquisar com um provedor escolhido. A análise de um slide anterior passa a ter esse aviso. Detalhes em [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
 
-**v2.9.0 · EN.** Web research from the screen, with sources. The app shows the exact text and its destination before sending, and only that text leaves the Mac: never the transcript, the image or earlier answers. The automatic mode is off by default and can only suggest, look in local documents, or search with one chosen provider. An analysis of an earlier slide now says so. Details in [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
+**v2.9.0 · EN.** Web research from the screen, with sources. Manual research shows the query and destination before sending. Research sends the query, language and fixed instructions. The separate slide analysis can send an image and meeting excerpts. The automatic mode is off by default and can only suggest, look in local documents, or search with one chosen provider. An analysis of an earlier slide now says so. Details in [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
 
 **v2.8.0 · PT-BR.** O Companion no celular recebe só o que mudou, em fluxo comprimido, e a página não se move quando chega texto novo. Legendas longas e controles respondem mais rápido. O app continua oculto quando uma reunião termina de iniciar, e a observação de tela volta ao reabrir a janela principal. Medições em [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md).
 
@@ -15,6 +15,10 @@
 **Aparência · PT-BR.** Em 0%, o fundo e a borda desaparecem nos painéis de reunião, legendas e chat. Reduzir Transparência mantém o fundo opaco. Ocultar o ícone do Dock no modo discreto vale para todas as janelas. O macOS controla a lista de Forçar Encerrar.
 
 **Appearance · EN.** At 0%, meeting, caption and chat panels have a clear background and no border. Reduce Transparency keeps the background opaque. The Stealth Dock preference applies across all windows. macOS controls the Force Quit list.
+
+**Indexação online.** Confirme o destino de cada projeto e das reuniões passadas, inclusive em índices antigos e no Ollama remoto. Se o endereço mudar, o app pede nova confirmação.
+
+**[v2.9.0](SECURITY.md)** · Before online indexing, confirm the destination for each project and for past meetings. This also applies to remote Ollama and older indexes. A new address requires fresh approval. Automatic web research is off by default.
 
 ## Floating Chat / Chat flutuante (v2.9.0 · build 23)
 

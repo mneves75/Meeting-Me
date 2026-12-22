@@ -25,6 +25,8 @@ Traduction locale quasi-humaine · Transcription GPU en direct · Micro-RAG loca
 
 </div>
 
+**[v2.9.0](SECURITY.md)** · Avant toute indexation en ligne, confirmez la destination de chaque projet et des réunions passées. Cela inclut Ollama à distance et les anciens index. Confirmez de nouveau si l’adresse change. La recherche web automatique est désactivée par défaut.
+
 ## Chat flottant · v2.9.0 (build 23)
 
 Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Le modèle par défaut est **Codex App Server · `gpt-6.3-astra` · `medium`** (nécessite Codex 0.179 ou une version ultérieure) ; le sélecteur en bas bascule vers toute route activée dans **Réglages → Modèles** (CLI local, Ollama/point de terminaison compatible OpenAI, OpenAI, Anthropic, Gemini, etc.). Saisissez ou collez du texte et **jusqu’à 4 images** avec **⌘V** (chacune devient un JPEG jusqu’à 1600 px), vérifiez les vignettes puis envoyez avec **⌘↩**. Les raccourcis **Expliquer le concept**, **Résumer la diapositive** et **Traduire en PT-BR** remplissent le prompt. Le bouton de repli transforme le panneau en barre compacte sur une ligne ; elle s’étend automatiquement pendant le streaming de la réponse puis se replie à la fin.
