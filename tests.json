@@ -63,7 +63,7 @@
       "category": "review",
       "status": "fixed-not-rereviewed",
       "command": "Fresh-context review",
-      "evidence": "Round two said hold, with nine findings. All nine were fixed in 1005c09, 044ab5c, 154bec4 and 1122ebb. No reviewer has read those fixes yet, so the security gate covers them.",
+      "evidence": "Round two said hold, with nine findings. All nine were fixed in 1005c09, 044ab5c, 154bec4 and 1122ebb. There was no third review round. The security gate reads those fixes closely.",
       "updatedAt": "2026-12-22T11:20:00-03:00"
     },
     {
