@@ -1210,6 +1210,18 @@ final class LiveScreenAndCLITests: XCTestCase {
         } catch { XCTAssertEqual((error as? URLError)?.code, .badURL) }
     }
 
+    /// Sessions under test feed their own frames. Test processes share one identity, so asking macOS for real ones
+    /// cuts off the capture of another process, which then never gets an answer.
+    @MainActor func testWatcherNeverStreamsThisScreenDuringTests() async throws {
+        var settings = Settings()
+        settings.screenWatch.targetKind = .display
+        let watcher = ScreenWatcher()
+        try await watcher.start(
+            settings: settings, targetWindowID: nil, region: nil, fallbackDisplayID: CGMainDisplayID(),
+            onFrame: { _ in }, onStatus: { phase, _ in XCTFail("Started a real stream: \(phase)") })
+        await watcher.stop()
+    }
+
     @MainActor func testRegressionTurningOffAutoPauseResumesAtOnce() {
         let session = Session()
         session.settings.routes = [ModelRoute(provider: .openai, model: "gpt-4o", enabled: true)]

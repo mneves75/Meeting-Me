@@ -145,6 +145,8 @@ struct CapturedScreenFrame: @unchecked Sendable {
         onStatus: @escaping StatusHandler
     ) async throws {
         await stop()
+        // Tests feed their own frames. A capture opened here would cut off the one in another test process.
+        guard !Store.underTest else { return }
         let token = UUID()
         startToken = token
         frameGate.reset()

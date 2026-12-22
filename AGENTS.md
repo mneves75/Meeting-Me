@@ -17,6 +17,8 @@ Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (no
 
 Tests never touch the user's files: `Store` uses a temporary folder whenever XCTest is loaded (`testStorageNeverTouchesTheUsersDocuments`). Until v2.7.1 every test run overwrote the real settings. Keep that guard working in optimized builds too.
 
+Tests never watch the user's screen either: `ScreenWatcher.start` returns at once under XCTest (`testWatcherNeverStreamsThisScreenDuringTests`). Test processes share one identity, and macOS lets each cut off the captures of the others. A test that needs a real capture must hold the lock from `testWindowCaptureProducesJPEG`.
+
 ## Floating Chat and distribution (v2.9.0)
 
 - `Chat.swift` owns an in-memory conversation separate from meeting storage. Attachment slots preserve paste/capture order, hold pending captures until completion, block sends while pending, and cancel on `clear()`. `ChatContext.swift` builds explicit untrusted RAG/transcript reference JSON and prompt presets. `ChatPanel.swift` + `ChatContextViews.swift` host the paste-aware AppKit editor, multi-provider route picker, manual region/window/RAG/transcript opt-ins with visible badges, up to 4 images per message, and the compact single-row bar (recording/stop and active RAG/transcript indicators stay visible) that expands only while a reply streams in. Preserve explicit submission, per-message context opt-in (cleared after success), cancellation, background-only opacity and the focus distinction from the meeting overlay. Never attach meeting data automatically.

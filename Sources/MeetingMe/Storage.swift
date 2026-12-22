@@ -3,6 +3,9 @@ import PDFKit
 import Security
 
 enum Store {
+    /// Unit tests build live sessions. Not DEBUG-only: optimized test builds must not reach the user's meetings or
+    /// screen either.
+    static let underTest = NSClassFromString("XCTestCase") != nil
     static let root: URL = {
         #if DEBUG
             if AudioCheck.enabled { return AudioCheck.scratch }
@@ -10,9 +13,7 @@ enum Store {
                 return URL(fileURLWithPath: dir).appendingPathComponent("sandbox")
             }
         #endif
-        // Unit tests build live sessions, which persist on every change. Not DEBUG-only: optimized test
-        // builds must not reach the user's meetings either.
-        if NSClassFromString("XCTestCase") != nil {
+        if underTest {
             atexit { try? FileManager.default.removeItem(at: Store.root) }
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("meeting-me-tests-\(getpid())", isDirectory: true)

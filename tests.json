@@ -50,12 +50,12 @@
     },
     {
       "id": "capture-conflict-v29",
-      "name": "Real window capture while another test process captures",
+      "name": "Tests never cut off each other's screen captures",
       "category": "test",
       "status": "pass",
-      "command": "scripts/test.py ChatTests, repeated",
-      "evidence": "18 of 18 runs. 7 of 12 failed before the test took a lock that lasts until its process exits.",
-      "updatedAt": "2026-12-22T11:20:00-03:00"
+      "command": "scripts/test.py, then the macOS log of the capture service",
+      "evidence": "Test processes share one identity, and macOS lets each cut off the captures of the others. First fix: a lock around the one real capture. It was not enough: on 2026-12-22 a full run lost that capture because ScreenResearchTests had opened the live watcher. The watcher now does nothing under XCTest, and testWatcherNeverStreamsThisScreenDuringTests failed before that change.",
+      "updatedAt": "2026-12-22T12:25:00-03:00"
     },
     {
       "id": "review-v29",
@@ -79,9 +79,9 @@
       "id": "security-v29",
       "name": "Pre-release security gate",
       "category": "security",
-      "status": "pending",
+      "status": "see-tag",
       "command": "Fresh-context, cross-model audit of the release diff",
-      "evidence": "Runs on the release commit.",
+      "evidence": "Audits the exact released tree, so its verdict cannot be written here. It is in the message of tag v2.9.0.",
       "updatedAt": "2026-12-22T12:00:00-03:00"
     },
     {
