@@ -17,7 +17,8 @@ var targets: [Target] = [
         swiftSettings: [.swiftLanguageMode(.v5)]),
     .executableTarget(
         name: "MeetingMe", dependencies: appDeps,
-        swiftSettings: [.swiftLanguageMode(.v5)]),
+        // No code reads this flag. When it changes, an incremental build compiles `canImport(MeetingMeAEC3)` again.
+        swiftSettings: [.swiftLanguageMode(.v5)] + (hasAEC3 ? [.define("MEETINGME_AEC3")] : [])),
     .testTarget(name: "MeetingMeTests", dependencies: ["MeetingMe"], swiftSettings: [.swiftLanguageMode(.v5)]),
     .testTarget(name: "MeetingMeRAGTests", dependencies: ["MeetingMeRAG"], swiftSettings: [.swiftLanguageMode(.v5)]),
 ]

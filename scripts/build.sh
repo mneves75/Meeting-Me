@@ -5,7 +5,8 @@ mode=${CONFIGURATION:-release}
 if [[ ! -f Vendor/AEC3/MeetingMeAEC3.xcframework/Info.plist ]] && command -v cargo >/dev/null 2>&1; then
   scripts/build-aec3.sh
 fi
-swift build -c "$mode" -j 6 --product MeetingMe
+# SwiftPM may reuse a cached Package.swift that predates Vendor/AEC3 and leave the echo canceller out.
+swift build -c "$mode" -j 6 --manifest-cache none --product MeetingMe
 bin=$(swift build -c "$mode" --show-bin-path)
 target="$PWD/dist/Meeting Me.app"
 mkdir -p "$PWD/dist"

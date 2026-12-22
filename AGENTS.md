@@ -13,7 +13,7 @@ Use `./init.sh`:
 - `./init.sh --build`: models, tests, then `scripts/build.sh` (Release `.app` at `dist/Meeting Me.app`, optional WebRTC AEC3 build if `cargo` is installed, strict `codesign --verify`).
 - `./init.sh --clean`: run `swift package clean` and clean `Vendor/AEC3/target` (if present) and `Native/aec3/target`.
 
-Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (not `Native/aec3/target`).
+Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (not `Native/aec3/target`). If a build ran before the framework existed, later builds could silently leave out the echo canceller: SwiftPM caches `Package.swift`, and an incremental build does not check `canImport` again. The scripts pass `--manifest-cache none` and `Package.swift` sets a flag to prevent that. Before a release, `testEchoCancellerSuppressesDelayedEchoAndPreservesNearEndSpeech` must pass, not skip.
 
 Tests never touch the user's files: `Store` uses a temporary folder whenever XCTest is loaded (`testStorageNeverTouchesTheUsersDocuments`). Until v2.7.1 every test run overwrote the real settings. Keep that guard working in optimized builds too.
 
