@@ -9,9 +9,9 @@ struct RegionCapture {
 enum ScreenShot {
     static let follow = UInt32.max
 
-    /// ScreenCaptureKit sometimes loses a request and never answers, even after cancellation. Without a limit the
-    /// chat could not send again and Analyze Now would stay busy. A late answer is ignored: the caller already has
-    /// its error.
+    /// ScreenCaptureKit can lose a request and never answer, even after cancellation: it happens while two
+    /// processes with one identity use it, such as two copies of the app. Without a limit the chat could not send
+    /// again and Analyze Now would stay busy. A late answer is ignored: the caller already has its error.
     static func answered<T: Sendable>(
         within limit: Duration = .seconds(10), _ request: @escaping @Sendable () async throws -> T
     ) async throws -> T {

@@ -523,12 +523,12 @@ import XCTest
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         try await Task.sleep(for: .milliseconds(250))
-        // macOS sometimes loses a request. The app reports it after 10 seconds and the user tries again.
-        var data: Data?
-        for _ in 0..<3 where data == nil {
-            data = try? await ScreenShot.captureWindow(CGWindowID(window.windowNumber), settings: Settings())
-        }
-        let image = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(data)))
+        // Processes with one identity lose each other's captures until one has exited, and another checkout may be
+        // testing too. So the lock is never closed: it lasts until this process ends.
+        let lock = open(NSTemporaryDirectory() + "meeting-me-capture.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        XCTAssertEqual(flock(lock, LOCK_EX), 0)
+        let data = try await ScreenShot.captureWindow(CGWindowID(window.windowNumber), settings: Settings())
+        let image = try XCTUnwrap(NSBitmapImageRep(data: data))
         XCTAssertGreaterThan(image.pixelsWide, 100)
         XCTAssertGreaterThan(image.pixelsHigh, 80)
     }

@@ -61,7 +61,9 @@
         private static func perform(_ command: CompanionCommand, _ server: RemoteCompanionServer) -> CompanionDispatchResult {
             switch command {
             case .ask(let payload): stream(payload.question, server)
-            case .research(let query, _): research(query, server)
+            case .research(let query, let target):
+                guard target == state.researchTarget else { return .conflict("target_changed") }
+                research(query, server)
             case .dismissConcept(let id): state.concepts.removeAll { $0.id == id }
             case .dismissScreenInsight: state.screenInsight = nil
             case .action(let action):
