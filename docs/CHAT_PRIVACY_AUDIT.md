@@ -32,10 +32,10 @@ Uma confirmação tardia já podia gerar uma interrupção na versão anterior. 
 Use um Mac com sessão gráfica e Xcode compatível. Crie um diretório vazio exclusivo e defina a variável de ambiente `MEETING_ME_PREVIEW` com seu caminho absoluto. O código de depuração usa a subpasta `sandbox` para as preferências e reuniões. Não use uma pasta com dados pessoais.
 
 ```sh
-MEETING_ME_CHAT_PREVIEW="$MEETING_ME_PREVIEW/chat.png" swift test --filter ChatTests
-swift test --filter 'LiveScreenAndCLITests.test.*Codex'
+MEETING_ME_CHAT_PREVIEW="$MEETING_ME_PREVIEW/chat.png" scripts/test.py ChatTests
+scripts/test.py LiveScreenAndCLITests
 MEETING_ME_CHAT_LIVE=1 swift test --filter ChatTests/testLiveChatWhenEnabled
-swift test
+scripts/test.py
 ./init.sh --tla
 ```
 
