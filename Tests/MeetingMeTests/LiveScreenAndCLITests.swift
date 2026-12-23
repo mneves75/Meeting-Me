@@ -272,7 +272,8 @@ final class LiveScreenAndCLITests: XCTestCase {
                 elif m == "turn/start":
                     pathlib.Path(__file__).with_suffix("." + kind).touch()
                     send({"id": rid, "result": {"turn": {"id": "u"}}})
-                    send({"method": "item/started", "params": {**ids, "item": {"type": kind}}})
+                    item = {} if kind == "untyped" else {"type": kind}
+                    send({"method": "item/started", "params": {**ids, "item": item}})
                     send({"method": "item/agentMessage/delta", "params": {**ids, "delta": "text"}})
                     send({"method": "turn/completed", "params": {**ids, "turn": {"id": "u", "status": "completed"}}})
                 elif rid is not None:
@@ -280,7 +281,9 @@ final class LiveScreenAndCLITests: XCTestCase {
             """
         )
         // "reasoning" shows that the same server answers when it uses no tool.
-        for kind in ["reasoning", "unconfirmed", "commandExecution", "mcpToolCall", "fileChange", "webSearch", "new"] {
+        for kind in [
+            "reasoning", "unconfirmed", "commandExecution", "mcpToolCall", "fileChange", "webSearch", "new", "untyped",
+        ] {
             let client = CodexAppServerClient { _ in
                 (
                     CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path, kind], environment: [:]),
