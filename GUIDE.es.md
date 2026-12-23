@@ -2,9 +2,9 @@
 
 [简体中文](GUIDE.md) · [English](GUIDE.en.md) · [Français](GUIDE.fr.md) · Español · [← Volver al README](README.es.md)
 
-**[v2.9.0](SECURITY.md)** · Antes de indexar en línea, confirma el destino de cada proyecto y de las reuniones anteriores. Esto incluye Ollama remoto y los índices antiguos. Si cambia la dirección, vuelve a confirmar. La búsqueda web automática está desactivada de forma predeterminada.
+**[v2.9.1](SECURITY.md)** · Antes de indexar en línea, confirma el destino de cada proyecto y de las reuniones anteriores. Esto incluye Ollama remoto y los índices antiguos. Si cambia la dirección, vuelve a confirmar. La búsqueda web automática está desactivada de forma predeterminada.
 
-## Chat flotante · v2.9.0 (build 23)
+## Chat flotante · v2.9.1 (build 24)
 
 Abre **Chat flotante** en la barra lateral o el menú de Meeting Me. El modelo predeterminado es **Codex App Server · `gpt-6.3-astra` · `medium`** (requiere Codex 0.179 o posterior); el selector inferior cambia a cualquier ruta habilitada en **Ajustes → Modelos** (CLI local, Ollama/endpoint compatible con OpenAI, OpenAI, Anthropic, Gemini, etc.). Escribe o pega texto y **hasta 4 imágenes** con **⌘V** (cada una se convierte en JPEG de hasta 1600 px), revisa las miniaturas y envía con **⌘↩**. Los botones **Explicar concepto**, **Resumir diapositiva** y **Traducir a PT-BR** rellenan el prompt. El botón de plegar convierte el panel en una barra compacta de una fila; se expande automáticamente mientras llega la respuesta en streaming y vuelve a plegarse al terminar.
 
@@ -113,7 +113,7 @@ En **Ajustes → General → Actualizaciones**, comprueba las últimas versiones
 <a id="mlx-uv-troubleshooting"></a>
 ## Solución de problemas de `uv` para transcripción local MLX
 
-Para mantener la app ligera, Meeting Me no incluye `uv`. Al descargar un modelo MLX, descarga `uv` bajo demanda desde GitHub (`astral-sh/uv`) con verificación SHA-256 en `~/Meeting Me/Runtime/bin/uv`. Si falla por red o proxy, instálalo manualmente y vuelve a intentar:
+Para mantener la app ligera, Meeting Me no incluye `uv`. Al descargar un modelo MLX, descarga `uv` bajo demanda desde GitHub (`astral-sh/uv`) con verificación SHA-256 en `~/Meeting Me/Runtime/bin/uv`. Después compara cada paquete de Python con la lista SHA-256 incluida en la app y se detiene si alguno no coincide. Si falla por red o proxy, instálalo manualmente y vuelve a intentar:
 
 ```sh
 curl -LsSf https://astral.sh/uv/install.sh | sh

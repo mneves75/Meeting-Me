@@ -19,7 +19,7 @@ Tests never touch the user's files: `Store` uses a temporary folder whenever XCT
 
 Tests never use the user's screen either: under XCTest the live stream, the window list and the display capture do nothing (`testWatcherNeverUsesThisScreenDuringTests`). Test processes share one identity, and macOS lets each cut off the captures of the others, even by only listing the windows. A test that needs a real capture must hold the lock from `testWindowCaptureProducesJPEG`.
 
-## Floating Chat and distribution (v2.9.0)
+## Floating Chat and distribution (v2.9.1)
 
 - `Chat.swift` owns an in-memory conversation separate from meeting storage. Attachment slots preserve paste/capture order, hold pending captures until completion, block sends while pending, and cancel on `clear()`. `ChatContext.swift` builds explicit untrusted RAG/transcript reference JSON and prompt presets. `ChatPanel.swift` + `ChatContextViews.swift` host the paste-aware AppKit editor, multi-provider route picker, manual region/window/RAG/transcript opt-ins with visible badges, up to 4 images per message, and the compact single-row bar (recording/stop and active RAG/transcript indicators stay visible) that expands only while a reply streams in. Preserve explicit submission, per-message context opt-in (cleared after success), cancellation, background-only opacity and the focus distinction from the meeting overlay. Never attach meeting data automatically.
 - Transcript consent is bound to the meeting UUID and rejected if the meeting changes. Chat's window picker uses its own `ScreenWatcher.listWindows()` list and never mutates Screen Watch selections. Chat RAG is restricted to Local GGUF embeddings via the built-in loopback llama-server and built-in reranking; it rejects online embeddings and arbitrary Ollama endpoints before retrieval. `ScreenShot.captureWindow` captures a manually selected window via `SCContentFilter(desktopIndependentWindow:)`. `RAGCoordinator.retrieveForChat` scopes one indexed project. `Windows.pickChatRegion` reuses the existing manual region picker. `Prompt`/`Models.run`/`CodexAppServerClient`/`PiRPCClient` carry multi-image arrays; Codex temp images retain `0600` inside the isolated sandbox and are deleted in `defer`.
@@ -51,7 +51,8 @@ Tests never use the user's screen either: under XCTest the live stream, the wind
 - `Sources/MeetingMe/MeetingPhase.swift`: The meeting is `idle`, `preparing`, `opening`, `running` or `closing`. `recording`, `preview`, `changing` and `active` derive from it, and an illegal move traps in debug builds (`MeetingLifecycle.tla`).
 - `Sources/MeetingMe/Meters.swift`: Audio levels and the clock. They change ten times a second, so they stay out of `Session`: publishing them there redraws every window.
 - `Sources/MeetingMe/Network.swift`: HTTP & CLI model dispatch (`Models.list`, `Models.run`, `Models.answer` with `onDelta`, `onReset`, `URLError.cancelled` + pre-return `Task.checkCancellation()`).
-- `Sources/MeetingMe/ProviderSettings.swift`, `Preferences.swift`, `Panels.swift`, `Overlay.swift`, `Shortcuts.swift`, `Updater.swift`.
+- `Sources/MeetingMe/ProviderSettings.swift`, `Preferences.swift`, `Panels.swift`, `Overlay.swift`, `Shortcuts.swift`, `Updater.swift`. A button that deletes a saved key asks first (`confirmsKeyRemoval`).
+- `Resources/mlx-requirements.txt`: every Python package of the MLX speech models with its SHA-256. `scripts/install-mlx.sh` installs nothing else. Renew the file only with the command in its first lines.
 - `Tests/MeetingMeTests/PresentationStealthTests.swift`, `Tests/MeetingMeTests/LiveScreenAndCLITests.swift`, `InvariantPropertyTests.swift`, `CompanionTests.swift`, `PanelWindowTests.swift`, `BenchmarkTests.swift`: unit, AppKit, CLI contract and security, Vision replay, seeded property tests, `everystate conform` traces, the companion over real sockets, and random walks over real windows.
 - `docs/PRESENTATION_MODE_SPEC.md`, `docs/LIVE_SCREEN_CLI_SPEC.md`: specs. `docs/HILLCLIMB_V28_REPORT.md`: current measurements and the companion layout-shift list. `docs/HILLCLIMB_V25_REPORT.md`: history.
 
@@ -77,6 +78,7 @@ Tests never use the user's screen either: under XCTest the live stream, the wind
 5. **Settings compatibility:** Read saved settings only with `Settings.decode`. It overlays the file on the defaults at any depth, so a new field needs a default value and nothing else. Renaming or removing a stored name loses what the user saved. A field it cannot read returns to its default alone, and `Session` copies the old file to `settings-unreadable.json` before anything can replace it.
 6. **Online indexing needs consent:** Ask for each project (even when empty) and for past meetings before indexing through an online service or remote Ollama. Require the saved endpoint in the model's index. File existence alone grants nothing. Quiet sync never prompts. All three local llama-server clients must use the host's process key.
 7. **Privacy defaults:** `autoCheckUpdates` defaults to `false`; `piStrictPrivacyBlockNonZDR` defaults to `false` (all models visible with `non-ZDR` badge); no Dock icon spoofing (`Activity Monitor` / `Finder`).
+8. **NVIDIA key:** NVIDIA Riva can run at any address, but the key goes only to HTTPS addresses at `nvidia.com` (`Recognition.rivaHeaders`).
 
 ## Conventions
 
