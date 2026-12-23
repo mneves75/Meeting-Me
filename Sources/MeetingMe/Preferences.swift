@@ -1297,6 +1297,7 @@ struct Accounts: View {
     @ObservedObject var s: Session
     @State private var projects = [Int: String]()
     @State private var message = ""
+    @State private var removing: Int?
     func refresh() { for slot in 0...1 { projects[slot] = try? GoogleAuth.project(slot) } }
     var body: some View {
         let l = s.lang
@@ -1314,12 +1315,17 @@ struct Accounts: View {
                 Text(projects[slot] ?? tr("未导入", en: "Not imported", fr: "Non importé", es: "No importado", pt: "Não importada", in: l)).lineLimit(1)
                 Spacer()
                 Button(tr("导入 JSON", en: "Import JSON", fr: "Importer JSON", es: "Importar JSON", pt: "Importar JSON", in: l)) { importAccount(slot) }
-                Button(tr("移除", en: "Remove", fr: "Retirer", es: "Quitar", pt: "Remover", in: l)) {
-                    do {
-                        try Vault.put(GoogleAuth.slots[slot], ""); refresh()
-                        Task { await GoogleAuth.shared.reset() }
-                    } catch { message = error.localizedDescription }
-                }.disabled(projects[slot] == nil)
+                Button(tr("移除", en: "Remove", fr: "Retirer", es: "Quitar", pt: "Remover", in: l)) { removing = slot }
+                    .disabled(projects[slot] == nil)
+                    .confirmsKeyRemoval(
+                        "Google " + String(slot + 1),
+                        isPresented: Binding(get: { removing == slot }, set: { if !$0 { removing = nil } }), lang: l
+                    ) {
+                        do {
+                            try Vault.put(GoogleAuth.slots[slot], ""); refresh()
+                            Task { await GoogleAuth.shared.reset() }
+                        } catch { message = error.localizedDescription }
+                    }
             }.disabled(s.active)
         }
         if !message.isEmpty { Text(message).font(.callout) }

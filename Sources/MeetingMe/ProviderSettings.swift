@@ -1229,6 +1229,7 @@ private struct ConfiguredSecretRow: View {
     let lang: AppLanguage
     let onEdit: () -> Void
     let onClear: () -> Void
+    @State private var confirming = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1258,16 +1259,42 @@ private struct ConfiguredSecretRow: View {
             Button(tr("编辑", en: "Edit", fr: "Modifier", es: "Editar", pt: "Editar", in: lang), action: onEdit)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-            Button(action: onClear) {
+            Button {
+                if keySaved { confirming = true } else { onClear() }
+            } label: {
                 Image(systemName: "trash").foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
             .help(tr("清除", en: "Clear", fr: "Effacer", es: "Borrar", pt: "Limpar", in: lang))
+            .confirmsKeyRemoval(title, isPresented: $confirming, lang: lang, remove: onClear)
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 10)
         .background(Color.jade.opacity(0.035), in: RoundedRectangle(cornerRadius: 11))
         .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.jade.opacity(0.22), lineWidth: 1))
+    }
+}
+
+extension View {
+    /// A deleted key cannot be restored, and most services show a key only once.
+    func confirmsKeyRemoval(
+        _ name: String, isPresented: Binding<Bool>, lang l: AppLanguage, remove: @escaping () -> Void
+    ) -> some View {
+        alert(
+            tr("移除「\(name)」的密钥？", en: "Remove the “\(name)” key?", fr: "Retirer la clé « \(name) » ?", es: "¿Quitar la clave «\(name)»?", pt: "Remover a chave “\(name)”?", in: l),
+            isPresented: isPresented
+        ) {
+            Button(tr("移除", en: "Remove", fr: "Retirer", es: "Quitar", pt: "Remover", in: l), role: .destructive, action: remove)
+            Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l), role: .cancel) {}
+        } message: {
+            Text(tr(
+                "密钥将从钥匙串中删除，无法恢复。再次使用该服务时需要重新粘贴密钥。",
+                en: "The key is deleted from the Keychain and cannot be restored. To use the service again, you will need to paste the key again.",
+                fr: "La clé est supprimée du Trousseau et ne peut pas être restaurée. Pour réutiliser le service, il faudra la coller à nouveau.",
+                es: "La clave se borra del Llavero y no se puede recuperar. Para volver a usar el servicio, tendrás que pegarla otra vez.",
+                pt: "A chave será apagada das Chaves do macOS e não poderá ser recuperada. Para usar o serviço de novo, será preciso colar a chave outra vez.",
+                in: l))
+        }
     }
 }
 
@@ -1285,6 +1312,7 @@ struct SecretEditorSheet: View {
     @State private var checking = false
     @State private var feedback = ""
     @State private var isError = false
+    @State private var confirming = false
 
     private var provider: Provider? {
         if case .provider(let p) = target { return p }
@@ -1400,9 +1428,10 @@ struct SecretEditorSheet: View {
             HStack {
                 if saved {
                     Button(tr("清除密钥", en: "Clear Key", fr: "Effacer", es: "Borrar clave", pt: "Apagar chave", in: l), role: .destructive) {
-                        clear()
+                        confirming = true
                     }
                     .disabled(checking)
+                    .confirmsKeyRemoval(target.title(in: l), isPresented: $confirming, lang: l, remove: clear)
                 }
                 Spacer()
                 Button(tr("关闭", en: "Close", fr: "Fermer", es: "Cerrar", pt: "Fechar", in: l)) {
