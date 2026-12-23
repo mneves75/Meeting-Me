@@ -978,6 +978,16 @@ struct CompanionSettingsSection: View {
                 isOn: $s.settings.remoteCompanionBindLAN
             )
             .disabled(!s.settings.remoteCompanionEnabled)
+            if s.settings.remoteCompanionEnabled, s.settings.remoteCompanionBindLAN {
+                Text(tr(
+                    "局域网连接未加密：同一网络中的其他人可能读到转录内容。请只在可信网络或手机热点上使用。",
+                    en: "The connection over the local network is not encrypted: other people on it could read the transcript. Use a network you trust or your phone's hotspot.",
+                    fr: "La connexion sur le réseau local n'est pas chiffrée : d'autres personnes sur ce réseau pourraient lire la transcription. Utilise un réseau de confiance ou le partage de connexion de ton téléphone.",
+                    es: "La conexión en la red local no está cifrada: otras personas de la red podrían leer la transcripción. Usa una red de confianza o el punto de acceso de tu móvil.",
+                    pt: "A conexão pela rede local não é criptografada: outras pessoas na mesma rede poderiam ler a transcrição. Use uma rede de confiança ou o hotspot do celular.",
+                    in: l))
+                    .font(.caption).foregroundStyle(.orange)
+            }
             Stepper(
                 tr("端口 \(Int(s.settings.remoteCompanionPort))", en: "Port \(Int(s.settings.remoteCompanionPort))", fr: "Port \(Int(s.settings.remoteCompanionPort))", es: "Puerto \(Int(s.settings.remoteCompanionPort))", pt: "Porta \(Int(s.settings.remoteCompanionPort))", in: l),
                 value: Binding(
@@ -1023,6 +1033,9 @@ struct CompanionSettingsSection: View {
                             ) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(pairingURL, forType: .string)
+                                // The link opens the session. Clipboard managers leave text marked like this out of
+                                // their history (nspasteboard.org).
+                                NSPasteboard.general.setString("", forType: .init("org.nspasteboard.ConcealedType"))
                                 copied = true
                                 Task {
                                     try? await Task.sleep(for: .seconds(1.5))
