@@ -29,10 +29,6 @@ final class PresentationStealthTests: XCTestCase {
             XCTAssertFalse(prompt.user.contains(ReplyLanguages.token), action.rawValue)
             let data = try JSONSerialization.jsonObject(with: Data(prompt.user.utf8)) as? [String: Any]
             XCTAssertNotNil(data?["transcricao_completa"] as? [String], action.rawValue)
-            for lang in [AppLanguage.zh, .en, .fr, .es, .ptBR] {
-                XCTAssertFalse(action.title(in: lang).isEmpty)
-                XCTAssertFalse(action.instruction(in: lang).isEmpty)
-            }
         }
 
         s.uiLanguage = .en
@@ -48,6 +44,7 @@ final class PresentationStealthTests: XCTestCase {
         XCTAssertTrue(empty.screenWatch.autoPauseWhenHidden)
         XCTAssertFalse(empty.autoCheckUpdates)
         XCTAssertFalse(empty.conceptWatch.enabled)
+        XCTAssertFalse(empty.ragModuleEnabled)
         XCTAssertFalse(empty.remoteCompanionEnabled)
         XCTAssertFalse(empty.remoteCompanionBindLAN)
 

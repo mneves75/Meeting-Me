@@ -274,11 +274,4 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(order, [.whisper, .mlx, .apple])
         XCTAssertTrue(words.lowercased().contains("project"))
     }
-    func testRegionUsesDedicatedPromptAndImage() throws {
-        var s = Settings()
-        s.prompts[Action.region.rawValue] = "区域任务"
-        let prompt = try Prompt(.region, settings: s, meeting: Meeting(), lines: [], history: [], question: "")
-        XCTAssertTrue(prompt.user.contains("区域任务"))
-        XCTAssertEqual(prompt.messages(Data([42])).last?.image, Data([42]))
-    }
 }

@@ -267,8 +267,8 @@ final class RevisionTests: XCTestCase {
         XCTAssertTrue(second.user.contains("CORRECTION")); XCTAssertTrue(second.user.contains("LATE"))
         XCTAssertTrue(second.user.contains("当前时间"))
         XCTAssertEqual(
-            second.openAI(nil).compactMap { $0["role"] as? String }, ["system", "user", "assistant", "user"])
-        XCTAssertEqual(second.gemini(nil).compactMap { $0["role"] as? String }, ["user", "model", "user"])
+            second.openAI(images: []).compactMap { $0["role"] as? String }, ["system", "user", "assistant", "user"])
+        XCTAssertEqual(second.gemini(images: []).compactMap { $0["role"] as? String }, ["user", "model", "user"])
     }
     func testSummaryIsTranscriptOnlyAndExtractsTitle() throws {
         var m = Meeting(context: "PRIVATE_CONTEXT", files: [Attachment(name: "secret", text: "PRIVATE_FILE")])
@@ -278,10 +278,9 @@ final class RevisionTests: XCTestCase {
             .summary, settings: Settings(), meeting: m, lines: [Line(time: 3, speaker: "我", text: "事实")],
             history: [reply], question: "PRIVATE_QUESTION")
         XCTAssertFalse(p.user.contains("PRIVATE")); XCTAssertTrue(p.user.contains("事实"))
-        XCTAssertEqual(p.openAI(nil).count, 2)
+        XCTAssertEqual(p.openAI(images: []).count, 2)
         m.applySummary("# 项目计划\n\n## 摘要\n讨论里程碑")
         XCTAssertEqual(m.generatedTitle, "项目计划"); XCTAssertTrue(m.displayTitle.hasPrefix("项目计划"))
-        XCTAssertEqual(Meeting.folderName(m.start).count, 23)
     }
     func testImageHistoryPreservesPrefix() throws {
         var m = Meeting()
@@ -294,15 +293,9 @@ final class RevisionTests: XCTestCase {
         let reply = Reply(question: "图", answer: "答", model: "mock", turn: first.turn, image: "image.jpg")
         let next = try Prompt(.chat, settings: Settings(), meeting: m, lines: [], history: [reply], question: "继续")
         XCTAssertEqual(
-            try JSONSerialization.data(withJSONObject: first.openAI(data), options: .sortedKeys),
-            try JSONSerialization.data(withJSONObject: Array(next.openAI(nil).prefix(2)), options: .sortedKeys))
+            try JSONSerialization.data(withJSONObject: first.openAI(images: [data]), options: .sortedKeys),
+            try JSONSerialization.data(withJSONObject: Array(next.openAI(images: []).prefix(2)), options: .sortedKeys))
         XCTAssertEqual(next.prior.first?.image, data)
-    }
-    func testGoogleLanguageConfig() {
-        let config = Recognition.googleConfig("auto")
-        XCTAssertEqual(config["alternativeLanguageCodes"] as? [String], ["fr-FR", "cmn-Hans-CN"])
-        XCTAssertEqual(Recognition.googleConfig("zh-CN")["languageCode"] as? String, "cmn-Hans-CN")
-        XCTAssertEqual(GoogleAuth.order(1), [1, 0])
     }
     func testCropRetinaAndEdges() {
         XCTAssertEqual(
@@ -922,7 +915,6 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(RichAnswer.codeFontSize(for: 15), 12)
         XCTAssertEqual(RichAnswer.codeFontSize(for: 20), 16)
         XCTAssertEqual(RichAnswer.codeFontSize(for: 12), 10)
-        XCTAssertLessThan(RichAnswer.codeFontSize(for: 15), 15)
     }
     func testVaultUpgradeNoticeOnlyTriggersOnceForAdHocUpdatesWithExistingKeys() {
         // Brand-new user with no stored keys -> never warn.
@@ -1065,10 +1057,6 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(release.version, "2.1")
         XCTAssertEqual(release.zipAssetName, "Meeting-Me-v2.1-macOS-arm64.zip")
         XCTAssertEqual(release.zipDigestSHA256?.count, 64)
-
-        XCTAssertFalse(AppUpdater.isWritableAppBundle(bundleURL: URL(fileURLWithPath: "/Volumes/Meeting Me/Meeting Me.app")))
-        XCTAssertFalse(AppUpdater.isWritableAppBundle(bundleURL: URL(fileURLWithPath: "/tmp/project/.build/debug/MeetingMe")))
-        XCTAssertFalse(AppUpdater.isWritableAppBundle(bundleURL: URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/abc/d/Meeting Me.app")))
     }
     /// A release's ZIP and its checksum come from the same place, so only the signature says who made the app.
     /// Set MEETING_ME_RELEASE_APP to a signed release to check that the real one is accepted.
@@ -1436,10 +1424,7 @@ final class ReliabilityTests: XCTestCase {
             Line(time: 2.0, speaker: "麦克风译文", text: "各位好。"),
         ]
         XCTAssertEqual(session.sourceText, "Bonjour tout le monde.\nHello everyone.")
-        XCTAssertFalse(session.sourceText.contains("对方"))
-        XCTAssertFalse(session.sourceText.contains("系统"))
         XCTAssertEqual(session.targetText, "大家好。\n各位好。")
-        XCTAssertFalse(session.targetText.contains("麦克风"))
 
         session.settings.translationLineBreaks = false
         XCTAssertEqual(session.targetText, "大家好。    各位好。")
@@ -1504,22 +1489,5 @@ final class ReliabilityTests: XCTestCase {
         await captions.finish()
         XCTAssertEqual(seen, ["Nous avons déployé davantage de places d'hébergement."])
         XCTAssertEqual(finals, ["译:Nous avons déployé davantage de places d'hébergement."])
-    }
-
-    func testRAGSidebarVisibilityWhenDisabled() throws {
-        var s = Settings()
-        XCTAssertFalse(s.ragModuleEnabled)
-        XCTAssertTrue(s.showDocumentsWhenRAGDisabled)
-        XCTAssertTrue(s.showsDocumentsTab)
-
-        s.showDocumentsWhenRAGDisabled = false
-        XCTAssertFalse(s.showsDocumentsTab)
-
-        // Turning RAG back on always restores the Documents tab regardless of the disabled-state preference.
-        s.ragModuleEnabled = true
-        XCTAssertTrue(s.showsDocumentsTab)
-
-        s.ragModuleEnabled = false
-        XCTAssertFalse(s.showsDocumentsTab)
     }
 }

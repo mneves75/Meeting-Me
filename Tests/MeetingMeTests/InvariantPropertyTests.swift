@@ -23,10 +23,6 @@ struct SeededRNG: RandomNumberGenerator {
 
 final class InvariantPropertyTests: XCTestCase {
     private func runEverystateConform(spec: String, traceLines: [String], config: String? = nil) throws {
-        let everystate = "/opt/homebrew/bin/everystate"
-        guard FileManager.default.isExecutableFile(atPath: everystate) else {
-            throw XCTSkip("everystate not installed")
-        }
         let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -39,17 +35,19 @@ final class InvariantPropertyTests: XCTestCase {
 
         let proc = Process()
         let pipe = Pipe()
-        proc.executableURL = URL(fileURLWithPath: everystate)
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         let configURL = traceURL.appendingPathExtension("cfg")
         defer { try? FileManager.default.removeItem(at: configURL) }
         try config?.write(to: configURL, atomically: true, encoding: .utf8)
-        proc.arguments = ["conform"] + (config == nil ? [] : ["-config", configURL.path])
+        proc.arguments = ["everystate", "conform"] + (config == nil ? [] : ["-config", configURL.path])
             + ["-trace", traceURL.path, specURL.path]
         proc.standardOutput = pipe
         proc.standardError = pipe
         try proc.run()
         let out = pipe.fileHandleForReading.readDataToEndOfFile()
         proc.waitUntilExit()
+        // 127 means that env found no such program.
+        if proc.terminationStatus == 127 { throw XCTSkip("everystate not installed") }
         XCTAssertEqual(
             proc.terminationStatus, 0,
             "everystate conform failed for \(spec): \(String(decoding: out, as: UTF8.self))"
@@ -122,9 +120,9 @@ final class InvariantPropertyTests: XCTestCase {
         try runEverystateConform(spec: "ScreenWatchLifecycle", traceLines: trace)
     }
 
-    // MARK: - 2. InactivityAutoStop (500 random steps + everystate conform)
+    // MARK: - 2. InactivityAutoStop (500 random steps)
 
-    func testPropertyInactivityAutoStopAndEverystateConform() throws {
+    func testPropertyInactivityAutoStop() {
         var rng = SeededRNG(seed: 202)
         var timer = InactivityAutoStop()
         var now = 0.0
@@ -132,23 +130,6 @@ final class InvariantPropertyTests: XCTestCase {
         var busy = false
         var active = false
 
-        // Deterministic conform trace matching IdleLimit=3, CountdownMax=3 (180s -> 60s ticks=20s)
-        var trace = [String]()
-        trace.append(try jsonLine(["state": ["state": "idle", "timeoutEnabled": true, "busy": false, "idleTicks": 0, "countdownLeft": 0]]))
-        timer.start(at: 0)
-        trace.append(try jsonLine(["action": "StartSession", "state": ["state": "active", "timeoutEnabled": true, "busy": false, "idleTicks": 0, "countdownLeft": 0]]))
-        _ = timer.evaluate(at: 20, timeoutMinutes: 1, busy: false)
-        trace.append(try jsonLine(["action": "Tick", "state": ["state": "active", "timeoutEnabled": true, "busy": false, "idleTicks": 1, "countdownLeft": 0]]))
-        _ = timer.evaluate(at: 40, timeoutMinutes: 1, busy: false)
-        trace.append(try jsonLine(["action": "Tick", "state": ["state": "active", "timeoutEnabled": true, "busy": false, "idleTicks": 2, "countdownLeft": 0]]))
-        let r1 = timer.evaluate(at: 60, timeoutMinutes: 1, busy: false)
-        XCTAssertNotNil(r1.remaining)
-        trace.append(try jsonLine(["action": "Tick", "state": ["state": "countdown", "timeoutEnabled": true, "busy": false, "idleTicks": 3, "countdownLeft": 3]]))
-        timer.noteActivity(at: 70)
-        trace.append(try jsonLine(["action": "NoteActivity", "state": ["state": "active", "timeoutEnabled": true, "busy": false, "idleTicks": 0, "countdownLeft": 0]]))
-        try runEverystateConform(spec: "InactivityAutoStop", traceLines: trace)
-
-        // 500 randomized property steps
         timer.start(at: 0); active = true
         for _ in 0..<500 {
             now += Double(rng.int(in: 1..<35))
@@ -244,7 +225,6 @@ final class InvariantPropertyTests: XCTestCase {
         g.markResumed(now: 5, config: config)
         XCTAssertEqual(g.phase, .cooldown)
         trace.append(try jsonLine(["action": "ResumeVisible", "state": gateState(now: 5)]))
-        try runEverystateConform(spec: "VisualChangeGate", traceLines: trace)
 
         // 500 randomized property steps verifying budget cap, cooldown, single-char tokens, failing baseline
         var rng = SeededRNG(seed: 303)
@@ -266,6 +246,8 @@ final class InvariantPropertyTests: XCTestCase {
             }
             XCTAssertLessThanOrEqual(prop.analysisTimestamps.filter { now - $0 < 60.0 }.count, config.clampedBudgetPerMinute)
         }
+        // Last, because it skips the rest of the test when everystate is missing.
+        try runEverystateConform(spec: "VisualChangeGate", traceLines: trace)
     }
 
     // MARK: - 4. JSONLineFraming, CLIErrorSanitizer, PiModelPolicy

@@ -173,14 +173,8 @@ struct Prompt {
         user = try Self.json(body)
         turn = Turn(content: user, changes: changes, removed: removed, contextHash: contextHash)
     }
-    func messages(_ jpeg: Data?) -> [Message] {
-        messages(images: jpeg.map { [$0] } ?? [])
-    }
     func messages(images: [Data]) -> [Message] {
         prior + [Message(assistant: false, text: user, images: images)]
-    }
-    func gemini(_ jpeg: Data?) -> [JSON] {
-        gemini(images: jpeg.map { [$0] } ?? [])
     }
     func gemini(images: [Data]) -> [JSON] {
         messages(images: images).map { m in
@@ -190,9 +184,6 @@ struct Prompt {
             }
             return ["role": m.assistant ? "model" : "user", "parts": parts]
         }
-    }
-    func openAI(_ jpeg: Data?) -> [JSON] {
-        openAI(images: jpeg.map { [$0] } ?? [])
     }
     func openAI(images: [Data]) -> [JSON] {
         [["role": "system", "content": system]]
@@ -211,9 +202,6 @@ struct Prompt {
                 return ["role": m.assistant ? "assistant" : "user", "content": content]
             }
     }
-    func openAIResponses(_ jpeg: Data?) -> [JSON] {
-        openAIResponses(images: jpeg.map { [$0] } ?? [])
-    }
     func openAIResponses(images: [Data]) -> [JSON] {
         messages(images: images).map { m in
             if m.assistant {
@@ -231,9 +219,6 @@ struct Prompt {
             }
             return ["role": "user", "content": [["type": "input_text", "text": m.text]]]
         }
-    }
-    func anthropic(_ jpeg: Data?) -> [JSON] {
-        anthropic(images: jpeg.map { [$0] } ?? [])
     }
     func anthropic(images: [Data]) -> [JSON] {
         messages(images: images).map { m in

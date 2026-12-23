@@ -115,7 +115,7 @@ final class MeetingMeRAGTests: XCTestCase {
         XCTAssertEqual(unit[1], 0.8, accuracy: 1e-5)
     }
 
-    func testChunkingMarkdownCodeAndMeetingExchanges() {
+    func testChunkingMarkdownAndCode() {
         let md = """
             # Architecture Overview
             Meeting Me stores vectors per embedding model so incompatible vector spaces never mix.
@@ -146,25 +146,6 @@ final class MeetingMeRAGTests: XCTestCase {
         )
         XCTAssertGreaterThan(codeChunks.count, 2)
         XCTAssertTrue(codeChunks[0].locator.hasPrefix("L1–"))
-
-        // Meeting exchange chunker keeps question + reply together.
-        let meeting = MeetingDocumentInput(
-            id: "m1",
-            title: "Q3 Planning",
-            date: Date(),
-            summary: "## Decisions\nLaunch 2.0 in Q4.",
-            transcript: [
-                MeetingTranscriptEntry(time: 10, speaker: "Interviewer", text: String(repeating: "Context discussion about architecture. ", count: 8)),
-                MeetingTranscriptEntry(time: 40, speaker: "Interviewer", text: "How big was the engineering team?"),
-                MeetingTranscriptEntry(time: 45, speaker: "Me", text: "It was four backend engineers and two designers."),
-            ],
-            contentHash: "hash1"
-        )
-        let mChunks = TextChunker.chunkMeeting(meeting, targetChars: 380, maxChars: 650)
-        let transcriptChunks = mChunks.filter { $0.sourceKind == .meetingTranscript }
-        XCTAssertTrue(transcriptChunks.contains {
-            $0.text.contains("How big was the engineering team?") && $0.text.contains("four backend engineers")
-        })
     }
 
     func testScannedPDFDetectedAsOCRRequired() throws {

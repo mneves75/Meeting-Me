@@ -1035,10 +1035,6 @@ final class LiveScreenAndCLITests: XCTestCase {
             "Authorization: Bearer abc+def/ghi==; x-api-key: KEY01234567890; api_key=XYZ999",
             fallback: "err"
         )
-        XCTAssertFalse(sanitized.contains("FAKE"), sanitized)
-        XCTAssertFalse(sanitized.contains("ghi=="), sanitized)
-        XCTAssertFalse(sanitized.contains("KEY01234567890"), sanitized)
-        XCTAssertFalse(sanitized.contains("XYZ999"), sanitized)
         XCTAssertEqual(sanitized, "Authorization: Bearer [redacted]; x-api-key: [redacted]; api_key=[redacted]")
 
         // Pi whitespace model ID normalization must still reject text-only model with image.

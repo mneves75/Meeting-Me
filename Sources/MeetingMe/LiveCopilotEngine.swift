@@ -66,10 +66,6 @@ struct ScreenInsightCandidate: Codable, Equatable, Sendable {
         try? JSONDecoder().decode(
             ScreenInsightCandidate.self, from: Data(JSONObjectExtractor.extract(from: raw).utf8))
     }
-
-    static func parse(from raw: String, fallbackHeadline: String = "Screen insight") -> ScreenInsightCandidate? {
-        decode(from: raw)?.normalized(fallbackHeadline: fallbackHeadline)
-    }
 }
 
 enum ScreenWatchPrompt {
