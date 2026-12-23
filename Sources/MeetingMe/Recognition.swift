@@ -168,6 +168,14 @@ enum Recognition {
         data.append(.wavHeader(pcm.count)); data.append(pcm); data.add("\r\n--\(boundary)--\r\n")
         return (data, "multipart/form-data; boundary=" + boundary)
     }
+    /// Only NVIDIA's own address gets the key. A server the user runs needs none, and any program can answer on a
+    /// local port.
+    static func rivaHeaders(_ address: String, key: String) -> [String: String] {
+        guard !key.isEmpty, let url = URL(string: address), url.scheme?.lowercased() == "https",
+            url.host()?.lowercased().hasSuffix(".nvidia.com") == true
+        else { return [:] }
+        return ["Authorization": "Bearer " + key]
+    }
     static func batch(_ pcm: Data, _ s: Settings, _ lang: String) async throws -> String {
         switch s.asr {
         case .google:
@@ -249,8 +257,7 @@ enum Recognition {
             if !s.nvidiaRivaModel.clean.isEmpty { fields.append(("model", s.nvidiaRivaModel.clean)) }
             if lang != "auto" { fields.append(("language", azureLocale(lang))) }
             let body = multipartWAV(pcm, fields: fields)
-            let key = Vault.read(Provider.nvidia.rawValue)
-            let headers = key.isEmpty ? [:] : ["Authorization": "Bearer " + key]
+            let headers = rivaHeaders(url, key: Vault.read(Provider.nvidia.rawValue))
             let result = try await HTTP.send(
                 HTTP.request(url, headers: headers, body: body.data, content: body.contentType, timeout: 16))
             if let text = result["text"] as? String { return text }
