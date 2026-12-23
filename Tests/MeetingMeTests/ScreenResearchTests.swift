@@ -284,6 +284,34 @@ import XCTest
         XCTAssertEqual(capture.analyzed, [1])
     }
 
+    /// macOS can end a stream by itself. A status that then says "Cooldown" makes the user trust a watch that sees nothing.
+    func testDeadStreamStaysVisibleWhenAnAnalysisEnds() async throws {
+        let s = session(.openai)
+        s.settings.screenWatch.targetKind = .display
+        let capture = CaptureScript(s)
+        capture.release()
+        s.screenWatchActive = true
+        func analysisEnds() async throws -> ScreenWatchPhase {
+            try await waitUntil { s.screenInsight != nil }
+            s.screenInsight = nil
+            return s.screenWatchPhase
+        }
+
+        s.handleScreenFrame(frame("quic loss recovery"))
+        s.handleScreenStatus(.error, "The stream ended")
+        let running = try await analysisEnds()
+        XCTAssertEqual(running, .error, "An analysis was already running")
+        s.analyzeScreenNow()
+        XCTAssertEqual(capture.count, 0, "The dead stream's last frame is not analyzed again")
+        let requested = try await analysisEnds()
+        XCTAssertEqual(requested, .error, "The user asked for one afterwards")
+
+        s.handleScreenStatus(.watching, nil)
+        s.analyzeScreenNow()
+        let restarted = try await analysisEnds()
+        XCTAssertEqual(restarted, .cooldown, "A new stream works")
+    }
+
     /// macOS lists the windows while the user may still choose another kind of target.
     func testDefaultWindowIsDroppedWhenTheTargetChangesMeanwhile() async throws {
         for changed in [false, true] {
