@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
 - Changing auto-pause while the panel is visible preserves capture errors. Late startup errors from a replaced stream are ignored.
 - Riva transcription withholds the NVIDIA key from percent-encoded hostnames. The NVIDIA host restriction applies only to Riva transcription. NIM, embeddings and reranking can send the same key to configured custom endpoints.
 - CI and explicit TLA+ checks fail if `everystate` is missing.
