@@ -4,7 +4,7 @@ Goal: close the small problems left after v2.9.0. The changes are in [CHANGELOG.
 results are in [tests.json](tests.json).
 
 - [x] A capture that stopped keeps saying so
-- [x] The NVIDIA key goes only to nvidia.com
+- [x] Riva transcription sends the NVIDIA key only to HTTPS subdomains of nvidia.com
 - [x] Deleting a key asks first
 - [x] The MLX installer checks every Python package
 - [x] An unnamed Codex action discards the answer

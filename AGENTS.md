@@ -6,7 +6,7 @@ Native macOS Swift 6 / SwiftUI / AppKit presentation & meeting assistant (forked
 
 Use `./init.sh`:
 - `./init.sh` (or `./init.sh --test`): check the toolchain, the TLA+ models (if `everystate` is installed) and all tests. Keep both SwiftPM layouts working (one package bundle or one bundle per test target). Tests run through `scripts/test.py`: one process per test class, all at once, and the run fails if any declared test did not execute.
-- `./init.sh --tla`: check every `specs/tla/*.tla` model, then every mistake a model can make on purpose (`Fault`). A fault that breaks no property fails the run.
+- `./init.sh --tla`: check every `specs/tla/*.tla` model, then every mistake a model can make on purpose (`Fault`). A fault that breaks no property fails the run. Explicit model checks and CI require `everystate`.
 - `./init.sh --lint`: `swift format lint`. Rule violations fail. Line length and indentation are reported as suggestions only.
 - `./init.sh --windows`: open real windows, one process and one empty temporary store per test. It takes over the screen for a few seconds.
 - `./init.sh --bench`: optimized build, prints `BENCH` lines for a synthetic two-hour meeting. Compare with [the v2.8 report](docs/HILLCLIMB_V28_REPORT.md) before and after a performance change.
@@ -78,7 +78,7 @@ Tests never use the user's screen either: under XCTest the live stream, the wind
 5. **Settings compatibility:** Read saved settings only with `Settings.decode`. It overlays the file on the defaults at any depth, so a new field needs a default value and nothing else. Renaming or removing a stored name loses what the user saved. A field it cannot read returns to its default alone, and `Session` copies the old file to `settings-unreadable.json` before anything can replace it.
 6. **Online indexing needs consent:** Ask for each project (even when empty) and for past meetings before indexing through an online service or remote Ollama. Require the saved endpoint in the model's index. File existence alone grants nothing. Quiet sync never prompts. All three local llama-server clients must use the host's process key.
 7. **Privacy defaults:** `autoCheckUpdates` defaults to `false`; `piStrictPrivacyBlockNonZDR` defaults to `false` (all models visible with `non-ZDR` badge); no Dock icon spoofing (`Activity Monitor` / `Finder`).
-8. **NVIDIA key:** NVIDIA Riva can run at any address, but the key goes only to HTTPS addresses at `nvidia.com` (`Recognition.rivaHeaders`).
+8. **NVIDIA key.** Only Riva transcription restricts the key to HTTPS subdomains of `nvidia.com` (`Recognition.rivaHeaders`). NIM requests, embeddings and reranking can send the same key to a custom endpoint.
 
 ## Conventions
 

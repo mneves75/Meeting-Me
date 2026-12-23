@@ -172,7 +172,8 @@ enum Recognition {
     /// local port.
     static func rivaHeaders(_ address: String, key: String) -> [String: String] {
         guard !key.isEmpty, let url = URL(string: address), url.scheme?.lowercased() == "https",
-            url.host()?.lowercased().hasSuffix(".nvidia.com") == true
+            let host = url.host(percentEncoded: true), !host.contains("%"),
+            host.lowercased().hasSuffix(".nvidia.com")
         else { return [:] }
         return ["Authorization": "Bearer " + key]
     }

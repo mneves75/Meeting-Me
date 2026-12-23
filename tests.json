@@ -10,16 +10,16 @@
       "status": "pass",
       "command": "scripts/test.py; scripts/test.py --windows; ./init.sh --tla; ./init.sh --lint",
       "evidence": "157 passed, 19 skipped, 0 failed, three runs in a row, and 4 of 4 window tests. 2.9.0 had 178 tests: three were deleted and one was added. The skipped ones need a paid model, local speech packs or an opt-in switch.",
-      "updatedAt": "2026-12-23T01:25:00-03:00"
+      "updatedAt": "2026-12-23T01:38:01-03:00"
     },
     {
       "id": "screen-status-v291",
-      "name": "A capture that stopped keeps showing the error",
+      "name": "Completing an analysis preserves a capture error",
       "category": "regression",
       "status": "pass",
       "command": "scripts/test.py ScreenResearchTests",
       "evidence": "testDeadStreamStaysVisibleWhenAnAnalysisEnds failed before the fix, with the status cooldown instead of error.",
-      "updatedAt": "2026-12-23T01:25:00-03:00"
+      "updatedAt": "2026-12-23T01:38:01-03:00"
     },
     {
       "id": "codex-untyped-v291",
@@ -28,16 +28,16 @@
       "status": "pass",
       "command": "scripts/test.py LiveScreenAndCLITests",
       "evidence": "The untyped case of testCodexThatKeepsOrUsesToolsGivesNoAnswer returned an answer before the fix. A real Codex 0.179.0 answered two harmless questions and reported only text items.",
-      "updatedAt": "2026-12-23T01:25:00-03:00"
+      "updatedAt": "2026-12-23T01:38:01-03:00"
     },
     {
       "id": "nvidia-key-v291",
-      "name": "The NVIDIA key goes only to nvidia.com",
+      "name": "Riva transcription limits the NVIDIA key to HTTPS subdomains of nvidia.com",
       "category": "security",
       "status": "pass",
       "command": "One-off check, not kept: the function is a single condition",
-      "evidence": "Ten other addresses got no key, among them plain HTTP at nvidia.com, look-alike hosts and nvidia.com after a # or a \\. The old code sent the key to all ten. Two real NVIDIA addresses still get it.",
-      "updatedAt": "2026-12-23T01:25:00-03:00"
+      "evidence": "The Riva header check withheld the key from ten addresses, among them plain HTTP at nvidia.com, look-alike hosts and nvidia.com after a # or a \\. The old code sent the key to all ten. Two real NVIDIA addresses still get it.",
+      "updatedAt": "2026-12-23T01:38:01-03:00"
     },
     {
       "id": "key-removal-v291",
@@ -46,7 +46,7 @@
       "status": "pass",
       "command": "One-off check in real windows, not kept: it covers one modifier",
       "evidence": "A click on the trash button asked and deleted nothing. Cancel kept the key and Remove deleted it once. Over a sheet, the question closed and the sheet stayed open. The Google accounts use the same modifier and were not clicked.",
-      "updatedAt": "2026-12-23T01:25:00-03:00"
+      "updatedAt": "2026-12-23T01:38:01-03:00"
     },
     {
       "id": "mlx-lock-v291",
@@ -55,7 +55,7 @@
       "status": "pass",
       "command": "scripts/install-mlx.sh in empty home folders, from the repository and from an app folder",
       "evidence": "It installed the same 48 packages as 2.9.0, and they load. With the checksums of mlx-metal changed it installed nothing and ended with CHECKSUM_FAILED. The model download was not repeated.",
-      "updatedAt": "2026-12-23T01:25:00-03:00"
+      "updatedAt": "2026-12-23T01:38:01-03:00"
     },
     {
       "id": "pruned-tests-v291",
@@ -64,7 +64,7 @@
       "status": "pass",
       "command": "One planted fault per behavior, then scripts/test.py",
       "evidence": "The remaining tests caught seven faults: custom prompt, attached image, question split from its answer, auto-stop, document search on by default, real window list and analysis budget. The random budget test itself missed the last one, because its budget could never run out. It was rewritten and now fails when the budget or the wait between analyses is broken.",
-      "updatedAt": "2026-12-23T01:25:00-03:00"
+      "updatedAt": "2026-12-23T01:38:01-03:00"
     },
     {
       "id": "saved-model-v29",

@@ -301,6 +301,8 @@ import XCTest
         s.handleScreenStatus(.error, "The stream ended")
         let running = try await analysisEnds()
         XCTAssertEqual(running, .error, "An analysis was already running")
+        s.settings.screenWatch.autoPauseWhenHidden.toggle()
+        XCTAssertEqual(s.screenWatchPhase, .error, "Changing a preference did not restart the visible stream")
         s.analyzeScreenNow()
         XCTAssertEqual(capture.count, 0, "The dead stream's last frame is not analyzed again")
         let requested = try await analysisEnds()

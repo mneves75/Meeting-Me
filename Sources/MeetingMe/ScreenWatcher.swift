@@ -158,8 +158,14 @@ struct CapturedScreenFrame: @unchecked Sendable {
         guard startToken == token, !Store.underTest else { return }
         frameGate.reset()
 
-        let content = try await ScreenShot.answered {
-            try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        // A superseded start must not report an error against the replacement stream.
+        let content: SCShareableContent
+        do {
+            content = try await ScreenShot.answered {
+                try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            }
+        } catch where startToken != token {
+            return
         }
         guard startToken == token else { return }
 
@@ -206,7 +212,11 @@ struct CapturedScreenFrame: @unchecked Sendable {
             )
             let newStream = SCStream(filter: filter, configuration: config, delegate: relay)
             try newStream.addStreamOutput(relay, type: .screen, sampleHandlerQueue: captureQueue)
-            try await newStream.startCapture()
+            do {
+                try await newStream.startCapture()
+            } catch where startToken != token {
+                return
+            }
             guard startToken == token else {
                 try? await newStream.stopCapture()
                 return

@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- Changing auto-pause while the panel is visible preserves capture errors. Late startup errors from a replaced stream are ignored.
+- Riva transcription withholds the NVIDIA key from percent-encoded hostnames. The NVIDIA host restriction applies only to Riva transcription. NIM, embeddings and reranking can send the same key to configured custom endpoints.
+- CI and explicit TLA+ checks fail if `everystate` is missing.
+
 ## [2.9.1] - 2026-12-23
 
 Build 24 for macOS 15+ on Apple silicon.
@@ -18,7 +22,7 @@ Build 24 for macOS 15+ on Apple silicon.
 - The copied pairing link is marked as confidential, so clipboard managers that respect the mark leave it out of their history.
 
 ### Fixed
-- When macOS stopped the screen capture during an analysis, the status went back to normal although nothing was being watched. It now stays on the error until a new capture starts.
+- When macOS stopped the screen capture during an analysis, the status went back to normal although nothing was being watched. Completing the analysis now preserves the error.
 - Speech recognition with NVIDIA Riva sent the saved NVIDIA key to any address in the settings, even without encryption. The key now goes only to HTTPS addresses at nvidia.com. A server of your own no longer receives it.
 - An action that Codex reported without naming its type was ignored. The app now discards the answer, as it does for every other action.
 - The documentation said that Codex runs no hooks for questions from Meeting Me. On a Mac managed by a company, it still runs the hooks that the company set up.

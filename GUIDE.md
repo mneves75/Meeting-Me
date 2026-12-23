@@ -43,7 +43,7 @@ swift test -j 6
    - **联网 STT**：支持 **Deepgram**（实时流式 WebSocket，自动模式使用 `language=multi`）、**Soniox**（实时流式）、**OpenAI Whisper**、**Groq**、**ElevenLabs**（Scribe v2）、**Azure Speech**（Fast Transcription）、**IBM Watson**、**NVIDIA Riva / NIM**、**Google Cloud** 以及本地 **whisper.cpp**。
 3. 「翻译」线上默认只处理系统声道，可另开麦克风文本翻译；线下自动翻译麦克风转录；Google Live 只接收系统音频。支持 **Apple 离线**（macOS 26.0+）、**Google Live Translate**、**Google 翻译**、**DeepL** 与本机 **Ollama**。Google 服务账号 JSON 可在翻译页或密钥页导入两个。
 4. 「密钥」与「回答模型」均采用菜单按需添加模式：
-   - 在「密钥」点 **`+ 添加密钥`** 选择所需的 AI 模型、语音转录或翻译服务，AI 密钥会验证可用模型列表后再保存。OpenAI、Groq、NVIDIA 密钥自动与对应的 Whisper / Groq / Riva 语音转录共享。NVIDIA 密钥只发送到 nvidia.com 的 HTTPS 地址，自建的 Riva 服务器不会收到。
+   - 在「密钥」点 **`+ 添加密钥`** 选择所需的 AI 模型、语音转录或翻译服务，AI 密钥会验证可用模型列表后再保存。OpenAI、Groq、NVIDIA 密钥自动与对应的 Whisper / Groq / Riva 语音转录共享。Riva 转录仅向 nvidia.com 子域名的 HTTPS 地址发送 NVIDIA 密钥。NIM、嵌入和重排服务可以将同一密钥发送到自定义地址。请只使用可信的 HTTPS 地址。
    - 在「回答模型」点 **`+ 添加模型`** 选择供应商（支持 **OpenAI 原生、Anthropic (Claude)、Gemini、DeepSeek、OpenRouter、Groq、NVIDIA NIM、LiteLLM、Sidrune、9Router、AgentRouter、OpenAI 第三方/兼容** 共 12 家），支持多选模型或手动输入模型 ID，并可**鼠标直接拖拽调整优先级顺序**。
    - **会议内临时联网搜索（`🌐 联网`）**：支持 **DeepSeek、Gemini、OpenAI、Anthropic、OpenRouter** 五家官方联网方案，仅对当前会议生效。
 5. 在「通用」或「提示词」可独立设置 **AI 默认回答语言**（与界面语言分离），通过 `{targetlanguage}` 变量传入提示词；手动改写任意提示词并去掉 `{targetlanguage}` 可自由覆盖。

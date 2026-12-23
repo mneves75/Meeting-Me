@@ -4,9 +4,9 @@
 
 **Screen sharing.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
 
-**v2.9.1 · PT-BR.** O app pergunta antes de apagar uma chave salva, mantém o aviso quando o macOS encerra a captura da tela e só envia a chave da NVIDIA para endereços HTTPS de nvidia.com. A lista completa está em [CHANGELOG.md](CHANGELOG.md).
+**v2.9.1 · PT-BR.** O app pede confirmação antes de apagar uma chave salva. Na transcrição Riva, a chave da NVIDIA só é enviada a subdomínios de `nvidia.com` por HTTPS. O NIM, a geração de embeddings e a reclassificação de resultados podem enviar a mesma chave ao endereço personalizado que você configurar. Use apenas endereços HTTPS de confiança. Veja o [histórico de mudanças](CHANGELOG.md).
 
-**v2.9.1 · EN.** The app asks before it deletes a saved key, keeps showing that macOS stopped the screen capture, and sends the NVIDIA key only to HTTPS addresses at nvidia.com. The full list is in [CHANGELOG.md](CHANGELOG.md).
+**v2.9.1 · EN.** The app asks before deleting a saved key. Riva transcription sends the NVIDIA key only to HTTPS subdomains of `nvidia.com`. NIM, embeddings and reranking can send the same key to a custom endpoint you configure. Use only trusted HTTPS endpoints. See the [changelog](CHANGELOG.md).
 
 **v2.9.0 · PT-BR.** Pesquisa na web a partir da tela, com fontes. Na pesquisa manual, confira o texto e o destino antes de enviar. A pesquisa envia a consulta, o idioma e instruções fixas. A análise inicial do slide é separada e pode enviar a imagem e trechos da reunião. O modo automático vem desligado e pode só sugerir, consultar documentos locais ou pesquisar com um provedor escolhido. A análise de um slide anterior passa a ter esse aviso. Detalhes em [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
 
