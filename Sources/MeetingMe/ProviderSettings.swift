@@ -1026,7 +1026,15 @@ struct Secrets: View {
     }
 
     private func clearSecret(_ target: SecretTarget) {
-        try? Vault.put(target.key, "")
+        do {
+            try Vault.put(target.key, "")
+        } catch {
+            s.warn(error.localizedDescription)
+            return
+        }
+        if case .provider(let p) = target, p.hasCustomBaseURL {
+            s.settings.setBaseURL(p.defaultBaseURL, for: p)
+        }
         if let asr = target.associatedOnlineASR, !s.settings.isOnlineASRConfigured(asr) {
             s.settings.setOnlineASR(asr, enabled: false)
         }
@@ -1123,14 +1131,12 @@ struct Secrets: View {
                                 title: p.title(in: l),
                                 detail: p.hasCustomBaseURL ? s.settings.baseURL(for: p) : p.subtitle(in: l),
                                 keySaved: keySaved,
+                                resetsURL: p.hasCustomBaseURL && hasNonDefaultEndpoint(p),
                                 webSearch: p.supportsWebSearch,
                                 sharedBadge: sharedKeyBadge(for: p, lang: l),
                                 lang: l,
                                 onEdit: { editing = .provider(p) },
-                                onClear: {
-                                    clearSecret(.provider(p))
-                                    if p.hasCustomBaseURL { s.settings.setBaseURL(p.defaultBaseURL, for: p) }
-                                }
+                                onClear: { clearSecret(.provider(p)) }
                             )
                         }
                     }
@@ -1224,6 +1230,7 @@ private struct ConfiguredSecretRow: View {
     let title: String
     let detail: String
     let keySaved: Bool
+    var resetsURL = false
     let webSearch: Bool
     let sharedBadge: String?
     let lang: AppLanguage
@@ -1260,13 +1267,13 @@ private struct ConfiguredSecretRow: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             Button {
-                if keySaved { confirming = true } else { onClear() }
+                confirming = true
             } label: {
                 Image(systemName: "trash").foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
             .help(tr("清除", en: "Clear", fr: "Effacer", es: "Borrar", pt: "Limpar", in: lang))
-            .confirmsKeyRemoval(title, isPresented: $confirming, lang: lang, remove: onClear)
+            .confirmsKeyRemoval(title, isPresented: $confirming, lang: lang, resetsURL: resetsURL, remove: onClear)
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 10)
@@ -1278,22 +1285,34 @@ private struct ConfiguredSecretRow: View {
 extension View {
     /// A deleted key cannot be restored, and most services show a key only once.
     func confirmsKeyRemoval(
-        _ name: String, isPresented: Binding<Bool>, lang l: AppLanguage, remove: @escaping () -> Void
+        _ name: String, isPresented: Binding<Bool>, lang l: AppLanguage, resetsURL: Bool = false, remove: @escaping () -> Void
     ) -> some View {
         alert(
-            tr("移除「\(name)」的密钥？", en: "Remove the “\(name)” key?", fr: "Retirer la clé « \(name) » ?", es: "¿Quitar la clave «\(name)»?", pt: "Remover a chave “\(name)”?", in: l),
+            resetsURL
+                ? tr("重置「\(name)」？", en: "Reset “\(name)”?", fr: "Réinitialiser « \(name) » ?", es: "¿Restablecer «\(name)»?", pt: "Redefinir “\(name)”?", in: l)
+                : tr("移除「\(name)」的密钥？", en: "Remove the “\(name)” key?", fr: "Retirer la clé « \(name) » ?", es: "¿Quitar la clave «\(name)»?", pt: "Remover a chave “\(name)”?", in: l),
             isPresented: isPresented
         ) {
             Button(tr("移除", en: "Remove", fr: "Retirer", es: "Quitar", pt: "Remover", in: l), role: .destructive, action: remove)
             Button(tr("取消", en: "Cancel", fr: "Annuler", es: "Cancelar", pt: "Cancelar", in: l), role: .cancel) {}
         } message: {
-            Text(tr(
-                "密钥将从钥匙串中删除，无法恢复。再次使用该服务时需要重新粘贴密钥。",
-                en: "The key is deleted from the Keychain and cannot be restored. To use the service again, you will need to paste the key again.",
-                fr: "La clé est supprimée du Trousseau et ne peut pas être restaurée. Pour réutiliser le service, il faudra la coller à nouveau.",
-                es: "La clave se borra del Llavero y no se puede recuperar. Para volver a usar el servicio, tendrás que pegarla otra vez.",
-                pt: "A chave será apagada das Chaves do macOS e não poderá ser recuperada. Para usar o serviço de novo, será preciso colar a chave outra vez.",
-                in: l))
+            if resetsURL {
+                Text(tr(
+                    "将恢复默认地址并永久删除已保存的密钥。",
+                    en: "The default URL will be restored and any saved key will be permanently deleted.",
+                    fr: "L’adresse par défaut sera rétablie et toute clé enregistrée sera définitivement supprimée.",
+                    es: "Se restaurará la URL predeterminada y se borrará definitivamente cualquier clave guardada.",
+                    pt: "O endereço padrão será restaurado e qualquer chave salva será apagada em definitivo.",
+                    in: l))
+            } else {
+                Text(tr(
+                    "密钥将从钥匙串中删除，无法恢复。再次使用该服务时需要重新粘贴密钥。",
+                    en: "The key is deleted from the Keychain and cannot be restored. To use the service again, you will need to paste the key again.",
+                    fr: "La clé est supprimée du Trousseau et ne peut pas être restaurée. Pour réutiliser le service, il faudra la coller à nouveau.",
+                    es: "La clave se borra del Llavero y no se puede recuperar. Para volver a usar el servicio, tendrás que pegarla otra vez.",
+                    pt: "A chave será apagada das Chaves do macOS e não poderá ser recuperada. Para usar o serviço de novo, será preciso colar a chave outra vez.",
+                    in: l))
+            }
         }
     }
 }

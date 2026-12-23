@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 Build 24 for macOS 15+ on Apple silicon.
 
 ### Added
-- The app asks before it deletes a saved key. One click used to delete it, and a deleted key cannot be restored.
+- The app asks before it deletes a saved key. For a custom URL, the dialog also explains that the default address will be restored. If Keychain access fails, the address stays unchanged.
 - With **Allow LAN devices** on, the Companion settings say that the connection is not encrypted.
 
 ### Changed
