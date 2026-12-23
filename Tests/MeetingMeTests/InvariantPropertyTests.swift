@@ -226,26 +226,27 @@ final class InvariantPropertyTests: XCTestCase {
         XCTAssertEqual(g.phase, .cooldown)
         trace.append(try jsonLine(["action": "ResumeVisible", "state": gateState(now: 5)]))
 
-        // 500 randomized property steps verifying budget cap, cooldown, single-char tokens, failing baseline
+        // 500 random steps. With 20 s between analyses a budget of 3 never runs out. Below 6 s the wait for motion to
+        // stop hides the cooldown. At 10 s both limits matter.
+        config.cooldownSeconds = 10
         var rng = SeededRNG(seed: 303)
         var prop = VisualChangeGate()
-        var now = 0.0
-        var callsInWindow = [TimeInterval]()
+        var now = 0.0, capped = 0
+        var calls = [TimeInterval]()
         for step in 0..<500 {
             now += Double(rng.int(in: 1..<12))
-            callsInWindow.removeAll { now - $0 >= 60.0 }
             let slide = feat("Plan Step \(step % 5) Tier \(["A", "B", "C"][step % 3])", UInt8((step * 73) % 255), dirty: rng.bool())
             let isBusy = rng.int(in: 0..<6) == 0
-            let dec = prop.evaluate(features: slide, now: now, isBusy: isBusy, config: config)
-            if case .analyze = dec {
-                XCTAssertFalse(isBusy)
-                XCTAssertLessThan(callsInWindow.count, config.clampedBudgetPerMinute)
-                let ok = rng.bool()
-                prop.completeAnalysis(features: slide, now: now, succeeded: ok)
-                callsInWindow.append(now)
-            }
-            XCTAssertLessThanOrEqual(prop.analysisTimestamps.filter { now - $0 < 60.0 }.count, config.clampedBudgetPerMinute)
+            let decision = prop.evaluate(features: slide, now: now, isBusy: isBusy, config: config)
+            if decision == .skip(reason: "budget_capped") { capped += 1 }
+            guard case .analyze = decision else { continue }
+            XCTAssertFalse(isBusy)
+            XCTAssertLessThan(calls.filter { now - $0 < 60 }.count, 3)
+            if let last = calls.last { XCTAssertGreaterThanOrEqual(now - last, 10) }
+            prop.completeAnalysis(features: slide, now: now, succeeded: rng.bool())
+            calls.append(now)
         }
+        XCTAssertGreaterThan(capped, 0, "The budget never ran out")
         // Last, because it skips the rest of the test when everystate is missing.
         try runEverystateConform(spec: "VisualChangeGate", traceLines: trace)
     }
