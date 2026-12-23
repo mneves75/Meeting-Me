@@ -76,6 +76,8 @@ struct CapturedScreenFrame: @unchecked Sendable {
     }
 
     static func listWindows() async throws -> [ShareableWindowInfo] {
+        // Even a list made here would cut off a capture in another test process.
+        guard !Store.underTest else { return [] }
         let content = try await ScreenShot.answered {
             try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         }

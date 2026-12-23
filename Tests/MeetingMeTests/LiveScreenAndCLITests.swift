@@ -1215,7 +1215,7 @@ final class LiveScreenAndCLITests: XCTestCase {
 
     /// Sessions under test feed their own frames. Test processes share one identity, so asking macOS for real ones
     /// cuts off the capture of another process, which then never gets an answer.
-    @MainActor func testWatcherNeverStreamsThisScreenDuringTests() async throws {
+    @MainActor func testWatcherNeverUsesThisScreenDuringTests() async throws {
         var settings = Settings()
         settings.screenWatch.targetKind = .display
         let watcher = ScreenWatcher()
@@ -1223,6 +1223,12 @@ final class LiveScreenAndCLITests: XCTestCase {
             settings: settings, targetWindowID: nil, region: nil, fallbackDisplayID: CGMainDisplayID(),
             onFrame: { _ in }, onStatus: { phase, _ in XCTFail("Started a real stream: \(phase)") })
         await watcher.stop()
+        let windows = try await ScreenWatcher.listWindows()
+        XCTAssertTrue(windows.isEmpty, "Listed the real windows")
+        do {
+            _ = try await ScreenShot.capture(settings, overlay: CGMainDisplayID())
+            XCTFail("Captured the real screen")
+        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
     }
 
     @MainActor func testRegressionTurningOffAutoPauseResumesAtOnce() {

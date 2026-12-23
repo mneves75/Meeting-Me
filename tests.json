@@ -99,8 +99,8 @@
       "category": "test",
       "status": "pass",
       "command": "scripts/test.py, then the macOS log of the capture service",
-      "evidence": "Test processes share one identity, and macOS lets each cut off the captures of the others. First fix: a lock around the one real capture. It was not enough: on 2026-12-22 a full run lost that capture because ScreenResearchTests had opened the live watcher. The watcher now does nothing under XCTest, and testWatcherNeverStreamsThisScreenDuringTests failed before that change.",
-      "updatedAt": "2026-12-22T12:25:00-03:00"
+      "evidence": "Test processes share one identity, and macOS lets each cut off the captures of the others. First fix: a lock around the one real capture. It was not enough: on 2026-12-22 a full run lost that capture because ScreenResearchTests had opened the live watcher. The watcher then did nothing under XCTest. On 2026-12-23 a new test for 2.9.1 asked for the real window list, and with that request beside it the capture failed 10 of 10 times. The window list and the display capture now do nothing under XCTest either, and testWatcherNeverUsesThisScreenDuringTests checks all three.",
+      "updatedAt": "2026-12-23T01:10:00-03:00"
     },
     {
       "id": "review-v29",

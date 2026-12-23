@@ -17,7 +17,7 @@ Note: `scripts/build-aec3.sh` writes Cargo artifacts to `Vendor/AEC3/target` (no
 
 Tests never touch the user's files: `Store` uses a temporary folder whenever XCTest is loaded (`testStorageNeverTouchesTheUsersDocuments`). Until v2.7.1 every test run overwrote the real settings. Keep that guard working in optimized builds too. Keep the latest dirty frame received during inference until a heartbeat can compare it with the completed baseline. Minimized windows remain selected.
 
-Tests never watch the user's screen either: `ScreenWatcher.start` returns at once under XCTest (`testWatcherNeverStreamsThisScreenDuringTests`). Test processes share one identity, and macOS lets each cut off the captures of the others. A test that needs a real capture must hold the lock from `testWindowCaptureProducesJPEG`.
+Tests never use the user's screen either: under XCTest the live stream, the window list and the display capture do nothing (`testWatcherNeverUsesThisScreenDuringTests`). Test processes share one identity, and macOS lets each cut off the captures of the others, even by only listing the windows. A test that needs a real capture must hold the lock from `testWindowCaptureProducesJPEG`.
 
 ## Floating Chat and distribution (v2.9.0)
 
