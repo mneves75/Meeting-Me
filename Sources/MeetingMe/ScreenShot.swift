@@ -41,7 +41,9 @@ enum ScreenShot {
     static func capture(_ s: Settings, overlay: UInt32, region: CGRect? = nil, screen: CGSize? = nil) async throws
         -> Data
     {
-        try await answered { try await displayImage(s, overlay: overlay, region: region, screen: screen) }
+        // A test that forgot its own image must not get the user's screen.
+        guard !Store.underTest else { throw CancellationError() }
+        return try await answered { try await displayImage(s, overlay: overlay, region: region, screen: screen) }
     }
 
     static func captureWindow(_ windowID: CGWindowID, settings s: Settings) async throws -> Data {

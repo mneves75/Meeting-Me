@@ -2,9 +2,9 @@
 
 简体中文 · [English](GUIDE.en.md) · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [← 返回 README](README.zh-CN.md)
 
-**[v2.9.0](SECURITY.md)** · 在线建立索引前，请分别确认每个项目和历史会议的发送地址。远程 Ollama 和旧索引也需要确认。地址变更后需要重新确认。自动网页搜索默认关闭。
+**[v2.9.1](SECURITY.md)** · 在线建立索引前，请分别确认每个项目和历史会议的发送地址。远程 Ollama 和旧索引也需要确认。地址变更后需要重新确认。自动网页搜索默认关闭。
 
-## 浮动聊天 · v2.9.0（build 23）
+## 浮动聊天 · v2.9.1（build 24）
 
 在侧栏或 Meeting Me 菜单打开**浮动聊天**。默认模型为 **Codex App Server · `gpt-6.3-astra` · `medium`**（需要 Codex 0.179 或更高版本）；底部选择器可切换到 **设置 → 模型** 中已启用的任意路由（本机 CLI、Ollama/OpenAI 兼容端点、OpenAI、Anthropic、Gemini 等）。输入或按 **⌘V** 粘贴文字和**最多 4 张图片**（每张转为最长 1600 px 的 JPEG），检查缩略图后按 **⌘↩** 发送。快捷按钮**解释概念**、**总结幻灯片**、**翻译成葡语**可填入提示词。收起按钮把面板变成单行紧凑栏；回复流式返回时自动展开，完成后恢复单行。
 
@@ -43,7 +43,7 @@ swift test -j 6
    - **联网 STT**：支持 **Deepgram**（实时流式 WebSocket，自动模式使用 `language=multi`）、**Soniox**（实时流式）、**OpenAI Whisper**、**Groq**、**ElevenLabs**（Scribe v2）、**Azure Speech**（Fast Transcription）、**IBM Watson**、**NVIDIA Riva / NIM**、**Google Cloud** 以及本地 **whisper.cpp**。
 3. 「翻译」线上默认只处理系统声道，可另开麦克风文本翻译；线下自动翻译麦克风转录；Google Live 只接收系统音频。支持 **Apple 离线**（macOS 26.0+）、**Google Live Translate**、**Google 翻译**、**DeepL** 与本机 **Ollama**。Google 服务账号 JSON 可在翻译页或密钥页导入两个。
 4. 「密钥」与「回答模型」均采用菜单按需添加模式：
-   - 在「密钥」点 **`+ 添加密钥`** 选择所需的 AI 模型、语音转录或翻译服务，AI 密钥会验证可用模型列表后再保存。OpenAI、Groq、NVIDIA 密钥自动与对应的 Whisper / Groq / Riva 语音转录共享。
+   - 在「密钥」点 **`+ 添加密钥`** 选择所需的 AI 模型、语音转录或翻译服务，AI 密钥会验证可用模型列表后再保存。OpenAI、Groq、NVIDIA 密钥自动与对应的 Whisper / Groq / Riva 语音转录共享。NVIDIA 密钥只发送到 nvidia.com 的 HTTPS 地址，自建的 Riva 服务器不会收到。
    - 在「回答模型」点 **`+ 添加模型`** 选择供应商（支持 **OpenAI 原生、Anthropic (Claude)、Gemini、DeepSeek、OpenRouter、Groq、NVIDIA NIM、LiteLLM、Sidrune、9Router、AgentRouter、OpenAI 第三方/兼容** 共 12 家），支持多选模型或手动输入模型 ID，并可**鼠标直接拖拽调整优先级顺序**。
    - **会议内临时联网搜索（`🌐 联网`）**：支持 **DeepSeek、Gemini、OpenAI、Anthropic、OpenRouter** 五家官方联网方案，仅对当前会议生效。
 5. 在「通用」或「提示词」可独立设置 **AI 默认回答语言**（与界面语言分离），通过 `{targetlanguage}` 变量传入提示词；手动改写任意提示词并去掉 `{targetlanguage}` 可自由覆盖。
@@ -140,7 +140,7 @@ swift test -j 6
 <a id="mlx-uv-troubleshooting"></a>
 ## MLX 本地转录 `uv` 安装与排查
 
-为保持软件轻量，Meeting Me 不内置 `uv`。首次下载 MLX 本地转录模型（`Nemotron 3.5 · MLX`、`Qwen3-ASR`）时，应用会自动检测本机是否已有 `uv`；若未安装，会自动从 `astral-sh/uv` GitHub Releases 按需下载静态二进制并做 SHA-256 校验，存放至 `~/Meeting Me/Runtime/bin/uv`。
+为保持软件轻量，Meeting Me 不内置 `uv`。首次下载 MLX 本地转录模型（`Nemotron 3.5 · MLX`、`Qwen3-ASR`）时，应用会自动检测本机是否已有 `uv`；若未安装，会自动从 `astral-sh/uv` GitHub Releases 按需下载静态二进制并做 SHA-256 校验，存放至 `~/Meeting Me/Runtime/bin/uv`。随后，每个 Python 软件包都会与应用自带的 SHA-256 列表核对，不一致时安装会停止。
 
 如果因网络或代理原因自动下载失败，可在「终端」手动安装 `uv` 后回到应用重新点击下载：
 

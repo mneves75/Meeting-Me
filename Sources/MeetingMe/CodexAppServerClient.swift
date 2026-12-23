@@ -3,10 +3,10 @@ import Foundation
 
 /// Persistent stdio JSON-RPC client for `codex app-server --listen stdio://`.
 /// Uses ChatGPT subscription auth via `CODEX_HOME` (auto-resolved via `~/bin/codex-auto home`).
-/// Security invariants: a new thread per question that Codex confirms is isolated (no tools, servers, hooks or
-/// personal instructions), empty 0700 sandbox cwd, read-only sandboxPolicy, approvalPolicy="never", 0600 temp
-/// images deleted in `defer`, unconditional denial of incoming approval requests, and strict child + descendant
-/// cleanup via `StdioJSONLTransport`.
+/// Security invariants: a new thread per question that Codex confirms is isolated (no tools, servers, personal hooks
+/// or personal instructions; a company's managed hooks still run), empty 0700 sandbox cwd, read-only sandboxPolicy,
+/// approvalPolicy="never", 0600 temp images deleted in `defer`, unconditional denial of incoming approval requests, and
+/// strict child + descendant cleanup via `StdioJSONLTransport`.
 final class CodexAppServerClient: @unchecked Sendable {
     typealias LaunchSpecProvider = @Sendable (Settings) throws -> (spec: CLILaunchSpec, codexHome: String?)
 
@@ -263,7 +263,7 @@ final class CodexAppServerClient: @unchecked Sendable {
             _ = try await sendRPC(
                 method: "initialize",
                 params: [
-                    "clientInfo": ["name": "meeting-me", "version": "2.9.0"],
+                    "clientInfo": ["name": "meeting-me", "version": "2.9.1"],
                     "capabilities": ["experimentalApi": true],
                 ])
             transport.sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": JSON()])
@@ -315,9 +315,8 @@ final class CodexAppServerClient: @unchecked Sendable {
             if let cb { Task { @MainActor in cb(delta) } }
 
         case "item/started", "item/completed":
-            guard let type = (params["item"] as? JSON)?["type"] as? String, !Self.textItems.contains(type),
-                let token = lock.withLock({ activeTurn?.token })
-            else { return }
+            let type = (params["item"] as? JSON)?["type"] as? String ?? "unknown"
+            guard !Self.textItems.contains(type), let token = lock.withLock({ activeTurn?.token }) else { return }
             finishActiveTurn(
                 expectedToken: token,
                 result: .failure(Failure("Codex used a tool (\(type)) in an isolated thread. Its answer was discarded.")))

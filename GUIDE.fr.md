@@ -2,9 +2,9 @@
 
 [简体中文](GUIDE.md) · [English](GUIDE.en.md) · Français · [Español](GUIDE.es.md) · [← Retour au README](README.fr.md)
 
-**[v2.9.0](SECURITY.md)** · Avant toute indexation en ligne, confirmez la destination de chaque projet et des réunions passées. Cela inclut Ollama à distance et les anciens index. Confirmez de nouveau si l’adresse change. La recherche web automatique est désactivée par défaut.
+**[v2.9.1](SECURITY.md)** · Avant toute indexation en ligne, confirmez la destination de chaque projet et des réunions passées. Cela inclut Ollama à distance et les anciens index. Confirmez de nouveau si l’adresse change. La recherche web automatique est désactivée par défaut.
 
-## Chat flottant · v2.9.0 (build 23)
+## Chat flottant · v2.9.1 (build 24)
 
 Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Le modèle par défaut est **Codex App Server · `gpt-6.3-astra` · `medium`** (nécessite Codex 0.179 ou une version ultérieure) ; le sélecteur en bas bascule vers toute route activée dans **Réglages → Modèles** (CLI local, Ollama/point de terminaison compatible OpenAI, OpenAI, Anthropic, Gemini, etc.). Saisissez ou collez du texte et **jusqu’à 4 images** avec **⌘V** (chacune devient un JPEG jusqu’à 1600 px), vérifiez les vignettes puis envoyez avec **⌘↩**. Les raccourcis **Expliquer le concept**, **Résumer la diapositive** et **Traduire en PT-BR** remplissent le prompt. Le bouton de repli transforme le panneau en barre compacte sur une ligne ; elle s’étend automatiquement pendant le streaming de la réponse puis se replie à la fin.
 
@@ -43,7 +43,7 @@ Toutes les clés API sont chiffrées dans une seule entrée du Trousseau macOS (
    - **STT en ligne** : **Deepgram** (streaming WebSocket temps réel avec `language=multi`), **Soniox** (streaming temps réel), **OpenAI Whisper**, **Groq**, **ElevenLabs** (Scribe v2), **Azure Speech** (Fast Transcription), **IBM Watson**, **NVIDIA Riva / NIM**, **Google Cloud** et **whisper.cpp** local.
 3. Dans **Traduire**, le mode en ligne traduit le son système par défaut (traduction texte du micro en option) ; le présentiel traduit le micro ; Google Live ne reçoit que le son système. Prend en charge **Apple hors ligne** (macOS 26.0+), **Google Live Translate**, **Google Traduction**, **DeepL** et **Ollama** local. Jusqu’à deux fichiers JSON de compte de service Google peuvent être importés.
 4. **Clés** et **Modèles** fonctionnent par ajout à la demande via menu :
-   - Dans **Clés**, cliquez sur **`+ Ajouter une clé`** pour configurer uniquement vos services. Les clés IA sont vérifiées via la liste des modèles avant enregistrement. Les clés OpenAI, Groq et NVIDIA sont automatiquement partagées avec Whisper, Groq STT et NVIDIA Riva.
+   - Dans **Clés**, cliquez sur **`+ Ajouter une clé`** pour configurer uniquement vos services. Les clés IA sont vérifiées via la liste des modèles avant enregistrement. Les clés OpenAI, Groq et NVIDIA sont automatiquement partagées avec Whisper, Groq STT et NVIDIA Riva. La clé NVIDIA n'est envoyée qu'aux adresses HTTPS de nvidia.com, jamais à votre propre serveur Riva.
    - Dans **Modèles**, cliquez sur **`+ Ajouter un modèle`** parmi **12 fournisseurs IA** (**OpenAI, Anthropic (Claude), Gemini, DeepSeek, OpenRouter, Groq, NVIDIA NIM, LiteLLM, Sidrune, 9Router, AgentRouter** et **Compatible OpenAI tiers**), cochez un ou plusieurs modèles (ou saisissez un ID manuellement) et **glissez-déposez** pour définir l’ordre de priorité.
    - **Recherche web par réunion (`🌐 Web`)** : recherche officielle prise en charge par **DeepSeek, Gemini, OpenAI, Anthropic** et **OpenRouter**, active uniquement pour la réunion en cours.
 5. Dans **Général** ou **Prompts**, définissez une **langue de réponse par défaut** indépendante de la langue de l’interface, transmise aux prompts via `{targetlanguage}`. Personnaliser un prompt sans `{targetlanguage}` remplace librement cette variable.
@@ -113,7 +113,7 @@ Dans **Réglages → Général → Mise à jour**, vérifiez les nouvelles versi
 <a id="mlx-uv-troubleshooting"></a>
 ## Dépannage `uv` pour la transcription locale MLX
 
-Pour rester léger, Meeting Me n’embarque pas `uv`. Lors du téléchargement d’un modèle MLX, `uv` est téléchargé à la demande depuis GitHub (`astral-sh/uv`) avec vérification SHA-256 dans `~/Meeting Me/Runtime/bin/uv`. En cas d’échec réseau, installez-le manuellement puis relancez le téléchargement :
+Pour rester léger, Meeting Me n’embarque pas `uv`. Lors du téléchargement d’un modèle MLX, `uv` est téléchargé à la demande depuis GitHub (`astral-sh/uv`) avec vérification SHA-256 dans `~/Meeting Me/Runtime/bin/uv`. Chaque paquet Python est ensuite comparé à la liste SHA-256 fournie avec l’app, et l’installation s’arrête si l’un d’eux ne correspond pas. En cas d’échec réseau, installez-le manuellement puis relancez le téléchargement :
 
 ```sh
 curl -LsSf https://astral.sh/uv/install.sh | sh

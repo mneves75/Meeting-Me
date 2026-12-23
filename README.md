@@ -1,8 +1,12 @@
-# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.9.0`)
+# Meeting Me (`mneves75/Meeting-Me` — Presentation Stealth & Live Copilot Fork `v2.9.1`)
 
 **Compartilhamento de tela.** Com o app visível, pressione **⌃⌥M** (ou o atalho configurado) e confira se as janelas sumiram antes de compartilhar. O Companion não pode restaurá-las. Encerre o compartilhamento antes de usar o atalho novamente. Prefira compartilhar apenas outra janela ou aba. O modo discreto e a transparência não impedem capturas.
 
 **Screen sharing.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
+
+**v2.9.1 · PT-BR.** O app pergunta antes de apagar uma chave salva, mantém o aviso quando o macOS encerra a captura da tela e só envia a chave da NVIDIA para endereços HTTPS de nvidia.com. A lista completa está em [CHANGELOG.md](CHANGELOG.md).
+
+**v2.9.1 · EN.** The app asks before it deletes a saved key, keeps showing that macOS stopped the screen capture, and sends the NVIDIA key only to HTTPS addresses at nvidia.com. The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 **v2.9.0 · PT-BR.** Pesquisa na web a partir da tela, com fontes. Na pesquisa manual, confira o texto e o destino antes de enviar. A pesquisa envia a consulta, o idioma e instruções fixas. A análise inicial do slide é separada e pode enviar a imagem e trechos da reunião. O modo automático vem desligado e pode só sugerir, consultar documentos locais ou pesquisar com um provedor escolhido. A análise de um slide anterior passa a ter esse aviso. Detalhes em [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).
 
@@ -22,9 +26,9 @@
 
 **Indexação online.** Confirme o destino de cada projeto e das reuniões passadas, inclusive em índices antigos e no Ollama remoto. Se o endereço mudar, o app pede nova confirmação.
 
-**[v2.9.0](SECURITY.md)** · Before online indexing, confirm the destination for each project and for past meetings. This also applies to remote Ollama and older indexes. A new address requires fresh approval. Automatic web research is off by default.
+**[v2.9.1](SECURITY.md)** · Before online indexing, confirm the destination for each project and for past meetings. This also applies to remote Ollama and older indexes. A new address requires fresh approval. Automatic web research is off by default.
 
-## Floating Chat / Chat flutuante (v2.9.0 · build 23)
+## Floating Chat / Chat flutuante (v2.9.1 · build 24)
 
 **PT-BR.** Abra **Chat flutuante** na barra lateral ou no menu do Meeting Me. O modelo padrão é **Codex App Server · `gpt-6.3-astra` · `medium`** (exige o Codex 0.179 ou mais recente); o seletor no rodapé permite trocar para qualquer rota habilitada em **Configurações → Modelos** (CLI local, Ollama/endpoint compatível, OpenAI, Anthropic, Gemini etc.). Digite ou cole texto e **até 4 imagens** com **⌘V** (cada uma vira JPEG de até 1600 px), confira as miniaturas e envie com **⌘↩**. Os atalhos **Explicar conceito**, **Resumir slide** e **Traduzir para PT-BR** preenchem o prompt. O botão de recolher transforma o painel em uma barra de uma linha; ela se expande automaticamente enquanto uma resposta chega em streaming e volta a recolher ao terminar.
 
@@ -40,7 +44,7 @@
 
 [Security, data handling and reporting](SECURITY.md) · [Privacy checks and limitations](docs/CHAT_PRIVACY_AUDIT.md)
 
-> **Fork summary (`v2.9.0`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
+> **Fork summary (`v2.9.1`, MIT):** Extended from [`Zonghang-FU/Meeting-Me`](https://github.com/Zonghang-FU/Meeting-Me) for browser-based proprietary presentations and live screen tasks on macOS 15+ / 27.4 arm64. See [CHANGELOG.md](CHANGELOG.md), [docs/HILLCLIMB_V28_REPORT.md](docs/HILLCLIMB_V28_REPORT.md), [docs/LIVE_SCREEN_CLI_SPEC.md](docs/LIVE_SCREEN_CLI_SPEC.md), [docs/PRESENTATION_MODE_SPEC.md](docs/PRESENTATION_MODE_SPEC.md), and [AGENTS.md](AGENTS.md).
 >
 > - **Floating Chat context controls (`v2.7.0`):** Multi-provider model selector with the Codex `gpt-6.3-astra`/`medium` default, up to 4 pasted images, manual region/window capture, opt-in local RAG project and recent transcript excerpts with visible badges, quick prompt presets, and a compact single-row bar that auto-expands during streaming.
 >
@@ -87,7 +91,7 @@ English · [简体中文](README.zh-CN.md) · [Français](README.fr.md) · [Espa
 
 Jump into a two-hour call in another language with smooth live captions, scroll back anytime you miss a sentence, and hit one shortcut when it’s your turn to speak — Meeting Me pulls the full conversation context, optionally queries your **local Micro-RAG document & past-meeting knowledge base**, and drafts a natural, ready-to-say answer grounded in your real notes 💬 When the call wraps up, your split-track audio, timestamped transcript, and structured summary stay right on your Mac.
 
-**The entire stack can run 100% offline and free!** Pair **Apple Speech** or **MLX GPU transcription** with **native `Hy-MT3 1.8B` (Metal GPU, zero Ollama needed)**, **Ollama**, or **Apple Offline Translation**, **Local GGUF (`Qwen3-Embedding-0.6B`) / Ollama RAG**, and **Local Ollama LLM** — zero API bills, zero monthly quotas, zero meeting bots. Native **English, Simplified Chinese, French, and Spanish** interfaces are built in (automatically defaulting to **English** when your macOS language is not one of the four), and your AI reply language (`{targetlanguage}`) can be configured independently from the app UI language.
+**The entire stack can run 100% offline and free!** Pair **Apple Speech** or **MLX GPU transcription** with **native `Hy-MT3 1.8B` (Metal GPU, zero Ollama needed)**, **Ollama**, or **Apple Offline Translation**, **Local GGUF (`Qwen3-Embedding-0.6B`) / Ollama RAG**, and **Local Ollama LLM** — zero API bills, zero monthly quotas, zero meeting bots. Native **English, Simplified Chinese, French, Spanish, and Brazilian Portuguese** interfaces are built in (automatically defaulting to **English** when your macOS language is not one of the five), and your AI reply language (`{targetlanguage}`) can be configured independently from the app UI language.
 
 ---
 
@@ -235,7 +239,7 @@ Requires **macOS 15.0+ (Sequoia)** on **Apple Silicon**. *(Built-in Apple Speech
 
 ### Option 1 · Download Prebuilt App *(Recommended — No Xcode needed)*
 
-1. Download [`MeetingMe-v2.9.0-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.9.0).
+1. Download [`MeetingMe-v2.9.1-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.9.1).
 2. Verify the ZIP against the accompanying `.sha256` file.
 3. Extract the ZIP, move `Meeting Me.app` to `/Applications` and open it.
 

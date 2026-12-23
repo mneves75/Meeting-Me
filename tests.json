@@ -1,8 +1,71 @@
 {
-  "version": "2.9.0",
-  "branch": "feat/screen-research",
-  "baseCommit": "74c427059679a8b1e9d4a4cce693871bd42c9d3d",
+  "version": "2.9.1",
+  "branch": "fix/v2.9.1-hardening",
+  "baseCommit": "e29b29996ab2e402bc72a102232a73bec355c353",
   "gates": [
+    {
+      "id": "suite-v291",
+      "name": "Full suite, window tests, models and lint",
+      "category": "test",
+      "status": "pass",
+      "command": "scripts/test.py; scripts/test.py --windows; ./init.sh --tla; ./init.sh --lint",
+      "evidence": "157 passed, 19 skipped, 0 failed, three runs in a row, and 4 of 4 window tests. 2.9.0 had 178 tests: three were deleted and one was added. The skipped ones need a paid model, local speech packs or an opt-in switch.",
+      "updatedAt": "2026-12-23T01:25:00-03:00"
+    },
+    {
+      "id": "screen-status-v291",
+      "name": "A capture that stopped keeps showing the error",
+      "category": "regression",
+      "status": "pass",
+      "command": "scripts/test.py ScreenResearchTests",
+      "evidence": "testDeadStreamStaysVisibleWhenAnAnalysisEnds failed before the fix, with the status cooldown instead of error.",
+      "updatedAt": "2026-12-23T01:25:00-03:00"
+    },
+    {
+      "id": "codex-untyped-v291",
+      "name": "A Codex item without a type discards the answer",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/test.py LiveScreenAndCLITests",
+      "evidence": "The untyped case of testCodexThatKeepsOrUsesToolsGivesNoAnswer returned an answer before the fix. A real Codex 0.179.0 answered two harmless questions and reported only text items.",
+      "updatedAt": "2026-12-23T01:25:00-03:00"
+    },
+    {
+      "id": "nvidia-key-v291",
+      "name": "The NVIDIA key goes only to nvidia.com",
+      "category": "security",
+      "status": "pass",
+      "command": "One-off check, not kept: the function is a single condition",
+      "evidence": "Ten other addresses got no key, among them plain HTTP at nvidia.com, look-alike hosts and nvidia.com after a # or a \\. The old code sent the key to all ten. Two real NVIDIA addresses still get it.",
+      "updatedAt": "2026-12-23T01:25:00-03:00"
+    },
+    {
+      "id": "key-removal-v291",
+      "name": "Deleting a key asks first",
+      "category": "ui",
+      "status": "pass",
+      "command": "One-off check in real windows, not kept: it covers one modifier",
+      "evidence": "A click on the trash button asked and deleted nothing. Cancel kept the key and Remove deleted it once. Over a sheet, the question closed and the sheet stayed open. The Google accounts use the same modifier and were not clicked.",
+      "updatedAt": "2026-12-23T01:25:00-03:00"
+    },
+    {
+      "id": "mlx-lock-v291",
+      "name": "The MLX installer checks every Python package",
+      "category": "security",
+      "status": "pass",
+      "command": "scripts/install-mlx.sh in empty home folders, from the repository and from an app folder",
+      "evidence": "It installed the same 48 packages as 2.9.0, and they load. With the checksums of mlx-metal changed it installed nothing and ended with CHECKSUM_FAILED. The model download was not repeated.",
+      "updatedAt": "2026-12-23T01:25:00-03:00"
+    },
+    {
+      "id": "pruned-tests-v291",
+      "name": "The remaining tests catch what the deleted ones covered",
+      "category": "test",
+      "status": "pass",
+      "command": "One planted fault per behavior, then scripts/test.py",
+      "evidence": "The remaining tests caught seven faults: custom prompt, attached image, question split from its answer, auto-stop, document search on by default, real window list and analysis budget. The random budget test itself missed the last one, because its budget could never run out. It was rewritten and now fails when the budget or the wait between analyses is broken.",
+      "updatedAt": "2026-12-23T01:25:00-03:00"
+    },
     {
       "id": "saved-model-v29",
       "name": "Refresh bundled download metadata in older settings",
@@ -99,8 +162,8 @@
       "category": "test",
       "status": "pass",
       "command": "scripts/test.py, then the macOS log of the capture service",
-      "evidence": "Test processes share one identity, and macOS lets each cut off the captures of the others. First fix: a lock around the one real capture. It was not enough: on 2026-12-22 a full run lost that capture because ScreenResearchTests had opened the live watcher. The watcher now does nothing under XCTest, and testWatcherNeverStreamsThisScreenDuringTests failed before that change.",
-      "updatedAt": "2026-12-22T12:25:00-03:00"
+      "evidence": "Test processes share one identity, and macOS lets each cut off the captures of the others. First fix: a lock around the one real capture. It was not enough: on 2026-12-22 a full run lost that capture because ScreenResearchTests had opened the live watcher. The watcher then did nothing under XCTest. On 2026-12-23 a new test for 2.9.1 asked for the real window list, and with that request beside it the capture failed 10 of 10 times. The window list and the display capture now do nothing under XCTest either, and testWatcherNeverUsesThisScreenDuringTests checks all three.",
+      "updatedAt": "2026-12-23T01:10:00-03:00"
     },
     {
       "id": "review-v29",

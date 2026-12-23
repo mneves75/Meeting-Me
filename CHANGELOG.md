@@ -5,6 +5,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-23
+
+Build 24 for macOS 15+ on Apple silicon.
+
+### Added
+- The app asks before it deletes a saved key. For a custom URL, the dialog also explains that the default address will be restored. If Keychain access fails, the address stays unchanged.
+- With **Allow LAN devices** on, the Companion settings say that the connection is not encrypted.
+
+### Changed
+- The installer for the MLX speech models checks every Python package against a list of checksums and stops if one does not match. It installs the same versions as 2.9.0.
+- The copied pairing link is marked as confidential, so clipboard managers that respect the mark leave it out of their history.
+
+### Fixed
+- When macOS stopped the screen capture during an analysis, the status went back to normal although nothing was being watched. It now stays on the error until a new capture starts.
+- Speech recognition with NVIDIA Riva sent the saved NVIDIA key to any address in the settings, even without encryption. The key now goes only to HTTPS addresses at nvidia.com. A server of your own no longer receives it.
+- An action that Codex reported without naming its type was ignored. The app now discards the answer, as it does for every other action.
+- The documentation said that Codex runs no hooks for questions from Meeting Me. On a Mac managed by a company, it still runs the hooks that the company set up.
+
+### Development
+- Tests that could not fail are gone or rewritten, together with code that only they used. Breaking the limit of analyses per minute, for example, went unnoticed by the test meant to catch it.
+- A test can no longer list or capture the real screen, which used to break the capture of another test.
+- CI needs one macOS runner instead of two, and now also checks the TLA+ models against what the app does.
+
 ## [2.9.0] - 2026-12-22
 
 Build 23 for macOS 15+ on Apple silicon. Behaviour and limits are in [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md).

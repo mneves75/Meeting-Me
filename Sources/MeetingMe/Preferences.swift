@@ -363,7 +363,7 @@ struct SpeechSettings: View {
                 case .nvidiaRiva:
                     TextField(tr("NVIDIA Riva / NIM 地址", en: "NVIDIA Riva / NIM Endpoint", fr: "Endpoint NVIDIA Riva / NIM", es: "Endpoint NVIDIA Riva / NIM", pt: "Endpoint NVIDIA Riva / NIM", in: l), text: $s.settings.nvidiaRivaURL)
                     TextField(tr("模型名称（可选）", en: "Model Name (optional)", fr: "Nom du modèle (optionnel)", es: "Nombre del modelo (opcional)", pt: "Nome do modelo (opcional)", in: l), text: $s.settings.nvidiaRivaModel)
-                    Text(tr("支持本地 Riva/NIM HTTP 端点（默认 http://127.0.0.1:9000/v1/audio/transcriptions），如已配置 NVIDIA 密钥会自动携带。", en: "Supports local Riva/NIM HTTP REST endpoints (default http://127.0.0.1:9000/v1/audio/transcriptions) and reuses the NVIDIA key if set.", fr: "Compatible avec Riva/NIM HTTP REST (défaut http://127.0.0.1:9000/v1/audio/transcriptions) ; réutilise la clé NVIDIA si définie.", es: "Compatible con endpoints HTTP REST de Riva/NIM (por defecto http://127.0.0.1:9000/v1/audio/transcriptions); reutiliza la clave NVIDIA si existe.", pt: "Aceita endpoints HTTP REST locais do Riva/NIM (por padrão, http://127.0.0.1:9000/v1/audio/transcriptions) e reutiliza a chave da NVIDIA, se configurada.", in: l))
+                    Text(tr("支持本地 Riva/NIM HTTP 端点（默认 http://127.0.0.1:9000/v1/audio/transcriptions）。NVIDIA 密钥只发送到 nvidia.com 的 HTTPS 地址。", en: "Supports local Riva/NIM HTTP REST endpoints (default http://127.0.0.1:9000/v1/audio/transcriptions). The NVIDIA key is sent only to HTTPS addresses at nvidia.com.", fr: "Compatible avec Riva/NIM HTTP REST (défaut http://127.0.0.1:9000/v1/audio/transcriptions). La clé NVIDIA n'est envoyée qu'aux adresses HTTPS de nvidia.com.", es: "Compatible con endpoints HTTP REST de Riva/NIM (por defecto http://127.0.0.1:9000/v1/audio/transcriptions). La clave NVIDIA solo se envía a direcciones HTTPS de nvidia.com.", pt: "Aceita endpoints HTTP REST locais do Riva/NIM (por padrão, http://127.0.0.1:9000/v1/audio/transcriptions). A chave da NVIDIA só é enviada a endereços HTTPS de nvidia.com.", in: l))
                         .font(.caption).foregroundStyle(.secondary)
                 default: EmptyView()
                 }
@@ -978,6 +978,16 @@ struct CompanionSettingsSection: View {
                 isOn: $s.settings.remoteCompanionBindLAN
             )
             .disabled(!s.settings.remoteCompanionEnabled)
+            if s.settings.remoteCompanionEnabled, s.settings.remoteCompanionBindLAN {
+                Text(tr(
+                    "局域网连接未加密：同一网络中的其他人可能读到转录内容。请只在可信网络或手机热点上使用。",
+                    en: "The connection over the local network is not encrypted: other people on it could read the transcript. Use a network you trust or your phone's hotspot.",
+                    fr: "La connexion sur le réseau local n'est pas chiffrée : d'autres personnes sur ce réseau pourraient lire la transcription. Utilise un réseau de confiance ou le partage de connexion de ton téléphone.",
+                    es: "La conexión en la red local no está cifrada: otras personas de la red podrían leer la transcripción. Usa una red de confianza o el punto de acceso de tu móvil.",
+                    pt: "A conexão pela rede local não é criptografada: outras pessoas na mesma rede poderiam ler a transcrição. Use uma rede de confiança ou o hotspot do celular.",
+                    in: l))
+                    .font(.caption).foregroundStyle(.orange)
+            }
             Stepper(
                 tr("端口 \(Int(s.settings.remoteCompanionPort))", en: "Port \(Int(s.settings.remoteCompanionPort))", fr: "Port \(Int(s.settings.remoteCompanionPort))", es: "Puerto \(Int(s.settings.remoteCompanionPort))", pt: "Porta \(Int(s.settings.remoteCompanionPort))", in: l),
                 value: Binding(
@@ -1023,6 +1033,9 @@ struct CompanionSettingsSection: View {
                             ) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(pairingURL, forType: .string)
+                                // The link opens the session. Clipboard managers leave text marked like this out of
+                                // their history (nspasteboard.org).
+                                NSPasteboard.general.setString("", forType: .init("org.nspasteboard.ConcealedType"))
                                 copied = true
                                 Task {
                                     try? await Task.sleep(for: .seconds(1.5))
@@ -1284,6 +1297,7 @@ struct Accounts: View {
     @ObservedObject var s: Session
     @State private var projects = [Int: String]()
     @State private var message = ""
+    @State private var removing: Int?
     func refresh() { for slot in 0...1 { projects[slot] = try? GoogleAuth.project(slot) } }
     var body: some View {
         let l = s.lang
@@ -1301,12 +1315,17 @@ struct Accounts: View {
                 Text(projects[slot] ?? tr("未导入", en: "Not imported", fr: "Non importé", es: "No importado", pt: "Não importada", in: l)).lineLimit(1)
                 Spacer()
                 Button(tr("导入 JSON", en: "Import JSON", fr: "Importer JSON", es: "Importar JSON", pt: "Importar JSON", in: l)) { importAccount(slot) }
-                Button(tr("移除", en: "Remove", fr: "Retirer", es: "Quitar", pt: "Remover", in: l)) {
-                    do {
-                        try Vault.put(GoogleAuth.slots[slot], ""); refresh()
-                        Task { await GoogleAuth.shared.reset() }
-                    } catch { message = error.localizedDescription }
-                }.disabled(projects[slot] == nil)
+                Button(tr("移除", en: "Remove", fr: "Retirer", es: "Quitar", pt: "Remover", in: l)) { removing = slot }
+                    .disabled(projects[slot] == nil)
+                    .confirmsKeyRemoval(
+                        "Google " + String(slot + 1),
+                        isPresented: Binding(get: { removing == slot }, set: { if !$0 { removing = nil } }), lang: l
+                    ) {
+                        do {
+                            try Vault.put(GoogleAuth.slots[slot], ""); refresh()
+                            Task { await GoogleAuth.shared.reset() }
+                        } catch { message = error.localizedDescription }
+                    }
             }.disabled(s.active)
         }
         if !message.isEmpty { Text(message).font(.callout) }

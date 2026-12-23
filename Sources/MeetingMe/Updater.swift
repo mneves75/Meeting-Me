@@ -38,7 +38,7 @@ enum UpdateState: Equatable {
     private var activeTask: Task<Void, Never>?
 
     var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.9.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.9.1"
     }
 
     var isBusy: Bool {

@@ -14,7 +14,7 @@ stage=$(mktemp -d "$PWD/dist/.stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/Meeting Me.app"
 mkdir -p "$app/Contents/"{MacOS,Resources}
-cp Resources/{mlx_worker.py,download_qwen.py,qwen-models.json,Launch.icns} scripts/install-mlx.sh "$app/Contents/Resources/"
+cp Resources/{mlx_worker.py,mlx-requirements.txt,download_qwen.py,qwen-models.json,Launch.icns} scripts/install-mlx.sh "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/"
 cp "$bin/MeetingMe" "$app/Contents/MacOS/"
 if [[ "$mode" == release ]]; then

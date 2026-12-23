@@ -129,6 +129,13 @@ enum Page: Hashable { case home, documents, settings, history }
     private var screenWatchTask: Task<Void, Never>?
     private var screenWatchTaskID: UUID?
     private var lastCapturedFrame: CapturedScreenFrame?
+    /// The stream ended by itself and no new one has started.
+    private var streamFailed = false
+    /// The status while nothing is being analyzed.
+    private var idleWatchPhase: ScreenWatchPhase {
+        guard screenWatchActive else { return .off }
+        return streamFailed ? .error : visualGate.phase
+    }
     private(set) var screenWatchLifecycle = ScreenWatchLifecycleState()
     private var screenWatchPausedForHide: Bool { screenWatchLifecycle.pausedForHide }
     private var conceptGate = ConceptWatchGate()
@@ -709,20 +716,22 @@ enum Page: Hashable { case home, documents, settings, history }
                     self?.handleScreenHeartbeat(now: now)
                 },
                 onStatus: { [weak self] phase, message in
-                    guard let self, self.screenWatchActive, self.screenTarget == target else { return }
-                    if phase == .error { self.invalidateStream() }
-                    self.screenWatchPhase = phase
-                    if let message, !message.isEmpty {
-                        self.warn(message)
-                    }
+                    guard self?.screenTarget == target else { return }
+                    self?.handleScreenStatus(phase, message)
                 }
             )
         } catch {
-            guard screenWatchActive, screenTarget == target, !screenWatchPausedForHide else { return }
-            invalidateStream()
-            screenWatchPhase = .error
-            warn(error.localizedDescription)
+            guard screenTarget == target, !screenWatchPausedForHide else { return }
+            handleScreenStatus(.error, error.localizedDescription)
         }
+    }
+
+    func handleScreenStatus(_ phase: ScreenWatchPhase, _ message: String?) {
+        guard screenWatchActive else { return }
+        streamFailed = phase == .error
+        if streamFailed { invalidateStream() }
+        screenWatchPhase = phase
+        if let message, !message.isEmpty { warn(message) }
     }
 
     private func invalidateStream() {
@@ -865,7 +874,7 @@ enum Page: Hashable { case home, documents, settings, history }
                 guard self?.screenWatchTaskID == taskID, !Task.isCancelled else { return }
                 guard let jpeg else {
                     self?.visualGate.completeAnalysis(features: frame.features, now: ProcessInfo.processInfo.systemUptime, succeeded: false)
-                    self?.screenWatchPhase = self?.visualGate.phase ?? .watching
+                    self?.screenWatchPhase = self?.idleWatchPhase ?? .off
                     return
                 }
                 let prompt = try ScreenWatchPrompt.build(
@@ -951,7 +960,7 @@ enum Page: Hashable { case home, documents, settings, history }
                     now: ProcessInfo.processInfo.systemUptime,
                     succeeded: succeeded
                 )
-                self.screenWatchPhase = self.screenWatchActive ? self.visualGate.phase : .off
+                self.screenWatchPhase = self.idleWatchPhase
             }
         }
     }

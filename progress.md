@@ -1,4 +1,16 @@
-# Meeting Me v2.9.0 · build 23
+# Meeting Me v2.9.1 · build 24
+
+Goal: close the small problems left after v2.9.0. The changes are in [CHANGELOG.md](CHANGELOG.md); checks and their
+results are in [tests.json](tests.json).
+
+- [x] A capture that stopped keeps saying so
+- [x] The NVIDIA key goes only to nvidia.com
+- [x] Deleting a key asks first
+- [x] The MLX installer checks every Python package
+- [x] An unnamed Codex action discards the answer
+- [x] Tests that could not fail are gone, or can fail now, with a planted fault as proof
+
+## Previous release v2.9.0 · build 23
 
 Goal: help with what is on the screen without sending the meeting to a search provider. Behaviour, design and limits are in
 [docs/SCREEN_RESEARCH_SPEC.md](docs/SCREEN_RESEARCH_SPEC.md); checks and their results are in [tests.json](tests.json).

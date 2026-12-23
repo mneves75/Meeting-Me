@@ -17,9 +17,10 @@ env:
   EVERYSTATE_SHA256: 007c7ecf51531580a227f0f8521ed36103b04bd64941be615057389d8305fb40
 
 jobs:
-  models-and-lint:
+  # One job, because GitHub cancels a run when it has no free macOS runner for every job.
+  tests:
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,14 +39,6 @@ jobs:
 
       - name: Lint
         run: ./init.sh --lint
-
-  tests:
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
 
       - name: Select the newest Xcode
         run: |

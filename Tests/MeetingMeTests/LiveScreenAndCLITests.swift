@@ -272,7 +272,8 @@ final class LiveScreenAndCLITests: XCTestCase {
                 elif m == "turn/start":
                     pathlib.Path(__file__).with_suffix("." + kind).touch()
                     send({"id": rid, "result": {"turn": {"id": "u"}}})
-                    send({"method": "item/started", "params": {**ids, "item": {"type": kind}}})
+                    item = {} if kind == "untyped" else {"type": kind}
+                    send({"method": "item/started", "params": {**ids, "item": item}})
                     send({"method": "item/agentMessage/delta", "params": {**ids, "delta": "text"}})
                     send({"method": "turn/completed", "params": {**ids, "turn": {"id": "u", "status": "completed"}}})
                 elif rid is not None:
@@ -280,7 +281,9 @@ final class LiveScreenAndCLITests: XCTestCase {
             """
         )
         // "reasoning" shows that the same server answers when it uses no tool.
-        for kind in ["reasoning", "unconfirmed", "commandExecution", "mcpToolCall", "fileChange", "webSearch", "new"] {
+        for kind in [
+            "reasoning", "unconfirmed", "commandExecution", "mcpToolCall", "fileChange", "webSearch", "new", "untyped",
+        ] {
             let client = CodexAppServerClient { _ in
                 (
                     CLILaunchSpec(executablePath: "/usr/bin/python3", arguments: [script.path, kind], environment: [:]),
@@ -1032,10 +1035,6 @@ final class LiveScreenAndCLITests: XCTestCase {
             "Authorization: Bearer abc+def/ghi==; x-api-key: KEY01234567890; api_key=XYZ999",
             fallback: "err"
         )
-        XCTAssertFalse(sanitized.contains("FAKE"), sanitized)
-        XCTAssertFalse(sanitized.contains("ghi=="), sanitized)
-        XCTAssertFalse(sanitized.contains("KEY01234567890"), sanitized)
-        XCTAssertFalse(sanitized.contains("XYZ999"), sanitized)
         XCTAssertEqual(sanitized, "Authorization: Bearer [redacted]; x-api-key: [redacted]; api_key=[redacted]")
 
         // Pi whitespace model ID normalization must still reject text-only model with image.
@@ -1212,7 +1211,7 @@ final class LiveScreenAndCLITests: XCTestCase {
 
     /// Sessions under test feed their own frames. Test processes share one identity, so asking macOS for real ones
     /// cuts off the capture of another process, which then never gets an answer.
-    @MainActor func testWatcherNeverStreamsThisScreenDuringTests() async throws {
+    @MainActor func testWatcherNeverUsesThisScreenDuringTests() async throws {
         var settings = Settings()
         settings.screenWatch.targetKind = .display
         let watcher = ScreenWatcher()
@@ -1220,6 +1219,12 @@ final class LiveScreenAndCLITests: XCTestCase {
             settings: settings, targetWindowID: nil, region: nil, fallbackDisplayID: CGMainDisplayID(),
             onFrame: { _ in }, onStatus: { phase, _ in XCTFail("Started a real stream: \(phase)") })
         await watcher.stop()
+        let windows = try await ScreenWatcher.listWindows()
+        XCTAssertTrue(windows.isEmpty, "Listed the real windows")
+        do {
+            _ = try await ScreenShot.capture(settings, overlay: CGMainDisplayID())
+            XCTFail("Captured the real screen")
+        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
     }
 
     @MainActor func testRegressionTurningOffAutoPauseResumesAtOnce() {

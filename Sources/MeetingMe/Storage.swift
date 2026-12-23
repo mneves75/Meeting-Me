@@ -179,10 +179,10 @@ enum Vault {
 
     /// Metadata-only check (`kSecReturnAttributes`, no `kSecReturnData`).
     /// Never triggers a macOS Keychain authorization dialog.
-    private static func hasStoredVault() -> Bool {
+    private static func vaultStatus() -> OSStatus {
         var q = query(bundleAccount)
         q[kSecReturnAttributes as String] = true
-        return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
+        return SecItemCopyMatching(q as CFDictionary, nil)
     }
 
     private static func readRawVault() -> (status: OSStatus, data: Data?) {
@@ -260,13 +260,18 @@ enum Vault {
 
     private static func ensureLoaded() -> Bool {
         if lock.withLock({ loaded }) { return true }
-        guard hasStoredVault() else {
+        switch vaultStatus() {
+        case errSecItemNotFound:
             UserDefaults.standard.set(currentBuildFingerprint(), forKey: buildDefaultsKey)
             lock.withLock {
                 cache = [:]
                 loaded = true
             }
             return true
+        case errSecSuccess:
+            break
+        default:
+            return false
         }
         presentUpgradeNoticeIfNeeded()
         let (status, data) = readRawVault()
@@ -306,7 +311,7 @@ enum Vault {
         var next = lock.withLock { cache }
         let cleaned = value.clean
         if cleaned.isEmpty {
-            next.removeValue(forKey: key)
+            guard next.removeValue(forKey: key) != nil else { return }
         } else {
             next[key] = cleaned
         }

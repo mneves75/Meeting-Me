@@ -734,8 +734,6 @@ import XCTest
 
     func testLiveChatWhenEnabled() async throws {
         guard ProcessInfo.processInfo.environment["MEETING_ME_CHAT_LIVE"] == "1" else { throw XCTSkip("Opt in") }
-        XCTAssertEqual(Chat.model, "gpt-6.3-astra")
-        XCTAssertEqual(Chat.effort, "medium")
         let chat = Chat()
         defer { CLIRuntimeManager.shared.codex.stopSync() }
         var settings = Settings()

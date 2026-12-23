@@ -2,9 +2,9 @@
 
 [简体中文](GUIDE.md) · English · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [← Back to README](README.md)
 
-**[v2.9.0](SECURITY.md)** · Before online indexing, confirm the destination for each project and for past meetings. This also applies to remote Ollama and older indexes. A new address requires fresh approval. Automatic web research is off by default.
+**[v2.9.1](SECURITY.md)** · Before online indexing, confirm the destination for each project and for past meetings. This also applies to remote Ollama and older indexes. A new address requires fresh approval. Automatic web research is off by default.
 
-## Floating Chat · v2.9.0 (build 23)
+## Floating Chat · v2.9.1 (build 24)
 
 Open **Floating Chat** in the sidebar or Meeting Me menu. The default is **Codex App Server · `gpt-6.3-astra` · `medium`** (needs Codex 0.179 or later); the footer selector switches to any route enabled in **Settings → Models** (local CLI, Ollama/OpenAI-compatible endpoint, OpenAI, Anthropic, Gemini, etc.). Type or paste text and **up to 4 images** with **⌘V** (each becomes a JPEG up to 1,600 px), review the thumbnails and send with **⌘↩**. Quick chips **Explain concept**, **Summarize slide**, and **Translate to PT-BR** fill the prompt. The collapse button turns the panel into a single-row bar; it expands automatically while a reply streams in and returns to the bar when done.
 
@@ -43,7 +43,7 @@ All API keys are stored encrypted inside a single macOS Keychain vault entry (`v
    - **Online STT**: Supports **Deepgram** (real-time streaming WebSocket with `language=multi` on Auto), **Soniox** (real-time streaming), **OpenAI Whisper**, **Groq**, **ElevenLabs** (Scribe v2), **Azure Speech** (Fast Transcription), **IBM Watson**, **NVIDIA Riva / NIM**, **Google Cloud**, and local **whisper.cpp**.
 3. In **Translate**, Online mode translates system audio by default with an optional toggle for mic text translation; In-Person mode translates mic transcripts; Google Live accepts system audio only. Supports **Apple Offline** (macOS 26.0+), **Google Live Translate**, **Google Translate**, **DeepL**, and local **Ollama**. Up to two Google Service Account JSON files can be imported in Translate or Keys.
 4. Both **Keys** and **Models** use clean menu-driven add workflows:
-   - In **Keys**, click **`+ Add Key`** to configure only the AI, STT, or translation services you need. AI keys are verified against the provider's model list before saving. OpenAI, Groq, and NVIDIA keys are shared automatically with OpenAI Whisper, Groq STT, and NVIDIA Riva.
+   - In **Keys**, click **`+ Add Key`** to configure only the AI, STT, or translation services you need. AI keys are verified against the provider's model list before saving. OpenAI, Groq, and NVIDIA keys are shared automatically with OpenAI Whisper, Groq STT, and NVIDIA Riva. The NVIDIA key goes only to HTTPS addresses at nvidia.com, never to a Riva server of your own.
    - In **Models**, click **`+ Add Model`** to pick from **12 AI providers** (**OpenAI, Anthropic (Claude), Gemini, DeepSeek, OpenRouter, Groq, NVIDIA NIM, LiteLLM, Sidrune, 9Router, AgentRouter**, and **3rd-Party OpenAI-Compatible**), multi-select or manually enter model IDs, and **drag and drop** routes to set failover priority.
    - **Per-Meeting Web Search (`🌐 Web`)**: Supports official web search on **DeepSeek, Gemini, OpenAI, Anthropic**, and **OpenRouter**; active only for the current meeting.
 5. In **General** or **Prompts**, configure an independent **Default Reply Language** (decoupled from the UI language) passed into prompts via `{targetlanguage}`. Editing any prompt without `{targetlanguage}` overrides it cleanly.
@@ -140,7 +140,7 @@ Open **Settings → General → Software Update** to check GitHub Releases manua
 <a id="mlx-uv-troubleshooting"></a>
 ## MLX Local STT `uv` Installation & Troubleshooting
 
-To stay ultra-lite, Meeting Me does not bundle `uv`. When downloading an MLX local speech model (`Nemotron 3.5 · MLX` or `Qwen3-ASR`), the installer checks for an existing `uv` binary and otherwise downloads the official standalone release with SHA-256 verification from `astral-sh/uv` on GitHub into `~/Meeting Me/Runtime/bin/uv`.
+To stay ultra-lite, Meeting Me does not bundle `uv`. When downloading an MLX local speech model (`Nemotron 3.5 · MLX` or `Qwen3-ASR`), the installer checks for an existing `uv` binary and otherwise downloads the official standalone release with SHA-256 verification from `astral-sh/uv` on GitHub into `~/Meeting Me/Runtime/bin/uv`. It then checks every Python package against the SHA-256 list that comes with the app, and stops if one does not match.
 
 If automatic download fails due to network/proxy restrictions, install `uv` manually in Terminal and retry inside Meeting Me:
 
