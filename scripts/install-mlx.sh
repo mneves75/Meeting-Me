@@ -19,6 +19,14 @@ emit_stage() {
   printf '[STAGE] %s\n' "$1"
 }
 
+# These files sit next to this script in the app and in Resources/ in the repository.
+resource() {
+  local folder
+  folder="$(dirname "$0")"
+  [[ -f "$folder/$1" ]] || folder="$folder/../Resources"
+  printf '%s\n' "$folder/$1"
+}
+
 # A stalled download blocks starting a meeting and quitting, so curl gives up after a minute without data.
 fetch() {
   curl --retry 3 --connect-timeout 20 --speed-limit 100 --speed-time 60 -fsSL "$1" -o "$2"
@@ -68,17 +76,20 @@ if [[ ! -x "$env/bin/python" ]]; then
 fi
 
 emit_stage "mlx"
-# The date fixes the versions of everything mlx-audio needs, not only its own.
-if ! "$uv_bin" pip install --python "$env/bin/python" --exclude-newer 2026-12-20T00:00:00Z 'mlx-audio==0.6.11' >/dev/null; then
+# The file fixes the version and the checksum of every package. Its first lines say how to renew it.
+if ! output="$("$uv_bin" pip install --python "$env/bin/python" --require-hashes -r "$(resource mlx-requirements.txt)" 2>&1)"; then
+  printf '%s\n' "$output" >&2
+  if [[ "$output" == *"Hash mismatch"* ]]; then
+    echo "[CHECKSUM_FAILED] A downloaded package does not match its checksum." >&2
+    exit 3
+  fi
   echo "[MLX_ENV_FAILED] Failed to install mlx-audio dependencies." >&2
   exit 4
 fi
 
 emit_stage "model"
 if [[ "${1:-}" == Qwen3-ASR-* ]]; then
-  helper="$(dirname "$0")/download_qwen.py"
-  [[ -f "$helper" ]] || helper="$(dirname "$0")/../Resources/download_qwen.py"
-  if ! "$env/bin/python" -u "$helper" "$1"; then
+  if ! "$env/bin/python" -u "$(resource download_qwen.py)" "$1"; then
     echo "[MODEL_DOWNLOAD_FAILED] Failed to download $1 from Hugging Face." >&2
     exit 5
   fi
