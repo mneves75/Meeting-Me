@@ -11,6 +11,8 @@ final class RemoteCompanionServer: @unchecked Sendable {
     typealias Handler = @MainActor @Sendable (CompanionCommand) -> CompanionDispatchResult
     static let maxStreams = 8
     static let maxConnections = 64
+    /// One device can hold every stream and still send requests, but cannot take the slots of the others.
+    static let maxConnectionsPerDevice = 16
     static let requestTimeoutSeconds = 10
     static let cookieName = "mm_session"
 
@@ -20,6 +22,7 @@ final class RemoteCompanionServer: @unchecked Sendable {
         var deadline: DispatchSourceTimer?
         var stream: Stream?
         init(_ connection: NWConnection) { self.connection = connection }
+        var device: NWEndpoint.Host? { if case .hostPort(let host, _) = connection.endpoint { host } else { nil } }
         func cancelDeadline() { deadline?.cancel(); deadline = nil }
     }
     private struct Stream {
@@ -182,8 +185,10 @@ final class RemoteCompanionServer: @unchecked Sendable {
     // MARK: - Connections
 
     private func accept(_ connection: NWConnection) {
-        guard clients.count < Self.maxConnections else { return connection.cancel() }
         let client = Client(connection)
+        guard clients.count < Self.maxConnections,
+            clients.values.count(where: { $0.device == client.device }) < Self.maxConnectionsPerDevice
+        else { return connection.cancel() }
         clients[ObjectIdentifier(connection)] = client
         let deadline = DispatchSource.makeTimerSource(queue: queue)
         deadline.schedule(deadline: .now() + .seconds(Self.requestTimeoutSeconds))
