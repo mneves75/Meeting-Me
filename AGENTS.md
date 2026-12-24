@@ -6,7 +6,7 @@ Native macOS Swift 6 / SwiftUI / AppKit presentation & meeting assistant (forked
 
 Use `./init.sh`:
 - `./init.sh` (or `./init.sh --test`): check the toolchain, the TLA+ models (if `everystate` is installed) and all tests. Keep both SwiftPM layouts working (one package bundle or one bundle per test target). Tests run through `scripts/test.py`: one process per test class, all at once, and the run fails if any declared test did not execute.
-- `./init.sh --tla`: check every `specs/tla/*.tla` model, then every mistake a model can make on purpose (`Fault`). A fault that breaks no property fails the run.
+- `./init.sh --tla`: check every `specs/tla/*.tla` model, then every mistake a model can make on purpose (`Fault`). A fault that breaks no property fails the run. Explicit model checks and CI require `everystate`.
 - `./init.sh --lint`: `swift format lint`. Rule violations fail. Line length and indentation are reported as suggestions only.
 - `./init.sh --windows`: open real windows, one process and one empty temporary store per test. It takes over the screen for a few seconds.
 - `./init.sh --bench`: optimized build, prints `BENCH` lines for a synthetic two-hour meeting. Compare with [the v2.8 report](docs/HILLCLIMB_V28_REPORT.md) before and after a performance change.
@@ -19,7 +19,7 @@ Tests never touch the user's files: `Store` uses a temporary folder whenever XCT
 
 Tests never use the user's screen either: under XCTest the live stream, the window list and the display capture do nothing (`testWatcherNeverUsesThisScreenDuringTests`). Test processes share one identity, and macOS lets each cut off the captures of the others, even by only listing the windows. A test that needs a real capture must hold the lock from `testWindowCaptureProducesJPEG`.
 
-## Floating Chat and distribution (v2.9.1)
+## Floating Chat and distribution (v2.9.2)
 
 - `Chat.swift` owns an in-memory conversation separate from meeting storage. Attachment slots preserve paste/capture order, hold pending captures until completion, block sends while pending, and cancel on `clear()`. `ChatContext.swift` builds explicit untrusted RAG/transcript reference JSON and prompt presets. `ChatPanel.swift` + `ChatContextViews.swift` host the paste-aware AppKit editor, multi-provider route picker, manual region/window/RAG/transcript opt-ins with visible badges, up to 4 images per message, and the compact single-row bar (recording/stop and active RAG/transcript indicators stay visible) that expands only while a reply streams in. Preserve explicit submission, per-message context opt-in (cleared after success), cancellation, background-only opacity and the focus distinction from the meeting overlay. Never attach meeting data automatically.
 - Transcript consent is bound to the meeting UUID and rejected if the meeting changes. Chat's window picker uses its own `ScreenWatcher.listWindows()` list and never mutates Screen Watch selections. Chat RAG is restricted to Local GGUF embeddings via the built-in loopback llama-server and built-in reranking; it rejects online embeddings and arbitrary Ollama endpoints before retrieval. `ScreenShot.captureWindow` captures a manually selected window via `SCContentFilter(desktopIndependentWindow:)`. `RAGCoordinator.retrieveForChat` scopes one indexed project. `Windows.pickChatRegion` reuses the existing manual region picker. `Prompt`/`Models.run`/`CodexAppServerClient`/`PiRPCClient` carry multi-image arrays; Codex temp images retain `0600` inside the isolated sandbox and are deleted in `defer`.
@@ -65,7 +65,7 @@ Tests never use the user's screen either: under XCTest the live stream, the wind
    - Constant-time compare (`timingSafeEqual`). Accept `Bearer` header or `HttpOnly; SameSite=Strict` cookie only — reject `?token=...` query params.
    - Fragment pairing (`/#token=...`) stripped immediately in client JS (`history.replaceState` + `hashchange`).
    - Reject duplicate framing/auth headers, whitespace before `:`, `Transfer-Encoding`, any `Host` name other than loopback or the served LAN address, non-HTTP/mismatched `Origin`, bodies > 64 KB (`413`), headers > 8 KB (`431`).
-   - Cap `maxConnections` (`64`) and `maxStreams` (`8`), with `10s` pre-SSE deadline and passive EOF watch.
+   - Cap `maxConnections` (`64`), `maxConnectionsPerDevice` (`16`, by remote address) and `maxStreams` (`8`), with `10s` pre-SSE deadline and passive EOF watch.
    - Render all untrusted transcript/LLM output strictly via `createElement`/`createTextNode`/`textContent` (never raw `innerHTML`).
 4. **CLI Runtime & Screen Watch Security Invariants (`v2.4.0`):**
    - `codex app-server`: every question gets a new thread with `isolatedDynamicTools: true`, `environments: []`, `developerInstructions: ""` and `ephemeral: true` (needs the `experimentalApi` capability). Wait to send the question and images until the reply says `isolatedDynamicTools: true`: Codex 0.175 ignores the flag and starts with every tool, MCP server and hook plus the user's `AGENTS.md`. The read-only sandbox does not replace this, it lets the model read any file without asking. Any reported item that is not text, or has no type, ends the process and discards the answer. A company's managed hooks still run in an isolated thread.
@@ -78,7 +78,7 @@ Tests never use the user's screen either: under XCTest the live stream, the wind
 5. **Settings compatibility:** Read saved settings only with `Settings.decode`. It overlays the file on the defaults at any depth, so a new field needs a default value and nothing else. Renaming or removing a stored name loses what the user saved. A field it cannot read returns to its default alone, and `Session` copies the old file to `settings-unreadable.json` before anything can replace it.
 6. **Online indexing needs consent:** Ask for each project (even when empty) and for past meetings before indexing through an online service or remote Ollama. Require the saved endpoint in the model's index. File existence alone grants nothing. Quiet sync never prompts. All three local llama-server clients must use the host's process key.
 7. **Privacy defaults:** `autoCheckUpdates` defaults to `false`; `piStrictPrivacyBlockNonZDR` defaults to `false` (all models visible with `non-ZDR` badge); no Dock icon spoofing (`Activity Monitor` / `Finder`).
-8. **NVIDIA key:** NVIDIA Riva can run at any address, but the key goes only to HTTPS addresses at `nvidia.com` (`Recognition.rivaHeaders`).
+8. **NVIDIA key.** Only Riva transcription restricts the key to HTTPS subdomains of `nvidia.com` (`Recognition.rivaHeaders`). NIM requests, embeddings and reranking can send the same key to a custom endpoint.
 
 ## Conventions
 

@@ -19,6 +19,10 @@ check_toolchain() {
 
 run_tla() {
   if ! command -v everystate >/dev/null 2>&1; then
+    if [[ "$cmd" == --tla || "${CI:-}" == true ]]; then
+      echo "everystate is required to check the TLA+ models" >&2
+      return 1
+    fi
     echo "everystate not installed; skipping TLA+ checks (brew install mattzcarey/tap/everystate)" >&2
     return 0
   fi

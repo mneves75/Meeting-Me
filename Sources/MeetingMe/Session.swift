@@ -1328,9 +1328,6 @@ enum Page: Hashable { case home, documents, settings, history }
         }
         if changed(\.screenWatch.autoPauseWhenHidden) {
             let effect = screenWatchLifecycle.setAutoPauseWhenHidden(settings.screenWatch.autoPauseWhenHidden)
-            if screenWatchActive {
-                screenWatchPhase = screenWatchLifecycle.phase
-            }
             applyScreenWatchLifecycleEffect(effect)
         }
         if changed(\.ragModuleEnabled) {

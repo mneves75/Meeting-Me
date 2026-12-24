@@ -47,7 +47,9 @@ final class InvariantPropertyTests: XCTestCase {
         let out = pipe.fileHandleForReading.readDataToEndOfFile()
         proc.waitUntilExit()
         // 127 means that env found no such program.
-        if proc.terminationStatus == 127 { throw XCTSkip("everystate not installed") }
+        if proc.terminationStatus == 127, ProcessInfo.processInfo.environment["CI"] != "true" {
+            throw XCTSkip("everystate not installed")
+        }
         XCTAssertEqual(
             proc.terminationStatus, 0,
             "everystate conform failed for \(spec): \(String(decoding: out, as: UTF8.self))"

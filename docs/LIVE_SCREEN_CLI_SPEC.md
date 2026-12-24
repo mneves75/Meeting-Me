@@ -28,7 +28,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - Spawn: `<codex> app-server --listen stdio://` with enriched `PATH` (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`) and `CODEX_HOME` resolved from `~/bin/codex-auto home` (when enabled) or custom path.
 - Note: Responses and notifications omit `"jsonrpc"` and interleave async notifications (`remoteControl/status/changed`, `account/updated`, `thread/started`, `item/started`, etc.). Match RPC responses strictly by `id`.
 - Handshake:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.9.1"},"capabilities":{"experimentalApi":true}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.9.2"},"capabilities":{"experimentalApi":true}}}`
   2. Notification `{"jsonrpc":"2.0","method":"initialized","params":{}}`
 - Discovery: `model/list` returns `result.data` (fallback `result.models`) with `id`, `model`, `displayName`, `inputModalities` (`"image"` -> vision), `hidden`.
 - Turn start:
@@ -66,6 +66,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - State transitions:
   - `off` -> `watching` -> `changing` (visual distance >= `0.28` or OCR delta >= `0.22`) -> `settling` (frame-to-frame stabilizes: visual < `0.14` and OCR < `0.08`, dwell >= `1.2s`) -> `analyzing` -> `cooldown` (`20s`) / `budgetCapped` (rolling 60s window >= `maxAnalysesPerMinute`, default `3`).
   - `pausedHidden` when overlay is hidden (`⌃⌥M`) and `autoPauseWhenHidden == true`.
+  - Changing auto-pause while visible preserves the current status, including a capture error. A superseded start cannot report an error on the replacement stream.
   - Retain the latest dirty frame during inference and reconsider it at the next free heartbeat. Reset pending work when the target changes, preserving the budget.
   - Slide OCR SHA-256 deduplication against the last 5 analyzed slides suppresses immediate flick-backs.
 - Adaptive JPEG LOD: `.low` (`1024px`, quality `0.72`) for general slides; `.high` (`1600px`, quality `0.84`) for dense code/tables/low OCR confidence.
