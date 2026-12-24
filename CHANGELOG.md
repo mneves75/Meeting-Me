@@ -10,7 +10,7 @@ Build 25 for macOS 15+ on Apple silicon.
 ### Fixed
 - Changing auto-pause while the panel is visible preserves capture errors. Late startup errors from a replaced stream are ignored.
 - Riva transcription withholds the NVIDIA key from percent-encoded hostnames. The NVIDIA host restriction applies only to Riva transcription. NIM, embeddings and reranking can send the same key to configured custom endpoints.
-- One device on the network can no longer take every Companion connection. It gets at most 16 of the 64.
+- One network address can no longer take every Companion connection. Each address gets at most 16 of the 64.
 
 ### Development
 - CI and explicit TLA+ checks fail if `everystate` is missing.

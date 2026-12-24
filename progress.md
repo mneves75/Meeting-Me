@@ -3,8 +3,8 @@
 Goal: release the corrections made after v2.9.1. The changes are in [CHANGELOG.md](CHANGELOG.md).
 
 - [x] Changing auto-pause preserves a capture error, and a replaced stream reports nothing
-- [x] Riva transcription refuses encoded NVIDIA host names
-- [x] One device cannot take every Companion connection
+- [x] Riva transcription withholds the NVIDIA key from encoded host names
+- [x] One network address cannot take every Companion connection
 - [x] CI fails without the model checker
 
 Left out on purpose: reading attached HTML and Word files without AppKit's type detection. On macOS 27.4 AppKit

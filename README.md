@@ -4,9 +4,9 @@
 
 **Screen sharing.** With the app visible, press **⌃⌥M** (or your configured shortcut) and verify the windows disappear before sharing. Companion cannot bring them back. Stop sharing before pressing the shortcut again. Prefer sharing only another window or tab. Stealth and transparency cannot prevent capture.
 
-**v2.9.2 · PT-BR.** Mudar a pausa automática não esconde mais o aviso de que a captura da tela parou. No Companion, um único aparelho já não consegue ocupar todas as conexões. A transcrição Riva recusa endereços da NVIDIA com caracteres codificados. Veja o [histórico de mudanças](CHANGELOG.md).
+**v2.9.2 · PT-BR.** Mudar a pausa automática não esconde mais o aviso de que a captura da tela parou. No Companion, um único endereço de rede já não consegue ocupar todas as conexões. A transcrição Riva não envia a chave da NVIDIA a nomes de servidor com caracteres codificados. Veja o [histórico de mudanças](CHANGELOG.md).
 
-**v2.9.2 · EN.** Changing auto-pause no longer hides the message that the screen capture stopped. In the Companion, a single device can no longer take every connection. Riva transcription refuses NVIDIA addresses with encoded characters. See the [changelog](CHANGELOG.md).
+**v2.9.2 · EN.** Changing auto-pause no longer hides the message that the screen capture stopped. In the Companion, a single network address can no longer take every connection. Riva transcription does not send the NVIDIA key to host names with encoded characters. See the [changelog](CHANGELOG.md).
 
 **v2.9.1 · PT-BR.** O app pede confirmação antes de apagar uma chave salva. Na transcrição Riva, a chave da NVIDIA só é enviada a subdomínios de `nvidia.com` por HTTPS. O NIM, a geração de embeddings e a reclassificação de resultados podem enviar a mesma chave ao endereço personalizado que você configurar. Use apenas endereços HTTPS de confiança. Veja o [histórico de mudanças](CHANGELOG.md).
 
