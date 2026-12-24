@@ -1,8 +1,28 @@
 {
-  "version": "2.9.1",
+  "version": "2.9.2",
   "branch": "fix/post-291-review",
   "baseCommit": "b77d353c6c1530129b99ec8fc188baae8e026ae4",
   "gates": [
+    {
+      "id": "suite-v292",
+      "name": "GitHub checks of 2.9.2",
+      "category": "test",
+      "status": "pass",
+      "testedCommit": "7c25cf1c943652dbcc365593d62e6d843d5e97ec",
+      "command": "https://github.com/mneves75/Meeting-Me/actions/runs/51610066457",
+      "evidence": "156 passed, 20 skipped, 0 failed. All 4 window tests passed. No lint rule violations. Every model and deliberate fault was checked.",
+      "updatedAt": "2026-12-24T12:15:59-03:00"
+    },
+    {
+      "id": "companion-address-limit-v292",
+      "name": "One network address cannot take every Companion connection",
+      "category": "security",
+      "status": "pass",
+      "testedCommit": "7c25cf1c943652dbcc365593d62e6d843d5e97ec",
+      "command": "Debug app with MEETING_ME_COMPANION_SMOKE and an empty MEETING_ME_PREVIEW store, then 40 idle connections from 127.0.0.1",
+      "evidence": "16 of 40 connections stayed open. The next request was refused. After closing them, GET /health answered 200 again. Only one address was used, so a second device was not exercised.",
+      "updatedAt": "2026-12-24T12:15:59-03:00"
+    },
     {
       "id": "suite-post291",
       "name": "Local checks after v2.9.1",
