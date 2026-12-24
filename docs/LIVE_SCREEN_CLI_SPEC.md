@@ -28,7 +28,7 @@ Add two zero-API-key local CLI runtimes and an event-driven multimodal screen co
 - Spawn: `<codex> app-server --listen stdio://` with enriched `PATH` (`~/.nvm/current/bin`, `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/bin`) and `CODEX_HOME` resolved from `~/bin/codex-auto home` (when enabled) or custom path.
 - Note: Responses and notifications omit `"jsonrpc"` and interleave async notifications (`remoteControl/status/changed`, `account/updated`, `thread/started`, `item/started`, etc.). Match RPC responses strictly by `id`.
 - Handshake:
-  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.9.1"},"capabilities":{"experimentalApi":true}}}`
+  1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting-me","version":"2.9.2"},"capabilities":{"experimentalApi":true}}}`
   2. Notification `{"jsonrpc":"2.0","method":"initialized","params":{}}`
 - Discovery: `model/list` returns `result.data` (fallback `result.models`) with `id`, `model`, `displayName`, `inputModalities` (`"image"` -> vision), `hidden`.
 - Turn start:

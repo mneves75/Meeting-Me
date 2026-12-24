@@ -1,4 +1,16 @@
-# Meeting Me · after v2.9.1
+# Meeting Me v2.9.2 · build 25
+
+Goal: release the corrections made after v2.9.1. The changes are in [CHANGELOG.md](CHANGELOG.md).
+
+- [x] Changing auto-pause preserves a capture error, and a replaced stream reports nothing
+- [x] Riva transcription refuses encoded NVIDIA host names
+- [x] One device cannot take every Companion connection
+- [x] CI fails without the model checker
+
+Left out on purpose: reading attached HTML and Word files without AppKit's type detection. On macOS 27.4 AppKit
+requested nothing from the network, and a fixed type refused Word files saved as RTF, DOCX or HTML.
+
+## Evidence recorded after v2.9.1
 
 The five `-post291` entries in [tests.json](tests.json) cover the changes in `166d980` against the
 published build `b77d353`. Each names the tested commit. The Riva check used local URL parsing and
@@ -8,7 +20,7 @@ the startup check used simulated errors. Neither exercised a live service.
 the timestamp of `3186f52`, the commit that first recorded them. Their original test times are
 unknown. Keep historical entries separate when adding results for a new commit.
 
-## Meeting Me v2.9.1 · build 24
+## Previous release v2.9.1 · build 24
 
 Goal: close the small problems left after v2.9.0. The changes are in [CHANGELOG.md](CHANGELOG.md); checks and their
 results are in [tests.json](tests.json).
