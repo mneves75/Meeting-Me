@@ -14,11 +14,16 @@ fi
 upload=$(mktemp -d)
 trap 'rm -rf "$upload"' EXIT
 ditto -c -k --keepParent "$app" "$upload/app.zip"
-# notarytool can exit with 0 for a rejected app. Stapling fails unless Apple accepted this exact build.
+# If Apple rejects the app, stapling stops the script. Read the reason with: xcrun notarytool log <id>
 xcrun notarytool submit "$upload/app.zip" --keychain-profile "$profile" --wait
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
-spctl --assess --type execute --verbose=2 "$app"
-# The ticket is stapled to the app, so the ZIP is made after it.
-ditto -c -k --keepParent "$app" "$zip"
+# spctl also accepts an app that is only signed, so look for the notarized source.
+verdict=$(spctl --assess --type execute --verbose=2 "$app" 2>&1) || true
+if [[ "$verdict" != *"source=Notarized Developer ID"* ]]; then
+  echo "Gatekeeper does not see this app as notarized." >&2
+  exit 1
+fi
+# Zip after stapling. Without --sequesterRsrc, plain unzip leaves extra files that break the signature.
+ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
 shasum -a 256 "$zip" | tee "$zip.sha256"

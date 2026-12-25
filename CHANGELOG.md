@@ -12,7 +12,8 @@ Build 26 for macOS 15+ on Apple silicon.
 
 ### Development
 - `scripts/build.sh` stops if the signature lacks the microphone entitlement. Without it, macOS refuses the microphone and never asks.
-- `scripts/notarize.sh` notarizes the app and writes the release ZIP and its checksum.
+- `scripts/notarize.sh` notarizes the app and writes the release ZIP and its checksum. A plain `unzip` keeps the signature valid.
+- Writing to a Codex or Pi process that just died returns an error in any host process. The app already ignored the signal, but a test run could end without a message. `scripts/test.py` now prints how a failed test process ended.
 
 ## [2.9.2] - 2026-12-24
 
