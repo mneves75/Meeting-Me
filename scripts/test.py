@@ -109,7 +109,8 @@ def main():
                 totals[outcome] += 1
                 times.append((float(seconds), f"{name}.{test}"))
             complete = code == 0 and len(results) == expected[target]
-            print(f"{'ok  ' if complete else 'FAIL'} {target} {len(results)}/{expected[target]} in {wall:.2f}s")
+            print(f"{'ok  ' if complete else 'FAIL'} {target} {len(results)}/{expected[target]} in {wall:.2f}s"
+                  + ("" if complete else f", process ended with {code}"))
             if not complete:
                 broken = True
                 print(output[-6000:])

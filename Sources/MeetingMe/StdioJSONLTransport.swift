@@ -114,6 +114,8 @@ final class StdioJSONLTransport: @unchecked Sendable {
         proc.standardOutput = outPipe
         proc.standardError = errPipe
         if let cwd { proc.currentDirectoryURL = cwd }
+        // A write to a child that just died must fail, not kill this process.
+        _ = fcntl(inPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
 
         proc.terminationHandler = { [weak self, weak proc] finished in
             guard let self, let proc else { return }

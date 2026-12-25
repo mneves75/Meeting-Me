@@ -4,6 +4,15 @@
   "baseCommit": "6896d083d5ac29ce239d07ea765de439a6f3c95f",
   "gates": [
     {
+      "id": "broken-pipe-v293",
+      "name": "A dead Codex or Pi process cannot end the process that writes to it",
+      "category": "test",
+      "status": "pass",
+      "command": "Temporary XCTest: a child closes its stdin and stays alive, then StdioJSONLTransport.sendRawJSON writes to it",
+      "evidence": "GitHub run 51726711091 lost a test process in testCodexClientCancelSendsInterruptAndCrashRespawns without a message. The temporary test ended the same way before the fix and passed after it. It was not kept: cccc gives start 4 and sendRawJSON 2. The app was not affected because it ignores SIGPIPE at launch.",
+      "updatedAt": "2026-12-25T01:54:57-03:00"
+    },
+    {
       "id": "microphone-entitlement-v293",
       "name": "macOS still asks for the microphone under the hardened runtime",
       "category": "security",
