@@ -406,6 +406,9 @@ final class LiveScreenAndCLITests: XCTestCase {
             kill(pid, SIGKILL)
             waitForExit(pid)
         }
+        // Foundation can report a dead child as running for a moment. A request sent then fails instead of respawning.
+        let deadline = Date().addingTimeInterval(20)
+        while client.activePID != nil, Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
         let models = try await client.listModels(settings: s)
         XCTAssertEqual(models.map(\.id), ["respawned"])
         await client.stop()

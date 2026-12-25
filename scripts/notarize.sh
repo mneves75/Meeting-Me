@@ -19,8 +19,7 @@ xcrun notarytool submit "$upload/app.zip" --keychain-profile "$profile" --wait
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 # spctl also accepts an app that is only signed, so look for the notarized source.
-verdict=$(spctl --assess --type execute --verbose=2 "$app" 2>&1) || true
-if [[ "$verdict" != *"source=Notarized Developer ID"* ]]; then
+if ! verdict=$(spctl --assess --type execute --verbose=2 "$app" 2>&1) || [[ "$verdict" != *"source=Notarized Developer ID"* ]]; then
   echo "Gatekeeper does not see this app as notarized." >&2
   exit 1
 fi
