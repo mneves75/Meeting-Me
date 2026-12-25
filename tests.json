@@ -1,8 +1,17 @@
 {
-  "version": "2.9.2",
-  "branch": "fix/post-291-review",
-  "baseCommit": "b77d353c6c1530129b99ec8fc188baae8e026ae4",
+  "version": "2.9.3",
+  "branch": "build/hardened-runtime",
+  "baseCommit": "6896d083d5ac29ce239d07ea765de439a6f3c95f",
   "gates": [
+    {
+      "id": "microphone-entitlement-v293",
+      "name": "macOS still asks for the microphone under the hardened runtime",
+      "category": "security",
+      "status": "pass",
+      "command": "Two small apps that call AVCaptureDevice.requestAccess, signed like scripts/build.sh with and without Resources/MeetingMe.entitlements",
+      "evidence": "Without the entitlement macOS refused at once and showed no prompt. With it the prompt opened and waited for an answer. The build check refuses the first signature and accepts the second. Meeting Me itself was not used in this check.",
+      "updatedAt": "2026-12-25T01:30:03-03:00"
+    },
     {
       "id": "suite-v292",
       "name": "GitHub checks of 2.9.2",

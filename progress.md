@@ -1,4 +1,13 @@
-# Meeting Me v2.9.2 · build 25
+# Meeting Me v2.9.3 · build 26
+
+Goal: let a Mac open the downloaded app without a warning. The changes are in [CHANGELOG.md](CHANGELOG.md).
+
+- [x] The app is signed with the hardened runtime, the microphone entitlement and a secure timestamp
+- [x] The build stops if the microphone entitlement is missing
+- [ ] Apple accepts the build and the ticket is stapled
+- [ ] A person starts a meeting with the notarized app: microphone, system audio, echo cancellation
+
+## Previous release v2.9.2 · build 25
 
 Goal: release the corrections made after v2.9.1. The changes are in [CHANGELOG.md](CHANGELOG.md).
 
