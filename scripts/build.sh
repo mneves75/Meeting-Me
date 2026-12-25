@@ -39,8 +39,17 @@ if [[ -z "$sign_identity" ]]; then
   sign_identity="${sign_identity:--}"
 fi
 echo "Signing with: $sign_identity"
-codesign --force --sign "$sign_identity" --timestamp=none "$app"
+# Notarization needs a secure timestamp, which only a Developer ID certificate can use.
+timestamp=--timestamp=none
+[[ "$sign_identity" == "Developer ID Application:"* ]] && timestamp=--timestamp
+codesign --force --sign "$sign_identity" "$timestamp" --options runtime \
+  --entitlements Resources/MeetingMe.entitlements "$app"
 codesign --verify --strict "$app"
+# Under the hardened runtime, macOS refuses the microphone without asking if this entitlement is missing.
+codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -extract 'com\.apple\.security\.device\.audio-input' raw - | grep -qx true || {
+  echo "The signature has no microphone entitlement." >&2
+  exit 1
+}
 if [[ -d "$target" ]]; then
   # Atomic exchange avoids modifying a signed executable in place.
   python3 - "$app" "$target" <<'PY'

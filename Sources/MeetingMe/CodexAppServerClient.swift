@@ -263,7 +263,7 @@ final class CodexAppServerClient: @unchecked Sendable {
             _ = try await sendRPC(
                 method: "initialize",
                 params: [
-                    "clientInfo": ["name": "meeting-me", "version": "2.9.2"],
+                    "clientInfo": ["name": "meeting-me", "version": "2.9.3"],
                     "capabilities": ["experimentalApi": true],
                 ])
             transport.sendRawJSON(["jsonrpc": "2.0", "method": "initialized", "params": JSON()])

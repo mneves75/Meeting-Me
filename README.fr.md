@@ -25,9 +25,9 @@ Traduction locale quasi-humaine · Transcription GPU en direct · Micro-RAG loca
 
 </div>
 
-**[v2.9.2](SECURITY.md)** · Avant toute indexation en ligne, confirmez la destination de chaque projet et des réunions passées. Cela inclut Ollama à distance et les anciens index. Confirmez de nouveau si l’adresse change. La recherche web automatique est désactivée par défaut.
+**[v2.9.3](SECURITY.md)** · Avant toute indexation en ligne, confirmez la destination de chaque projet et des réunions passées. Cela inclut Ollama à distance et les anciens index. Confirmez de nouveau si l’adresse change. La recherche web automatique est désactivée par défaut.
 
-## Chat flottant · v2.9.2 (build 25)
+## Chat flottant · v2.9.3 (build 26)
 
 Ouvrez **Chat flottant** dans la barre latérale ou le menu de Meeting Me. Le modèle par défaut est **Codex App Server · `gpt-6.3-astra` · `medium`** (nécessite Codex 0.179 ou une version ultérieure) ; le sélecteur en bas bascule vers toute route activée dans **Réglages → Modèles** (CLI local, Ollama/point de terminaison compatible OpenAI, OpenAI, Anthropic, Gemini, etc.). Saisissez ou collez du texte et **jusqu’à 4 images** avec **⌘V** (chacune devient un JPEG jusqu’à 1600 px), vérifiez les vignettes puis envoyez avec **⌘↩**. Les raccourcis **Expliquer le concept**, **Résumer la diapositive** et **Traduire en PT-BR** remplissent le prompt. Le bouton de repli transforme le panneau en barre compacte sur une ligne ; elle s’étend automatiquement pendant le streaming de la réponse puis se replie à la fin.
 
@@ -166,7 +166,7 @@ Nécessite un Mac **Apple Silicon** sous **macOS 15.0+ (Sequoia)**. *(Apple Spee
 
 ### Option 1 · Télécharger l’app prête à l’emploi *(sans Xcode)*
 
-1. Téléchargez [`MeetingMe-v2.9.2-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.9.2).
+1. Téléchargez [`MeetingMe-v2.9.3-arm64.zip`](https://github.com/mneves75/Meeting-Me/releases/tag/v2.9.3).
 2. Vérifiez le ZIP avec le fichier `.sha256` fourni.
 3. Décompressez le ZIP, déplacez `Meeting Me.app` dans `/Applications` et ouvrez l’application.
 
